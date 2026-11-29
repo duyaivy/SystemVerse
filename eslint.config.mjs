@@ -50,6 +50,22 @@ const eslintConfig = [
     },
   },
   {
+    files: ["src/workers/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["react", "react-*", "next", "next/*", "three", "@react-three/*", "@/server/*"],
+              message: "src/workers/ must remain decoupled from React, Next.js, Three.js, and server modules.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/components/**/*.{ts,tsx}", "src/scene/**/*.{ts,tsx}", "src/stores/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
