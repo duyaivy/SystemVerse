@@ -1,0 +1,102 @@
+"use client";
+
+import * as React from "react";
+import { Menu, Search } from "lucide-react";
+import { CollapsibleSidebar } from "./CollapsibleSidebar";
+import { Breadcrumbs } from "./Breadcrumbs";
+import { ThemeToggle } from "./ThemeToggle";
+import { CommandPalette } from "./CommandPalette";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+export interface AppShellProps {
+  readonly children: React.ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps): React.JSX.Element {
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = React.useState(false);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {/* Sidebar Navigation */}
+      <CollapsibleSidebar
+        collapsed={sidebarCollapsed}
+        onCollapsedChange={setSidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        onMobileOpenChange={setMobileMenuOpen}
+      />
+
+      {/* Main Content Area */}
+      <div
+        className={cn(
+          "flex-1 flex flex-col min-w-0 transition-[margin-left] duration-200 ease-in-out",
+          sidebarCollapsed ? "md:ml-16" : "md:ml-56",
+        )}
+      >
+        {/* Sticky Top Bar */}
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-border bg-surface/90 px-3 sm:px-4 backdrop-blur-sm">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Mobile Hamburger */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open mobile menu"
+              className="md:hidden h-8 w-8 text-muted-foreground hover:text-foreground"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+
+            {/* Breadcrumb Navigation */}
+            <div className="min-w-0 overflow-hidden">
+              <Breadcrumbs />
+            </div>
+          </div>
+
+          {/* Right Header Actions */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Phase 01 Badge */}
+            <Badge
+              variant="accent"
+              className="hidden lg:inline-flex text-[10px] font-mono-tabular font-medium"
+            >
+              Phase 01 Preview
+            </Badge>
+
+            {/* Command Palette Trigger */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground border-border bg-surface-elevated/50 flex items-center gap-1.5"
+              aria-label="Open command palette"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Search...</span>
+              <kbd className="hidden sm:inline-block font-mono-tabular text-[10px] text-muted-foreground px-1 py-0.2 rounded bg-surface border border-border">
+                ⌘K
+              </kbd>
+            </Button>
+
+            {/* Theme Toggle */}
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {/* Page Content Container */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      {/* Global Command Palette Dialog */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+      />
+    </div>
+  );
+}
