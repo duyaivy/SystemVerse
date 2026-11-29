@@ -8,12 +8,116 @@
 | **01** | Next.js Foundation & Design System | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest 27/27 pass, `next build` pass (36/36 static pages), Playwright 17/17 pass |
 | **02** | Deterministic Simulation Engine | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest 66/66 pass (8/8 files), `next build` pass, Playwright 17/17 pass |
 | **03** | Interactive 3D Rendering Engine | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest 88/88 pass (12/12 files), `next build` pass, Playwright 18/18 pass |
-| **04** | Learning Engine and 32 Fundamental Labs *(Active Phase)* | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **100/100 pass (15/15 files)**, `next build` pass (104/104 static/SSG pages), Playwright **22/22 pass** |
-| **05+** | Database/Auth, Remaining Labs, Case Studies & Recharts | Pending | — | Queued next pending user phase direction |
+| **04** | Learning Engine and 32 Fundamental Labs | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **100/100 pass (15/15 files)**, `next build` pass (104/104 static/SSG pages), Playwright **22/22 pass** |
+| **05** | 32 Distributed Systems Labs | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **121/121 pass (16/16 files)**, `next build` pass (172/172 static/SSG pages), Playwright **23/23 pass** |
+| **06** | 32 Advanced Architecture Labs *(Active Phase)* | **Complete** | 2026-11-30 | `lint` pass, `typecheck` pass, Vitest **152/152 pass (17/17 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **23/23 pass** |
+| **07+** | Database/Auth Persistence, 12 Case Studies & Recharts | Pending | — | Queued next pending user approval |
 
 ---
 
-## Phase 04 — Learning Engine and 32 Fundamental Labs
+## Phase 06 — 32 Advanced Architecture Labs (Lessons #65–#96)
+
+- **Date:** 2026-11-30
+- **Execution Mode & Model Routing Honesty:** Sole independent implementation agent (zero subagents invoked, strictly complying with Phase 06 instruction), executing sequentially across Batches 01–08.
+
+### Key Deliverables Completed
+
+- **Pure Deterministic Engine Models (`src/engine/`):**
+  - `src/engine/models/distributedAlgorithmsModel.ts`: `LeaderElectionModel` (Bully split-brain vs Quorum-Term), `RaftConsensusModel` (terms, randomized timeouts, majority voting, log replication & commit safety), `FailureDetectorModel` (Phi-Accrual / fixed-heartbeat suspect vs confirmed state), `VectorClockClusterModel` (`compareVectorClocks`, causality vs concurrent conflict).
+  - `src/engine/models/storageEngineModel.ts`: `DistributedLockFencingModel` (lease GC pause + monotonically increasing fencing tokens), `BloomFilterModel` (FNV-1a double hashing, configurable `m`/`k`, false-positive rate vs guaranteed zero false negatives while append-only), `LsmTreeStorageModel` (MemTable, immutable SSTables, compaction, write amplification), `WriteAheadLogModel` (`fsync` durability vs page-cache buffered crash recovery).
+  - `src/engine/models/securityModel.ts`: `SessionAuthModel`, `JwtAuthModel` (`alg:none`/signature/exp/iss/aud checks), `TokenLifecycleModel` (refresh token rotation & reuse family revocation), `OAuthOidcFlowModel` (OAuth 2.0 authorization vs OIDC `id_token` + PKCE), `AccessControlPolicyModel` (RBAC vs ABAC), `WebSecurityThreatModel` (CORS non-CLI distinction, CSRF SameSite/tokens, XSS CSP/escaping), `ZeroTrustMtlsModel` (mTLS identity & lateral-movement containment).
+  - `src/engine/models/observabilityInfraModel.ts`: `ObservabilityPillarsModel` (logs vs bounded metrics vs traceId correlation), `DistributedTracingModel` (W3C `traceparent` parent-child span waterfalls), `SloErrorBudgetModel` (SLI vs SLO error budget burn vs SLA), `LatencyHistogramModel` (observed percentiles via `calculatePercentile(sorted, q)` + tail amplification), `ContainerArchitectureModel`, `KubernetesClusterModel`, `DeploymentStrategyModel`, `CanaryFeatureFlagModel`.
+  - `src/engine/models/largeScaleModel.ts`: `CdnEdgeCacheModel`, `ObjectStorageModel` (flat key namespace != POSIX FS + multipart commit), `InvertedIndexSearchModel` (`tokenizeSearchText`, postings, TF-IDF, AND/OR scatter-gather), `WebCrawlerModel`, `RealtimeStreamingModel`, `MultiRegionArchitectureModel`, `DisasterRecoveryModel` (RPO in time vs RTO & tier cost), `MultiTenancyIsolationModel` (Pool/Bridge/Silo + DB RLS + noisy-neighbor bulkheads).
+- **Curriculum, Schemas, Visualizers & DES Integration (`src/content/`, `src/components/learn/`):**
+  - Extended `src/content/schemas/lesson.ts` with `track-09..track-12`, `failureScenarios`, `commonMisconceptions`, `keyTakeaways`, DES preset `sec-api-gateway-ratelimit`, and 4 domain `StepVisualizerType` modes.
+  - Authored all 32 lessons (`track09.ts`..`track12.ts`, bringing curriculum to **96/96 labs** across 12 tracks), updated `navIndex.ts` (`96/96` parity), extended glossary (`src/content/glossary.ts`), and rendered shared simulation controls + 4 specialized visualizers (`DistributedAlgorithmsStorageVisualizer.tsx`, `SecurityArchitectureVisualizer.tsx`, `ObservabilityInfraVisualizer.tsx`, `LargeScaleArchitectureVisualizer.tsx`, plus DES #79).
+- **Verification Results (2026-11-30):**
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — 17 test files, **152/152 tests passed** (`advancedModels.test.ts` [31], `learningRegistry.test.ts` [7 including parity across 96 labs & 34 DES calibrations])
+  - `pnpm build` (`BypassSandbox: true` for Google Fonts fetch): **Passed** — **240/240** static/SSG pages + `/api/health`
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback): **Passed** — **23/23 Chromium E2E tests passed** (including Track 12 Multi-Tenancy interactive BOLA + noisy-neighbor flow; 0 page/hydration errors)
+
+---
+
+## Phase 05 — 32 Distributed Systems Labs (Lessons #33–#64)
+
+- **Date:** 2026-11-29
+- **Execution Mode & Model Routing Honesty:**
+  - **Lead Planner, Contracts & Integration Reviewer (`inherit` — Gemini 4 Hydrogen):** Designed & integrated shared engine contracts (`src/engine/types.ts`, `src/engine/engine.ts`, `src/engine/algorithms/rateLimiting.ts`), Zod schema extensions (`src/content/schemas/lesson.ts`), glossary expansions (`src/content/glossary.ts`), Tracks 05–08 metadata (`src/content/learning/tracks.ts`), 15 Phase 05 DES presets & extended challenge evaluator (`src/content/learning/desPresets.ts`), `useSimulationStore` & `DesLessonLabEmbed` interactive controls, `StepVisualizerHost`, `navIndex.ts`, `learningRegistry.test.ts` (including 15 calibrated DES challenge assertions), and E2E tests.
+  - **Engine & Algorithm Specialists (4 Hydrogen Subagents, `Model: inherit` — Gemini 4 Hydrogen):**
+    - Messaging Specialist (`e8e52580`): `src/engine/models/messagingModel.ts` (`PartitionedTopicBroker`, `RabbitMqExchangeRouter`, `evaluatePubSubFanout`).
+    - Distributed Data Specialist (`2c51bfb6`): `src/engine/models/distributedDataModel.ts` (`ReplicationClusterModel`, `ShardRouterModel`, `evaluateCapPacelcScenario`, `QuorumSystemModel`, `TwoPhaseCommitModel`).
+    - Microservices Specialist (`7ddc7248`): `src/engine/models/microservicesModel.ts` (`ServiceDiscoveryRegistry`, `compareRpcProtocols`, `SagaOrchestratorModel`, `OutboxRelayModel`, `EventSourcedOrderProjection`).
+    - Resilience Specialist (`21fdbbf5`): `src/engine/models/resilienceModel.ts` (`DeterministicCircuitBreaker`, `computeRetryDelayMs`, `IdempotencyKeyStore`, `shouldShedLoad`).
+  - **Interactive Visualizer Specialists (3 Hydrogen Subagents, `Model: inherit` — Gemini 4 Hydrogen):**
+    - Messaging Visualizer (`b67349f2`): `src/components/learn/visualizers/MessagingStreamingVisualizer.tsx`
+    - Distributed Data Visualizer (`c36863cf`): `src/components/learn/visualizers/DistributedDataVisualizer.tsx`
+    - Microservices Visualizer (`522c7d9f`): `src/components/learn/visualizers/MicroservicesPatternVisualizer.tsx`
+  - **Track Authoring Specialists (4 Hydrogen Subagents, `Model: inherit` — Gemini 4 Hydrogen):**
+    - Track 05 Author (`564aa5da`): Lessons #33–#40 (`src/content/learning/tracks/track05.ts`)
+    - Track 06 Author (`bf5a6cad`): Lessons #41–#48 (`src/content/learning/tracks/track06.ts`)
+    - Track 07 Author (`efaa933a`): Lessons #49–#56 (`src/content/learning/tracks/track07.ts`)
+    - Track 08 Author (`1c0bf793`): Lessons #57–#64 (`src/content/learning/tracks/track08.ts`)
+  - **Testing Specialist (`152cd212`, `Model: inherit` — Gemini 4 Hydrogen):** `tests/unit/engine/distributedModels.test.ts` (20 unit tests covering messaging, distributed data, microservices, resilience models, and live `SimulationEngine` integrations).
+
+### Key Deliverables Completed
+
+- **Pure Engine Extensions (`src/engine/`):**
+  - `src/engine/algorithms/rateLimiting.ts`: Added `LeakyBucketRateLimiter` and `SlidingWindowRateLimiter` alongside `FixedWindowRateLimiter` and `TokenBucketRateLimiter`.
+  - `src/engine/models/messagingModel.ts`, `distributedDataModel.ts`, `microservicesModel.ts`, `resilienceModel.ts`: Deterministic pure-TS abstractions for partitioned topics, consumer groups & offsets, ack/nack/DLQ, duplicate delivery, RabbitMQ exchange bindings, replication lag vs data loss, shard routing, CAP during network partitions, PACELC, quorums (`N, W, R`), 2PC blocking, service discovery, gRPC vs REST, Sagas (including compensation failures), transactional outbox, CQRS/Event Sourcing, circuit breakers (`closed`/`open`/`half_open`), retry backoff + jitter, idempotency keys, and load shedding.
+  - `src/engine/engine.ts`: Wired `DeterministicCircuitBreaker`, `computeRetryDelayMs`, `IdempotencyKeyStore`, `shouldShedLoad`, and DLQ retry exhaustion into the live DES worker loop while preserving request conservation.
+- **Technical Correctness & Calibration:**
+  - During Lead review and calibration testing, `rel-bulkhead` (#62) initially failed the `<= 5%` error-rate check under `bulkheadEnabled: true` due to 50/50 split saturating `payment-pool`; calibrated `rel-bulkhead` (`weight: 3` Catalog / `weight: 1` Payment with `weighted_round_robin` when isolated, `92 ms` slow payment latency, `24` queue depth) and aligned `track08.ts` copy so all 15 Phase 05 DES challenges pass deterministically.
+  - All educational models carry explicit `assumptionsAndLimitations` disclaimers distinguishing simplified educational simulations from real Kafka, RabbitMQ, or distributed database engines.
+
+### Phase 05 Lesson Completion Matrix (32 / 32 Published & Verified — Cumulative 64 / 64)
+
+| # | Track | Lesson ID & Slug | Visualization Mode | Preset / Scenario Key | Status | Verification |
+| :-: | :--- | :--- | :--- | :--- | :---: | :--- |
+| **33** | Track 05 · Messaging & Event Streaming | `message-queue-fundamentals` | DES 3D Topology | `mq-fundamentals-load-leveling` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **34** | Track 05 · Messaging & Event Streaming | `producer-consumer-pattern` | DES 3D Topology | `mq-producer-consumer-backpressure` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **35** | Track 05 · Messaging & Event Streaming | `publish-subscribe` | Step Visualizer (`messaging_streaming`) | `publish-subscribe` | `published` | Zod v1 + `messagingModel` + 5Q + Build |
+| **36** | Track 05 · Messaging & Event Streaming | `rabbitmq-routing` | Step Visualizer (`messaging_streaming`) | `rabbitmq-routing` | `published` | Zod v1 + `RabbitMqExchangeRouter` + 5Q + Build |
+| **37** | Track 05 · Messaging & Event Streaming | `kafka-partitions` | Step Visualizer (`messaging_streaming`) | `kafka-partitions` | `published` | Zod v1 + `PartitionedTopicBroker` + 5Q + Playwright E2E |
+| **38** | Track 05 · Messaging & Event Streaming | `consumer-groups-and-offsets` | Step Visualizer (`messaging_streaming`) | `consumer-groups-offsets` | `published` | Zod v1 + `PartitionedTopicBroker` + 5Q + Build |
+| **39** | Track 05 · Messaging & Event Streaming | `delivery-semantics` | Step Visualizer (`messaging_streaming`) | `delivery-semantics` | `published` | Zod v1 + `PartitionedTopicBroker` + 5Q + Build |
+| **40** | Track 05 · Messaging & Event Streaming | `dead-letter-queues-and-retries` | DES 3D Topology | `mq-dlq-retries` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **41** | Track 06 · Distributed Data | `database-replication` | DES 3D Topology | `dist-db-replication` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **42** | Track 06 · Distributed Data | `database-sharding` | Step Visualizer (`distributed_data`) | `database-sharding` | `published` | Zod v1 + `ShardRouterModel` + 5Q + Build |
+| **43** | Track 06 · Distributed Data | `partitioning-strategies` | Step Visualizer (`distributed_data`) | `partitioning-strategies` | `published` | Zod v1 + `ShardRouterModel` + 5Q + Build |
+| **44** | Track 06 · Distributed Data | `cap-theorem` | Step Visualizer (`distributed_data`) | `cap-theorem` | `published` | Zod v1 + `evaluateCapPacelcScenario` + 5Q + Playwright E2E |
+| **45** | Track 06 · Distributed Data | `pacelc-theorem` | Step Visualizer (`distributed_data`) | `pacelc-theorem` | `published` | Zod v1 + `evaluateCapPacelcScenario` + 5Q + Build |
+| **46** | Track 06 · Distributed Data | `strong-vs-eventual-consistency` | Step Visualizer (`distributed_data`) | `strong-vs-eventual-consistency` | `published` | Zod v1 + `ReplicationClusterModel` + 5Q + Build |
+| **47** | Track 06 · Distributed Data | `quorum-reads-and-writes` | Step Visualizer (`distributed_data`) | `quorum-reads-and-writes` | `published` | Zod v1 + `QuorumSystemModel` + 5Q + Build |
+| **48** | Track 06 · Distributed Data | `distributed-transactions-and-two-phase-commit` | Step Visualizer (`distributed_data`) | `two-phase-commit` | `published` | Zod v1 + `TwoPhaseCommitModel` + 5Q + Build |
+| **49** | Track 07 · Microservices | `monolith-vs-microservices` | DES 3D Topology | `ms-monolith-vs-microservices` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **50** | Track 07 · Microservices | `api-gateway` | DES 3D Topology | `ms-api-gateway` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **51** | Track 07 · Microservices | `service-discovery` | Step Visualizer (`microservices_pattern`) | `service-discovery` | `published` | Zod v1 + `ServiceDiscoveryRegistry` + 5Q + Build |
+| **52** | Track 07 · Microservices | `synchronous-vs-asynchronous-communication` | DES 3D Topology | `ms-sync-vs-async` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **53** | Track 07 · Microservices | `grpc-vs-rest` | Step Visualizer (`microservices_pattern`) | `grpc-vs-rest` | `published` | Zod v1 + `compareRpcProtocols` + 5Q + Build |
+| **54** | Track 07 · Microservices | `saga-pattern` | Step Visualizer (`microservices_pattern`) | `saga-pattern` | `published` | Zod v1 + `SagaOrchestratorModel` + 5Q + Playwright E2E |
+| **55** | Track 07 · Microservices | `transactional-outbox-pattern` | Step Visualizer (`microservices_pattern`) | `transactional-outbox` | `published` | Zod v1 + `OutboxRelayModel` + 5Q + Build |
+| **56** | Track 07 · Microservices | `cqrs-and-event-sourcing` | Step Visualizer (`microservices_pattern`) | `cqrs-event-sourcing` | `published` | Zod v1 + `EventSourcedOrderProjection` + 5Q + Build |
+| **57** | Track 08 · Reliability & Resilience | `rate-limiting` | DES 3D Topology | `rel-rate-limiting` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **58** | Track 08 · Reliability & Resilience | `token-bucket` | DES 3D Topology | `rel-token-bucket` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **59** | Track 08 · Reliability & Resilience | `leaky-bucket` | DES 3D Topology | `rel-leaky-bucket` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **60** | Track 08 · Reliability & Resilience | `circuit-breaker` | DES 3D Topology | `rel-circuit-breaker` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Playwright E2E |
+| **61** | Track 08 · Reliability & Resilience | `exponential-backoff-and-jitter` | DES 3D Topology | `rel-backoff-jitter` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **62** | Track 08 · Reliability & Resilience | `bulkhead-pattern` | DES 3D Topology | `rel-bulkhead` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **63** | Track 08 · Reliability & Resilience | `idempotency` | DES 3D Topology | `rel-idempotency` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+| **64** | Track 08 · Reliability & Resilience | `backpressure-and-load-shedding` | DES 3D Topology | `rel-backpressure-load-shedding` | `published` | Zod v1 + Calibrated DES Pass + 5Q + Build |
+
+- **Verification Results (2026-11-29):**
+  - `eslint .`: **Passed** (0 errors, 0 warnings)
+  - `tsc --noEmit`: **Passed** (0 errors)
+  - `vitest run`: **Passed** — 16 test files, **121/121 tests passed**
+  - `next build`: **Passed** — Compiled cleanly (**172/172** static/SSG pages + `/api/health`)
+  - `pnpm test:e2e`: **Passed** (`BypassSandbox: true` for local `127.0.0.1:3000` loopback) — **23/23 Chromium E2E tests passed** (0 page errors, 0 hydration errors)
+
+---
+
+## Phase 04 — Learning Engine and 32 Fundamental Labs (Lessons #01–#32)
 
 - **Date:** 2026-11-29
 - **Execution Mode & Model Routing Honesty:**

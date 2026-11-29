@@ -33,6 +33,9 @@ export type FailureReason =
   | "queue_overflow"
   | "backpressure"
   | "rate_limited"
+  | "circuit_open"
+  | "load_shed"
+  | "dlq_routed"
   | "request_timeout"
   | "request_cancelled"
   | "no_healthy_upstream"
@@ -94,11 +97,47 @@ export type RateLimitConfig =
       readonly windowMs: number;
     }
   | {
+      readonly strategy: "sliding_window";
+      readonly limit: number;
+      readonly windowMs: number;
+    }
+  | {
       readonly strategy: "token_bucket";
       readonly capacity: number;
       readonly refillRatePerSec: number;
       readonly initialTokens?: number;
+    }
+  | {
+      readonly strategy: "leaky_bucket";
+      readonly capacity: number;
+      readonly drainRatePerSec: number;
     };
+
+export type CircuitBreakerState = "closed" | "open" | "half_open";
+
+export interface CircuitBreakerConfig {
+  readonly enabled: boolean;
+  readonly failureThreshold: number;
+  readonly openDurationMs: number;
+  readonly halfOpenSuccessThreshold: number;
+}
+
+export type RetryBackoffStrategy = "fixed" | "exponential" | "exponential_jitter";
+export type RetryJitterMode = "none" | "equal" | "full";
+
+export interface RetryPolicyConfig {
+  readonly enabled: boolean;
+  readonly maxRetries: number;
+  readonly baseDelayMs: number;
+  readonly maxDelayMs: number;
+  readonly backoffStrategy: RetryBackoffStrategy;
+  readonly jitterMode?: RetryJitterMode;
+}
+
+export interface LoadSheddingConfig {
+  readonly enabled: boolean;
+  readonly maxQueueRatio: number;
+}
 
 export interface HealthCheckConfig {
   readonly enabled: boolean;
@@ -144,6 +183,10 @@ export interface AppServerNodeDefinition extends BaseNodeDefinition {
   readonly maxConcurrency: number;
   readonly maxQueueDepth: number;
   readonly processingLatency: LatencyDistribution;
+  readonly circuitBreaker?: CircuitBreakerConfig;
+  readonly retryPolicy?: RetryPolicyConfig;
+  readonly idempotencyEnabled?: boolean;
+  readonly loadShedding?: LoadSheddingConfig;
 }
 
 export interface DatabaseNodeDefinition extends BaseNodeDefinition {
@@ -185,13 +228,24 @@ export interface ApiGatewayNodeDefinition extends BaseNodeDefinition {
   readonly processingLatency: LatencyDistribution;
   readonly strategy?: LoadBalancingStrategy;
   readonly healthCheck?: HealthCheckConfig;
+  readonly circuitBreaker?: CircuitBreakerConfig;
+  readonly retryPolicy?: RetryPolicyConfig;
+  readonly idempotencyEnabled?: boolean;
+  readonly loadShedding?: LoadSheddingConfig;
 }
+
+export type DeliverySemanticsMode = "at_most_once" | "at_least_once" | "effectively_once_scoped";
 
 export interface MessageQueueNodeDefinition extends BaseNodeDefinition {
   readonly kind: "message_queue";
   readonly maxConcurrency: number;
   readonly maxQueueDepth: number;
   readonly processingLatency: LatencyDistribution;
+  readonly partitionCount?: number;
+  readonly consumerCount?: number;
+  readonly deliverySemantics?: DeliverySemanticsMode;
+  readonly maxDeliveryAttempts?: number;
+  readonly dlqEnabled?: boolean;
 }
 
 export interface WorkerNodeDefinition extends BaseNodeDefinition {
@@ -357,6 +411,12 @@ export type DomainEventKind =
   | "HEALTH_CHECK_UPDATED"
   | "BACKPRESSURE_TRIGGERED"
   | "RATE_LIMITED"
+  | "CIRCUIT_BREAKER_STATE_CHANGED"
+  | "RETRY_ATTEMPTED"
+  | "IDEMPOTENCY_REPLAYED"
+  | "DUPLICATE_SIDE_EFFECT"
+  | "MESSAGE_DLQ_ROUTED"
+  | "LOAD_SHED"
   | "FAULT_APPLIED"
   | "SIM_RESET"
   | "SIM_STATUS_CHANGED";
@@ -392,6 +452,21 @@ export interface ReplicaStatsSnapshot {
   readonly totalReads: number;
 }
 
+export interface CircuitBreakerStatsSnapshot {
+  readonly state: CircuitBreakerState;
+  readonly tripCount: number;
+  readonly rejectedOpenCount: number;
+  readonly halfOpenProbes: number;
+}
+
+export interface ResilienceStatsSnapshot {
+  readonly retryAttempts: number;
+  readonly idempotencyHits: number;
+  readonly duplicateSideEffects: number;
+  readonly loadShedCount: number;
+  readonly dlqRoutedCount: number;
+}
+
 export interface NodeSnapshot {
   readonly id: NodeId;
   readonly kind: NodeKind;
@@ -413,6 +488,8 @@ export interface NodeSnapshot {
   readonly healthyTargets?: ReadonlyArray<NodeId>;
   readonly cacheStats?: CacheNodeStatsSnapshot;
   readonly replicaStats?: ReplicaStatsSnapshot;
+  readonly circuitBreakerStats?: CircuitBreakerStatsSnapshot;
+  readonly resilienceStats?: ResilienceStatsSnapshot;
 }
 
 export interface EdgeSnapshot {

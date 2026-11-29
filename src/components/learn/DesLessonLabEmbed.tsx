@@ -12,6 +12,7 @@ import {
 import {
   buildDesPresetScenario,
   evaluateDesChallenge,
+  type RateLimitStrategyKind,
 } from "@/content/learning/desPresets";
 import type { LabFixture } from "@/content/fixtures/curriculum";
 import type { VisualizationSpec } from "@/content/schemas/lesson";
@@ -19,6 +20,7 @@ import type {
   CacheEvictionPolicy,
   CacheWritePolicy,
   LoadBalancingStrategy,
+  RetryBackoffStrategy,
 } from "@/engine/types";
 import { SceneViewportShell } from "@/scene/SceneViewportShell";
 import {
@@ -57,6 +59,17 @@ export function DesLessonLabEmbed({
   const poolConcurrency = useSimulationStore((s) => s.poolConcurrency);
   const replicaLagMs = useSimulationStore((s) => s.replicaLagMs);
   const autoScaleReplicas = useSimulationStore((s) => s.autoScaleReplicas);
+  const nodeBSlowdown = useSimulationStore((s) => s.nodeBSlowdown);
+  const rateLimitStrategy = useSimulationStore((s) => s.rateLimitStrategy);
+  const retriesEnabled = useSimulationStore((s) => s.retriesEnabled);
+  const backoffStrategy = useSimulationStore((s) => s.backoffStrategy);
+  const circuitBreakerEnabled = useSimulationStore((s) => s.circuitBreakerEnabled);
+  const idempotencyEnabled = useSimulationStore((s) => s.idempotencyEnabled);
+  const loadSheddingEnabled = useSimulationStore((s) => s.loadSheddingEnabled);
+  const bulkheadEnabled = useSimulationStore((s) => s.bulkheadEnabled);
+  const dlqEnabled = useSimulationStore((s) => s.dlqEnabled);
+  const downstreamFailureEnabled = useSimulationStore((s) => s.downstreamFailureEnabled);
+  const linkPartitioned = useSimulationStore((s) => s.linkPartitioned);
   const activeLayoutNodes = useSimulationStore((s) => s.activeLayoutNodes);
   const selectedNodeId = useSimulationStore((s) => s.selectedNodeId);
   const hoveredNodeId = useSimulationStore((s) => s.hoveredNodeId);
@@ -142,6 +155,14 @@ export function DesLessonLabEmbed({
         evictionPolicy: cacheEvictionPolicy,
         writePolicy: cacheWritePolicy,
         singleflightEnabled,
+        rateLimitStrategy,
+        retriesEnabled,
+        backoffStrategy,
+        circuitBreakerEnabled,
+        idempotencyEnabled,
+        loadSheddingEnabled,
+        bulkheadEnabled,
+        dlqEnabled,
       }),
     [
       snapshot,
@@ -150,6 +171,14 @@ export function DesLessonLabEmbed({
       cacheEvictionPolicy,
       cacheWritePolicy,
       singleflightEnabled,
+      rateLimitStrategy,
+      retriesEnabled,
+      backoffStrategy,
+      circuitBreakerEnabled,
+      idempotencyEnabled,
+      loadSheddingEnabled,
+      bulkheadEnabled,
+      dlqEnabled,
     ],
   );
 
@@ -166,6 +195,29 @@ export function DesLessonLabEmbed({
   const replicaNodes = snapshot
     ? Object.values(snapshot.nodes).filter((n) => n.replicaStats !== undefined)
     : [];
+  const cbNode = snapshot
+    ? Object.values(snapshot.nodes).find((n) => n.circuitBreakerStats !== undefined)
+    : undefined;
+  const resilienceNodes = snapshot
+    ? Object.values(snapshot.nodes).filter((n) => n.resilienceStats !== undefined)
+    : [];
+  const totalResilience = resilienceNodes.reduce(
+    (acc, n) => ({
+      retryAttempts: acc.retryAttempts + (n.resilienceStats?.retryAttempts ?? 0),
+      idempotencyHits: acc.idempotencyHits + (n.resilienceStats?.idempotencyHits ?? 0),
+      duplicateSideEffects:
+        acc.duplicateSideEffects + (n.resilienceStats?.duplicateSideEffects ?? 0),
+      loadShedCount: acc.loadShedCount + (n.resilienceStats?.loadShedCount ?? 0),
+      dlqRoutedCount: acc.dlqRoutedCount + (n.resilienceStats?.dlqRoutedCount ?? 0),
+    }),
+    {
+      retryAttempts: 0,
+      idempotencyHits: 0,
+      duplicateSideEffects: 0,
+      loadShedCount: 0,
+      dlqRoutedCount: 0,
+    },
+  );
   const totalStaleReads = replicaNodes.reduce(
     (sum, n) => sum + (n.replicaStats?.staleReads ?? 0),
     0,
@@ -372,6 +424,157 @@ export function DesLessonLabEmbed({
             </div>
           )}
 
+          {spec.controls.allowLatencySpike && (
+            <Button
+              type="button"
+              size="sm"
+              variant={nodeBSlowdown ? "danger" : "outline"}
+              onClick={() => updateDesParams({ nodeBSlowdown: !nodeBSlowdown })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Slow Consumers: {nodeBSlowdown ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowRateLimitStrategy && (
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="lesson-des-ratelimit" className="text-[11px] text-muted-foreground">
+                Rate Limiter:
+              </label>
+              <select
+                id="lesson-des-ratelimit"
+                value={rateLimitStrategy}
+                onChange={(e) =>
+                  updateDesParams({ rateLimitStrategy: e.target.value as RateLimitStrategyKind })
+                }
+                className="h-6 rounded border border-border bg-surface-elevated px-2 text-[11px] text-foreground"
+              >
+                <option value="fixed_window">Fixed Window</option>
+                <option value="sliding_window">Sliding Window</option>
+                <option value="token_bucket">Token Bucket</option>
+                <option value="leaky_bucket">Leaky Bucket</option>
+              </select>
+            </div>
+          )}
+
+          {spec.controls.allowRetriesToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={retriesEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ retriesEnabled: !retriesEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Retries: {retriesEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowBackoffPolicy && (
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="lesson-des-backoff" className="text-[11px] text-muted-foreground">
+                Backoff:
+              </label>
+              <select
+                id="lesson-des-backoff"
+                value={backoffStrategy}
+                onChange={(e) =>
+                  updateDesParams({ backoffStrategy: e.target.value as RetryBackoffStrategy })
+                }
+                className="h-6 rounded border border-border bg-surface-elevated px-2 text-[11px] text-foreground"
+              >
+                <option value="fixed">Fixed Interval</option>
+                <option value="exponential">Exponential</option>
+                <option value="exponential_jitter">Exponential + Full Jitter</option>
+              </select>
+            </div>
+          )}
+
+          {spec.controls.allowCircuitBreakerToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={circuitBreakerEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ circuitBreakerEnabled: !circuitBreakerEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Circuit Breaker: {circuitBreakerEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowIdempotencyToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={idempotencyEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ idempotencyEnabled: !idempotencyEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Idempotency Keys: {idempotencyEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowLoadSheddingToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={loadSheddingEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ loadSheddingEnabled: !loadSheddingEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Load Shedding: {loadSheddingEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowBulkheadToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={bulkheadEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ bulkheadEnabled: !bulkheadEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Bulkhead Isolation: {bulkheadEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowDlqToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={dlqEnabled ? "default" : "outline"}
+              onClick={() => updateDesParams({ dlqEnabled: !dlqEnabled })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Dead Letter Queue: {dlqEnabled ? "ON" : "OFF"}
+            </Button>
+          )}
+
+          {spec.controls.allowDownstreamFailureToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={downstreamFailureEnabled ? "danger" : "outline"}
+              onClick={() =>
+                updateDesParams({ downstreamFailureEnabled: !downstreamFailureEnabled })
+              }
+              className="h-6 px-2 text-[10px]"
+            >
+              Downstream Failure: {downstreamFailureEnabled ? "INJECTED" : "HEALTHY"}
+            </Button>
+          )}
+
+          {spec.controls.allowLinkPartitionToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant={linkPartitioned ? "danger" : "outline"}
+              onClick={() => updateDesParams({ linkPartitioned: !linkPartitioned })}
+              className="h-6 px-2 text-[10px]"
+            >
+              Region Link: {linkPartitioned ? "DISCONNECTED" : "CONNECTED"}
+            </Button>
+          )}
+
           {spec.controls.allowNodeCrash && (
             <div className="flex flex-wrap items-center gap-1">
               {crashableNodeIds.map((nid) => {
@@ -436,14 +639,30 @@ export function DesLessonLabEmbed({
                   ? "Cache Hit %"
                   : replicaNodes.length > 0
                     ? "Stale Reads"
-                    : "Queue Depth"}
+                    : cbNode?.circuitBreakerStats
+                      ? "Breaker State"
+                      : spec.controls.allowIdempotencyToggle
+                        ? "Dupes / Replays"
+                        : spec.controls.allowDlqToggle
+                          ? "DLQ / Retries"
+                          : spec.controls.allowLoadSheddingToggle
+                            ? "Shed / Queue"
+                            : "Queue Depth"}
               </span>
               <div className="font-semibold text-accent">
                 {cacheNode?.cacheStats
                   ? `${Math.round(cacheNode.cacheStats.hitRatio * 100)}%`
                   : replicaNodes.length > 0
                     ? `${totalStaleReads}/${totalReplicaReads}`
-                    : `${metrics.queueDepth}`}
+                    : cbNode?.circuitBreakerStats
+                      ? `${cbNode.circuitBreakerStats.state.toUpperCase()} (${cbNode.circuitBreakerStats.tripCount} trips)`
+                      : spec.controls.allowIdempotencyToggle
+                        ? `${totalResilience.duplicateSideEffects} dup / ${totalResilience.idempotencyHits} hit`
+                        : spec.controls.allowDlqToggle
+                          ? `${totalResilience.dlqRoutedCount} DLQ / ${totalResilience.retryAttempts} ret`
+                          : spec.controls.allowLoadSheddingToggle
+                            ? `${totalResilience.loadShedCount} shed / ${metrics.queueDepth} q`
+                            : `${metrics.queueDepth}`}
               </div>
             </div>
           </div>

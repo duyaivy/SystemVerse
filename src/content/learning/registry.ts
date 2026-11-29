@@ -11,12 +11,28 @@ import { TRACK_01_LESSONS } from "@/content/learning/tracks/track01";
 import { TRACK_02_LESSONS } from "@/content/learning/tracks/track02";
 import { TRACK_03_LESSONS } from "@/content/learning/tracks/track03";
 import { TRACK_04_LESSONS } from "@/content/learning/tracks/track04";
+import { TRACK_05_LESSONS } from "@/content/learning/tracks/track05";
+import { TRACK_06_LESSONS } from "@/content/learning/tracks/track06";
+import { TRACK_07_LESSONS } from "@/content/learning/tracks/track07";
+import { TRACK_08_LESSONS } from "@/content/learning/tracks/track08";
+import { TRACK_09_LESSONS } from "@/content/learning/tracks/track09";
+import { TRACK_10_LESSONS } from "@/content/learning/tracks/track10";
+import { TRACK_11_LESSONS } from "@/content/learning/tracks/track11";
+import { TRACK_12_LESSONS } from "@/content/learning/tracks/track12";
 
 const ALL_RAW_LESSONS: ReadonlyArray<LessonDefinition> = [
   ...TRACK_01_LESSONS,
   ...TRACK_02_LESSONS,
   ...TRACK_03_LESSONS,
   ...TRACK_04_LESSONS,
+  ...TRACK_05_LESSONS,
+  ...TRACK_06_LESSONS,
+  ...TRACK_07_LESSONS,
+  ...TRACK_08_LESSONS,
+  ...TRACK_09_LESSONS,
+  ...TRACK_10_LESSONS,
+  ...TRACK_11_LESSONS,
+  ...TRACK_12_LESSONS,
 ];
 
 /**

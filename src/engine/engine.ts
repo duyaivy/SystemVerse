@@ -9,6 +9,12 @@ import { EventQueue } from "./eventQueue";
 import { MetricsCollector } from "./metrics";
 import { SeededPRNG } from "./prng";
 import { DeterministicCacheStore } from "./models/cacheStore";
+import {
+  DeterministicCircuitBreaker,
+  IdempotencyKeyStore,
+  computeRetryDelayMs,
+  shouldShedLoad,
+} from "./models/resilienceModel";
 import { NodeRegistry } from "./registry";
 import { TopologyGraph } from "./topology";
 import type {
@@ -27,6 +33,7 @@ import type {
   LatencyDistribution,
   LoadBalancerAlgorithm,
   LoadBalancerTarget,
+  MessageQueueNodeDefinition,
   NetworkConnectionDefinition,
   NodeBehaviorHandler,
   NodeDefinition,
@@ -36,6 +43,7 @@ import type {
   NodeSnapshot,
   RateLimiterAlgorithm,
   RequestId,
+  RetryPolicyConfig,
   ScheduledFault,
   SimEvent,
   SimulatedRequest,
@@ -78,6 +86,11 @@ interface NodeRuntimeState {
   cacheStore?: DeterministicCacheStore;
   replicaStaleReads: number;
   replicaTotalReads: number;
+  circuitBreaker?: DeterministicCircuitBreaker;
+  idempotencyStore?: IdempotencyKeyStore;
+  retryAttempts: number;
+  loadShedCount: number;
+  dlqRoutedCount: number;
 }
 
 interface EdgeRuntimeState {
@@ -160,6 +173,17 @@ export class SimulationEngine {
   private readonly nodes = new Map<NodeId, NodeRuntimeState>();
   private readonly edges = new Map<EdgeId, EdgeRuntimeState>();
   private readonly inFlightRequests = new Map<RequestId, SimulatedRequest>();
+  private readonly requestRetryState = new Map<
+    RequestId,
+    {
+      callerNodeId: NodeId;
+      edgeId: EdgeId;
+      attempts: number;
+      sideEffectCommitted: boolean;
+      activeCircuitNodeId?: NodeId;
+      mqNodeId?: NodeId;
+    }
+  >();
   private readonly completedRequestIds = new Set<RequestId>();
   private readonly eventHistory: SimulationDomainEvent[] = [];
   private readonly listeners = new Set<SimulationEventListener>();
@@ -258,6 +282,7 @@ export class SimulationEngine {
     this.nodes.clear();
     this.edges.clear();
     this.inFlightRequests.clear();
+    this.requestRetryState.clear();
     this.completedRequestIds.clear();
     this.eventHistory.length = 0;
     this.tickSeq = 0;
@@ -420,6 +445,32 @@ export class SimulationEngine {
               totalReads: rt.replicaTotalReads,
             }
           : undefined;
+      const circuitBreakerStats = rt.circuitBreaker ? rt.circuitBreaker.getStats() : undefined;
+      const idempotencyStats = rt.idempotencyStore?.getStats();
+      const hasResilienceStats =
+        rt.retryAttempts > 0 ||
+        rt.loadShedCount > 0 ||
+        rt.dlqRoutedCount > 0 ||
+        idempotencyStats !== undefined ||
+        (rt.definition.kind === "app_server" &&
+          (rt.definition.retryPolicy !== undefined ||
+            rt.definition.idempotencyEnabled !== undefined ||
+            rt.definition.loadShedding !== undefined)) ||
+        (rt.definition.kind === "api_gateway" &&
+          (rt.definition.retryPolicy !== undefined ||
+            rt.definition.idempotencyEnabled !== undefined ||
+            rt.definition.loadShedding !== undefined)) ||
+        (rt.definition.kind === "message_queue" && rt.definition.dlqEnabled !== undefined);
+
+      const resilienceStats = hasResilienceStats
+        ? {
+            retryAttempts: rt.retryAttempts,
+            idempotencyHits: idempotencyStats?.idempotencyHits ?? 0,
+            duplicateSideEffects: idempotencyStats?.duplicateSideEffects ?? 0,
+            loadShedCount: rt.loadShedCount,
+            dlqRoutedCount: rt.dlqRoutedCount,
+          }
+        : undefined;
 
       nodeSnapshots[nodeId] = {
         id: nodeId,
@@ -438,6 +489,8 @@ export class SimulationEngine {
         healthyTargets,
         cacheStats,
         replicaStats,
+        circuitBreakerStats,
+        resilienceStats,
       };
     }
 
@@ -540,6 +593,22 @@ export class SimulationEngine {
         }
       }
 
+      const cbConfig =
+        def.kind === "app_server" || def.kind === "api_gateway"
+          ? def.circuitBreaker
+          : undefined;
+      const circuitBreaker = cbConfig
+        ? new DeterministicCircuitBreaker(cbConfig)
+        : undefined;
+      const idempotencyEnabled =
+        def.kind === "app_server" || def.kind === "api_gateway"
+          ? def.idempotencyEnabled
+          : undefined;
+      const idempotencyStore =
+        idempotencyEnabled !== undefined
+          ? new IdempotencyKeyStore(idempotencyEnabled)
+          : undefined;
+
       const rt: NodeRuntimeState = {
         definition: def,
         status: def.initialStatus ?? "healthy",
@@ -562,6 +631,11 @@ export class SimulationEngine {
         cacheStore,
         replicaStaleReads: 0,
         replicaTotalReads: 0,
+        circuitBreaker,
+        idempotencyStore,
+        retryAttempts: 0,
+        loadShedCount: 0,
+        dlqRoutedCount: 0,
       };
 
       this.nodes.set(def.id, rt);
@@ -835,7 +909,9 @@ export class SimulationEngine {
 
     if (targetRt.status === "failed") {
       targetRt.failedCount += 1;
-      this.finalizeRequest(requestId, "failed", "node_crashed");
+      if (!this.tryRetryOrDlq(requestId, "node_crashed")) {
+        this.finalizeRequest(requestId, "failed", "node_crashed");
+      }
       return;
     }
 
@@ -920,7 +996,9 @@ export class SimulationEngine {
       rt.cacheMissDecisions.delete(requestId);
       rt.cacheMissKeys.delete(requestId);
       rt.failedCount += 1;
-      this.finalizeRequest(requestId, "failed", "node_crashed");
+      if (!this.tryRetryOrDlq(requestId, "node_crashed")) {
+        this.finalizeRequest(requestId, "failed", "node_crashed");
+      }
       return;
     }
 
@@ -1366,6 +1444,41 @@ export class SimulationEngine {
     req.failureReason = reason;
     req.completedAtMs = this.clock.nowMs;
 
+    const retryMeta = this.requestRetryState.get(requestId);
+    this.requestRetryState.delete(requestId);
+    if (retryMeta?.activeCircuitNodeId && reason !== "circuit_open") {
+      const cbRt = this.nodes.get(retryMeta.activeCircuitNodeId);
+      if (cbRt?.circuitBreaker) {
+        if (outcome === "succeeded") {
+          const cbRes = cbRt.circuitBreaker.recordSuccess(this.clock.nowMs);
+          if (cbRes.transitioned && cbRes.fromState && cbRes.toState) {
+            this.emitDomainEvent(
+              "CIRCUIT_BREAKER_STATE_CHANGED",
+              `Circuit breaker on ${retryMeta.activeCircuitNodeId} transitioned ${cbRes.fromState} -> ${cbRes.toState}.`,
+              {
+                nodeId: retryMeta.activeCircuitNodeId,
+                requestId,
+                metadata: { fromState: cbRes.fromState, toState: cbRes.toState },
+              },
+            );
+          }
+        } else if (outcome === "failed" || outcome === "timed_out") {
+          const cbRes = cbRt.circuitBreaker.recordFailure(this.clock.nowMs);
+          if (cbRes.transitioned && cbRes.fromState && cbRes.toState) {
+            this.emitDomainEvent(
+              "CIRCUIT_BREAKER_STATE_CHANGED",
+              `Circuit breaker on ${retryMeta.activeCircuitNodeId} transitioned ${cbRes.fromState} -> ${cbRes.toState}.`,
+              {
+                nodeId: retryMeta.activeCircuitNodeId,
+                requestId,
+                metadata: { fromState: cbRes.fromState, toState: cbRes.toState },
+              },
+            );
+          }
+        }
+      }
+    }
+
     if (req.timeoutEventSeqId !== undefined) {
       this.eventQueue.cancel(req.timeoutEventSeqId);
       req.timeoutEventSeqId = undefined;
@@ -1482,6 +1595,23 @@ export class SimulationEngine {
       };
     }
 
+    const loadShedConfig =
+      rt.definition.kind === "app_server" || rt.definition.kind === "api_gateway"
+        ? rt.definition.loadShedding
+        : undefined;
+    if (shouldShedLoad(rt.queue.size, rt.queue.capacity, loadShedConfig)) {
+      rt.isBackpressured = true;
+      rt.loadShedCount += 1;
+      rt.rejectedCount += 1;
+      ctx.emitDomainEvent(
+        "LOAD_SHED",
+        `Load shedding rejected ${requestId} at ${nodeId} (queue ${rt.queue.size}/${rt.queue.capacity}).`,
+        { nodeId, requestId },
+      );
+      ctx.finalizeRequest(requestId, "rejected", "load_shed");
+      return { handled: true, mode: "rejected" };
+    }
+
     if (rt.queue.enqueue(requestId)) {
       req.queuedAtNodeId = nodeId;
       rt.isBackpressured = rt.queue.isFull;
@@ -1504,6 +1634,96 @@ export class SimulationEngine {
     return { handled: true, mode: "rejected" };
   }
 
+  private getRetryPolicyForNode(
+    def: NodeDefinition,
+  ): RetryPolicyConfig | undefined {
+    if (def.kind === "app_server" || def.kind === "api_gateway") {
+      return def.retryPolicy;
+    }
+    if (def.kind === "message_queue" && def.dlqEnabled) {
+      const attempts = Math.max(0, (def.maxDeliveryAttempts ?? 3) - 1);
+      return {
+        enabled: attempts > 0,
+        maxRetries: attempts,
+        baseDelayMs: 25,
+        maxDelayMs: 200,
+        backoffStrategy: "exponential_jitter",
+        jitterMode: "full",
+      };
+    }
+    return undefined;
+  }
+
+  private tryRetryOrDlq(requestId: RequestId, reason: FailureReason): boolean {
+    const req = this.inFlightRequests.get(requestId);
+    const meta = this.requestRetryState.get(requestId);
+    if (!req || !meta || req.terminalStatus !== undefined) {
+      return false;
+    }
+
+    const callerRt = this.nodes.get(meta.callerNodeId);
+    if (!callerRt) return false;
+
+    const mqRt = meta.mqNodeId ? this.nodes.get(meta.mqNodeId) : undefined;
+    const mqDef =
+      mqRt?.definition.kind === "message_queue"
+        ? (mqRt.definition as MessageQueueNodeDefinition)
+        : undefined;
+
+    const retryPolicy =
+      this.getRetryPolicyForNode(callerRt.definition) ??
+      (mqDef ? this.getRetryPolicyForNode(mqDef) : undefined);
+
+    if (!retryPolicy?.enabled) {
+      if (mqRt && mqDef?.dlqEnabled) {
+        mqRt.dlqRoutedCount += 1;
+        this.emitDomainEvent(
+          "MESSAGE_DLQ_ROUTED",
+          `Message ${requestId} routed to DLQ at ${mqDef.id} (${reason}).`,
+          { nodeId: mqDef.id, requestId },
+        );
+        this.finalizeRequest(requestId, "failed", "dlq_routed");
+        return true;
+      }
+      return false;
+    }
+
+    if (meta.attempts >= retryPolicy.maxRetries) {
+      if (mqRt && mqDef?.dlqEnabled) {
+        mqRt.dlqRoutedCount += 1;
+        this.emitDomainEvent(
+          "MESSAGE_DLQ_ROUTED",
+          `Message ${requestId} exhausted ${meta.attempts + 1} attempts -> routed to DLQ at ${mqDef.id}.`,
+          { nodeId: mqDef.id, requestId },
+        );
+        this.finalizeRequest(requestId, "failed", "dlq_routed");
+        return true;
+      }
+      return false;
+    }
+
+    const backoffMs = computeRetryDelayMs(meta.attempts + 1, retryPolicy, this.prng);
+    if (this.clock.nowMs + backoffMs >= req.deadlineMs) {
+      return false;
+    }
+
+    meta.attempts += 1;
+    callerRt.retryAttempts += 1;
+    this.emitDomainEvent(
+      "RETRY_ATTEMPTED",
+      `Node ${meta.callerNodeId} scheduled retry #${meta.attempts} for ${requestId} in ${backoffMs.toFixed(1)}ms (${reason}).`,
+      { nodeId: meta.callerNodeId, requestId, metadata: { attempt: meta.attempts, backoffMs } },
+    );
+
+    const edgeRt = this.edges.get(meta.edgeId);
+    if (!edgeRt || !edgeRt.enabled) {
+      return false;
+    }
+
+    this.forwardAcrossEdge(requestId, meta.edgeId, backoffMs);
+    return true;
+  }
+
   private forwardOrCompleteDefault(
     nodeId: NodeId,
     requestId: RequestId,
@@ -1516,6 +1736,29 @@ export class SimulationEngine {
       ctx.finalizeRequest(requestId, "succeeded");
       return;
     }
+
+    if (rt.circuitBreaker) {
+      const attempt = rt.circuitBreaker.canAttempt(this.clock.nowMs);
+      if (attempt.transitioned && attempt.fromState && attempt.toState) {
+        this.emitDomainEvent(
+          "CIRCUIT_BREAKER_STATE_CHANGED",
+          `Circuit breaker on ${nodeId} transitioned ${attempt.fromState} -> ${attempt.toState}.`,
+          {
+            nodeId,
+            requestId,
+            metadata: { fromState: attempt.fromState, toState: attempt.toState },
+          },
+        );
+      }
+      if (!attempt.allowed) {
+        rt.rejectedCount += 1;
+        this.finalizeRequest(requestId, "rejected", "circuit_open");
+        return;
+      }
+    }
+
+    let selectedEdgeId: EdgeId | undefined;
+    let selectedNodeId: NodeId | undefined;
 
     if (rt.balancer) {
       const targets = this.buildBalancerTargets(nodeId, ctx);
@@ -1530,22 +1773,52 @@ export class SimulationEngine {
         `Node ${nodeId} routed ${requestId} -> ${selected.nodeId}.`,
         { nodeId, edgeId: selected.edgeId, requestId },
       );
-      ctx.forwardAcrossEdge(requestId, selected.edgeId);
-      return;
+      selectedEdgeId = selected.edgeId;
+      selectedNodeId = selected.nodeId;
+    } else {
+      const healthyEdge = ctx.outgoingEdges.find((edge) => {
+        const edgeRt = this.edges.get(edge.id);
+        return Boolean(edgeRt?.enabled) && ctx.isNodeHealthy(edge.targetId);
+      });
+
+      const retryPolicy = this.getRetryPolicyForNode(rt.definition);
+      const fallbackEdge =
+        healthyEdge ?? (retryPolicy?.enabled || rt.circuitBreaker ? ctx.outgoingEdges[0] : undefined);
+
+      if (!fallbackEdge) {
+        rt.rejectedCount += 1;
+        ctx.finalizeRequest(requestId, "rejected", "no_healthy_upstream");
+        return;
+      }
+      selectedEdgeId = fallbackEdge.id;
+      selectedNodeId = fallbackEdge.targetId;
     }
 
-    const healthyEdge = ctx.outgoingEdges.find((edge) => {
-      const edgeRt = this.edges.get(edge.id);
-      return Boolean(edgeRt?.enabled) && ctx.isNodeHealthy(edge.targetId);
-    });
+    const existingMeta = this.requestRetryState.get(requestId);
+    const shouldTrackRetryOrCb =
+      this.getRetryPolicyForNode(rt.definition) !== undefined ||
+      rt.circuitBreaker !== undefined ||
+      rt.idempotencyStore !== undefined ||
+      rt.definition.kind === "message_queue";
 
-    if (!healthyEdge) {
-      rt.rejectedCount += 1;
-      ctx.finalizeRequest(requestId, "rejected", "no_healthy_upstream");
-      return;
+    if (shouldTrackRetryOrCb && selectedEdgeId) {
+      this.requestRetryState.set(requestId, {
+        callerNodeId: existingMeta?.callerNodeId ?? nodeId,
+        edgeId: existingMeta?.edgeId ?? selectedEdgeId,
+        attempts: existingMeta?.attempts ?? 0,
+        sideEffectCommitted: existingMeta?.sideEffectCommitted ?? false,
+        activeCircuitNodeId: rt.circuitBreaker
+          ? nodeId
+          : existingMeta?.activeCircuitNodeId,
+        mqNodeId:
+          rt.definition.kind === "message_queue"
+            ? nodeId
+            : existingMeta?.mqNodeId,
+      });
     }
 
-    ctx.forwardAcrossEdge(requestId, healthyEdge.id);
+    void selectedNodeId;
+    ctx.forwardAcrossEdge(requestId, selectedEdgeId);
   }
 
   private registerDefaultHandlers(): void {
@@ -1669,15 +1942,46 @@ export class SimulationEngine {
       onComplete: (nodeId, requestId, ctx) => {
         const rt = this.nodes.get(nodeId);
         const def = rt?.definition as ExternalServiceNodeDefinition | undefined;
+        const meta = this.requestRetryState.get(requestId);
+        const callerRt = meta ? this.nodes.get(meta.callerNodeId) : undefined;
+
         if (
           def?.failureProbability !== undefined &&
           def.failureProbability > 0 &&
           ctx.prng.chance(def.failureProbability)
         ) {
           if (rt) rt.failedCount += 1;
-          ctx.finalizeRequest(requestId, "failed", "external_service_error");
+          // If caller models idempotency, record first execution before ack loss so retries expose deduplication vs duplicate side effects.
+          if (meta && callerRt?.idempotencyStore && !meta.sideEffectCommitted) {
+            meta.sideEffectCommitted = true;
+            callerRt.idempotencyStore.checkOrRecord(requestId, this.clock.nowMs);
+          }
+          if (!this.tryRetryOrDlq(requestId, "external_service_error")) {
+            ctx.finalizeRequest(requestId, "failed", "external_service_error");
+          }
           return;
         }
+
+        if (meta?.sideEffectCommitted && callerRt?.idempotencyStore) {
+          const idemResult = callerRt.idempotencyStore.checkOrRecord(
+            requestId,
+            this.clock.nowMs,
+          );
+          if (idemResult.action === "replayed_cached") {
+            ctx.emitDomainEvent(
+              "IDEMPOTENCY_REPLAYED",
+              `Idempotency key replayed cached result for ${requestId}.`,
+              { nodeId: meta.callerNodeId, requestId },
+            );
+          } else if (idemResult.action === "duplicate_side_effect") {
+            ctx.emitDomainEvent(
+              "DUPLICATE_SIDE_EFFECT",
+              `Duplicate side effect occurred on retry for ${requestId} (no idempotency key).`,
+              { nodeId: meta.callerNodeId, requestId },
+            );
+          }
+        }
+
         this.forwardOrCompleteDefault(nodeId, requestId, ctx);
       },
     });

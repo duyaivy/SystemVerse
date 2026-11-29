@@ -7,6 +7,7 @@ import type {
   CacheWritePolicy,
   FaultAction,
   LoadBalancingStrategy,
+  RetryBackoffStrategy,
   SimulationConfig,
   SimulationDomainEvent,
   SimulationSnapshot,
@@ -21,6 +22,7 @@ import {
   buildDesPresetScenario,
   type DesPresetDisplayNodeMeta,
   type DesPresetRuntimeOverrides,
+  type RateLimitStrategyKind,
 } from "@/content/learning/desPresets";
 import type { DesTopologyPresetKey } from "@/content/schemas/lesson";
 import { prefersReducedMotion } from "@/scene/lib/webglSupport";
@@ -66,6 +68,16 @@ export interface SimulationStoreState {
   readonly replicaLagMs: number;
   readonly autoScaleReplicas: number;
   readonly nodeBSlowdown: boolean;
+  readonly rateLimitStrategy: RateLimitStrategyKind;
+  readonly retriesEnabled: boolean;
+  readonly backoffStrategy: RetryBackoffStrategy;
+  readonly circuitBreakerEnabled: boolean;
+  readonly idempotencyEnabled: boolean;
+  readonly loadSheddingEnabled: boolean;
+  readonly bulkheadEnabled: boolean;
+  readonly dlqEnabled: boolean;
+  readonly downstreamFailureEnabled: boolean;
+  readonly linkPartitioned: boolean;
   readonly slowedNodeIds: Readonly<Record<string, boolean>>;
   readonly recoveredNodeIds: Readonly<Record<string, boolean>>;
   readonly eventLog: ReadonlyArray<SimulationDomainEvent>;
@@ -196,6 +208,16 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
   replicaLagMs: 240,
   autoScaleReplicas: 2,
   nodeBSlowdown: true,
+  rateLimitStrategy: "token_bucket",
+  retriesEnabled: true,
+  backoffStrategy: "fixed",
+  circuitBreakerEnabled: false,
+  idempotencyEnabled: false,
+  loadSheddingEnabled: false,
+  bulkheadEnabled: false,
+  dlqEnabled: false,
+  downstreamFailureEnabled: true,
+  linkPartitioned: false,
   slowedNodeIds: { "api-2": true },
   recoveredNodeIds: {},
   eventLog: [],
@@ -434,6 +456,20 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       poolConcurrency: options?.poolConcurrency ?? built.defaultPoolConcurrency,
       replicaLagMs: options?.replicaLagMs ?? built.defaultReplicaLagMs,
       autoScaleReplicas: options?.autoScaleReplicas ?? built.defaultAutoScaleReplicas,
+      nodeBSlowdown: options?.nodeBSlowdown ?? false,
+      rateLimitStrategy: options?.rateLimitStrategy ?? built.defaultRateLimitStrategy ?? "token_bucket",
+      retriesEnabled: options?.retriesEnabled ?? built.defaultRetriesEnabled ?? true,
+      backoffStrategy: options?.backoffStrategy ?? built.defaultBackoffStrategy ?? "fixed",
+      circuitBreakerEnabled:
+        options?.circuitBreakerEnabled ?? built.defaultCircuitBreakerEnabled ?? false,
+      idempotencyEnabled: options?.idempotencyEnabled ?? built.defaultIdempotencyEnabled ?? false,
+      loadSheddingEnabled:
+        options?.loadSheddingEnabled ?? built.defaultLoadSheddingEnabled ?? false,
+      bulkheadEnabled: options?.bulkheadEnabled ?? built.defaultBulkheadEnabled ?? false,
+      dlqEnabled: options?.dlqEnabled ?? built.defaultDlqEnabled ?? false,
+      downstreamFailureEnabled:
+        options?.downstreamFailureEnabled ?? built.defaultDownstreamFailureEnabled ?? true,
+      linkPartitioned: options?.linkPartitioned ?? built.defaultLinkPartitioned ?? false,
       slowedNodeIds: {},
       recoveredNodeIds: {},
       eventLog: [],
@@ -466,6 +502,17 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       replicaLagMs: patch.replicaLagMs ?? s.replicaLagMs,
       autoScaleReplicas: patch.autoScaleReplicas ?? s.autoScaleReplicas,
       nodeBSlowdown: patch.nodeBSlowdown ?? s.nodeBSlowdown,
+      rateLimitStrategy: patch.rateLimitStrategy ?? s.rateLimitStrategy,
+      retriesEnabled: patch.retriesEnabled ?? s.retriesEnabled,
+      backoffStrategy: patch.backoffStrategy ?? s.backoffStrategy,
+      circuitBreakerEnabled: patch.circuitBreakerEnabled ?? s.circuitBreakerEnabled,
+      idempotencyEnabled: patch.idempotencyEnabled ?? s.idempotencyEnabled,
+      loadSheddingEnabled: patch.loadSheddingEnabled ?? s.loadSheddingEnabled,
+      bulkheadEnabled: patch.bulkheadEnabled ?? s.bulkheadEnabled,
+      dlqEnabled: patch.dlqEnabled ?? s.dlqEnabled,
+      downstreamFailureEnabled:
+        patch.downstreamFailureEnabled ?? s.downstreamFailureEnabled,
+      linkPartitioned: patch.linkPartitioned ?? s.linkPartitioned,
       selectedNodeId: s.selectedNodeId,
     });
     if (wasPlaying) {

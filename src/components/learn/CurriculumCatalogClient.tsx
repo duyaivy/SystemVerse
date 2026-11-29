@@ -71,7 +71,7 @@ export function CurriculumCatalogClient({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-accent">
-              32 Fundamental Systems Labs · Local Guest Progress
+              {lessons.length} Systems Engineering Labs · Local Guest Progress
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Complete each lesson’s interactive challenge and score at least 60% on its quiz to earn completion credit.
@@ -163,7 +163,7 @@ export function CurriculumCatalogClient({
           onQueryChange={setQuery}
           difficultyFilter={difficulty}
           onDifficultyChange={setDifficulty}
-          placeholder="Search 32 fundamental labs by topic, protocol, number (1-32), or tag..."
+          placeholder={`Search ${lessons.length} interactive labs by topic, protocol, number (1-${lessons.length}), or tag...`}
           resultCount={filteredLessons.length}
         />
 
@@ -176,7 +176,7 @@ export function CurriculumCatalogClient({
             onClick={() => setTrackFilter("all")}
             className="h-6 px-2 text-[11px]"
           >
-            All (4)
+            All ({tracks.length})
           </Button>
           {tracks.map((t) => (
             <Button

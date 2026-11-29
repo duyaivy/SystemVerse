@@ -21,6 +21,7 @@ import type {
   GlossaryTerm,
   LessonDefinition,
 } from "@/content/schemas/lesson";
+import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
 import {
   isLessonCompleted,
   useLearningProgressStore,
@@ -102,7 +103,7 @@ export function LessonPlayerClient({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="accent">
-                Track {track.code} · Lesson {lesson.number}/32
+                Track {track.code} · Lesson {lesson.number}/{FUNDAMENTAL_LESSON_NAV_INDEX.length}
               </Badge>
               <DifficultyBadge difficulty={lesson.difficulty} />
               <span className="font-mono-tabular inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -391,6 +392,53 @@ export function LessonPlayerClient({
               </Card>
             </div>
 
+            {/* Common Misconceptions & Key Takeaways (when defined) */}
+            {(lesson.commonMisconceptions?.length || lesson.keyTakeaways?.length) ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {lesson.commonMisconceptions && lesson.commonMisconceptions.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">Common Misconceptions</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5 text-xs">
+                      {lesson.commonMisconceptions.map((item) => (
+                        <div
+                          key={item.misconception}
+                          className="rounded border border-border bg-background/60 p-2.5 space-y-1"
+                        >
+                          <div className="font-semibold text-danger">
+                            Myth: {item.misconception}
+                          </div>
+                          <div className="text-muted-foreground leading-relaxed">
+                            <span className="font-semibold text-success">Reality: </span>
+                            {item.reality}
+                          </div>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {lesson.keyTakeaways && lesson.keyTakeaways.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">Key Takeaways</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="space-y-2 text-xs">
+                        {lesson.keyTakeaways.map((item) => (
+                          <li key={item} className="flex items-start gap-2 text-foreground">
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                            <span className="leading-relaxed">{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            ) : null}
+
             {/* Model Assumptions & Limitations */}
             <Card className="border-warning/30 bg-warning-muted/10">
               <CardHeader className="flex-row items-center gap-2">
@@ -516,6 +564,39 @@ export function LessonPlayerClient({
                 })}
               </CardContent>
             </Card>
+
+            {lesson.failureScenarios && lesson.failureScenarios.length > 0 && (
+              <Card className="lg:col-span-2 border-danger/30 bg-danger-muted/5">
+                <CardHeader>
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-danger" />
+                    Failure Scenarios &amp; Recovery Analysis
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+                  {lesson.failureScenarios.map((fs) => (
+                    <div
+                      key={fs.id}
+                      className="rounded border border-border bg-background/70 p-3 space-y-1.5"
+                    >
+                      <div className="font-semibold text-foreground">{fs.title}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        <span className="font-semibold text-warning">Trigger: </span>
+                        {fs.trigger}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        <span className="font-semibold text-danger">Impact: </span>
+                        {fs.impact}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        <span className="font-semibold text-success">Mitigation: </span>
+                        {fs.mitigation}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
 

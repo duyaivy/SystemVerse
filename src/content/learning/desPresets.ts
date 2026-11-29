@@ -2,6 +2,8 @@ import type {
   CacheEvictionPolicy,
   CacheWritePolicy,
   LoadBalancingStrategy,
+  RateLimitConfig,
+  RetryBackoffStrategy,
   SimulationConfig,
 } from "@/engine/types";
 import type {
@@ -9,6 +11,8 @@ import type {
   DesChallengeCriteria,
 } from "@/content/schemas/lesson";
 import type { SimulationSnapshot } from "@/engine/types";
+
+export type RateLimitStrategyKind = RateLimitConfig["strategy"];
 
 export interface DesPresetRuntimeOverrides {
   readonly seed?: number | string;
@@ -24,6 +28,17 @@ export interface DesPresetRuntimeOverrides {
   readonly replicaLagMs?: number;
   readonly autoScaleReplicas?: number;
   readonly nodeBSlowdown?: boolean;
+  // Phase 05 overrides
+  readonly rateLimitStrategy?: RateLimitStrategyKind;
+  readonly retriesEnabled?: boolean;
+  readonly backoffStrategy?: RetryBackoffStrategy;
+  readonly circuitBreakerEnabled?: boolean;
+  readonly idempotencyEnabled?: boolean;
+  readonly loadSheddingEnabled?: boolean;
+  readonly bulkheadEnabled?: boolean;
+  readonly dlqEnabled?: boolean;
+  readonly downstreamFailureEnabled?: boolean;
+  readonly linkPartitioned?: boolean;
 }
 
 export interface DesPresetDisplayNodeMeta {
@@ -46,6 +61,16 @@ export interface BuiltDesScenario {
   readonly defaultPoolConcurrency: number;
   readonly defaultReplicaLagMs: number;
   readonly defaultAutoScaleReplicas: number;
+  readonly defaultRateLimitStrategy?: RateLimitStrategyKind;
+  readonly defaultRetriesEnabled?: boolean;
+  readonly defaultBackoffStrategy?: RetryBackoffStrategy;
+  readonly defaultCircuitBreakerEnabled?: boolean;
+  readonly defaultIdempotencyEnabled?: boolean;
+  readonly defaultLoadSheddingEnabled?: boolean;
+  readonly defaultBulkheadEnabled?: boolean;
+  readonly defaultDlqEnabled?: boolean;
+  readonly defaultDownstreamFailureEnabled?: boolean;
+  readonly defaultLinkPartitioned?: boolean;
 }
 
 /**
@@ -609,6 +634,1115 @@ export function buildDesPresetScenario(
         },
       };
     }
+
+    case "mq-fundamentals-load-leveling": {
+      const rps = overrides.rps ?? 160;
+      const poolConcurrency = overrides.poolConcurrency ?? 4;
+      return {
+        presetKey,
+        defaultRps: 160,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 4,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        layoutNodes: [
+          { id: "client-edge", label: "Order Producers", kind: "client", x: 10, y: 50 },
+          { id: "order-queue", label: "Order Queue", kind: "queue", x: 38, y: 50 },
+          { id: "worker-pool", label: `Consumer Workers (${poolConcurrency})`, kind: "service", x: 66, y: 50 },
+          { id: "db-orders", label: "Orders DB", kind: "database", x: 90, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1800,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Order Producers",
+                arrivalPattern: {
+                  kind: "burst",
+                  baseRps: Math.max(20, Math.round(rps * 0.6)),
+                  burstRps: Math.round(rps * 1.5),
+                  burstEveryMs: 900,
+                  burstDurationMs: 250,
+                },
+                requestTimeoutMs: 1800,
+              },
+              {
+                id: "order-queue",
+                kind: "message_queue",
+                label: "Order Queue",
+                maxConcurrency: 12,
+                maxQueueDepth: 64,
+                processingLatency: { kind: "constant", valueMs: 3 },
+              },
+              {
+                id: "worker-pool",
+                kind: "worker",
+                label: `Consumer Workers (${poolConcurrency})`,
+                maxConcurrency: poolConcurrency,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "normal", meanMs: 24, stdDevMs: 4, minMs: 12 },
+              },
+              {
+                id: "db-orders",
+                kind: "database",
+                label: "Orders DB",
+                maxConcurrency: 8,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "normal", meanMs: 10, stdDevMs: 2, minMs: 5 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "mq1", sourceId: "client-edge", targetId: "order-queue", baseLatencyMs: 3 },
+              { id: "mq2", sourceId: "order-queue", targetId: "worker-pool", baseLatencyMs: 2 },
+              { id: "mq3", sourceId: "worker-pool", targetId: "db-orders", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "mq-producer-consumer-backpressure": {
+      const rps = overrides.rps ?? 160;
+      const poolConcurrency = overrides.poolConcurrency ?? 2;
+      const slowConsumers = overrides.nodeBSlowdown ?? false;
+      return {
+        presetKey,
+        defaultRps: 160,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 2,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        layoutNodes: [
+          { id: "client-edge", label: "Fast Producers", kind: "client", x: 12, y: 50 },
+          { id: "bounded-queue", label: "Bounded Buffer (16)", kind: "queue", x: 40, y: 50 },
+          { id: "consumer-pool", label: `Consumers (${poolConcurrency})`, kind: "service", x: 68, y: 50 },
+          { id: "sink-db", label: "Storage Sink", kind: "database", x: 90, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1600,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Fast Producers",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1600,
+              },
+              {
+                id: "bounded-queue",
+                kind: "message_queue",
+                label: "Bounded Buffer (16)",
+                maxConcurrency: 4,
+                maxQueueDepth: 16,
+                processingLatency: { kind: "constant", valueMs: 3 },
+              },
+              {
+                id: "consumer-pool",
+                kind: "worker",
+                label: `Consumers (${poolConcurrency})`,
+                maxConcurrency: poolConcurrency,
+                maxQueueDepth: 12,
+                processingLatency: {
+                  kind: "normal",
+                  meanMs: slowConsumers ? 55 : 22,
+                  stdDevMs: 4,
+                  minMs: 10,
+                },
+              },
+              {
+                id: "sink-db",
+                kind: "database",
+                label: "Storage Sink",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "constant", valueMs: 6 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "pc1", sourceId: "client-edge", targetId: "bounded-queue", baseLatencyMs: 3 },
+              { id: "pc2", sourceId: "bounded-queue", targetId: "consumer-pool", baseLatencyMs: 2 },
+              { id: "pc3", sourceId: "consumer-pool", targetId: "sink-db", baseLatencyMs: 2 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "mq-dlq-retries": {
+      const rps = overrides.rps ?? 90;
+      const dlqEnabled = overrides.dlqEnabled ?? false;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      const retriesEnabled = overrides.retriesEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 90,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 6,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultDlqEnabled: false,
+        defaultDownstreamFailureEnabled: true,
+        defaultRetriesEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Event Producers", kind: "client", x: 10, y: 50 },
+          { id: "jobs-queue", label: dlqEnabled ? "Queue + DLQ" : "Main Queue", kind: "queue", x: 38, y: 50 },
+          { id: "worker-dispatch", label: "Webhook Workers", kind: "service", x: 64, y: 50 },
+          { id: "webhook-target", label: "External Webhook", kind: "database", x: 90, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 2200,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Event Producers",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 2200,
+              },
+              {
+                id: "jobs-queue",
+                kind: "message_queue",
+                label: dlqEnabled ? "Queue + DLQ" : "Main Queue",
+                maxConcurrency: 8,
+                maxQueueDepth: 48,
+                processingLatency: { kind: "constant", valueMs: 3 },
+                dlqEnabled,
+                maxDeliveryAttempts: retriesEnabled ? 3 : 1,
+              },
+              {
+                id: "worker-dispatch",
+                kind: "worker",
+                label: "Webhook Workers",
+                maxConcurrency: 6,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "constant", valueMs: 8 },
+              },
+              {
+                id: "webhook-target",
+                kind: "external_service",
+                label: "External Webhook",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 12, stdDevMs: 3, minMs: 5 },
+                failureProbability: downstreamFailureEnabled ? 0.55 : 0,
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "dlq1", sourceId: "client-edge", targetId: "jobs-queue", baseLatencyMs: 3 },
+              { id: "dlq2", sourceId: "jobs-queue", targetId: "worker-dispatch", baseLatencyMs: 2 },
+              { id: "dlq3", sourceId: "worker-dispatch", targetId: "webhook-target", baseLatencyMs: 4 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "dist-db-replication": {
+      const rps = overrides.rps ?? 160;
+      const replicaLagMs = overrides.replicaLagMs ?? 320;
+      const linkPartitioned = overrides.linkPartitioned ?? false;
+      return {
+        presetKey,
+        defaultRps: 160,
+        defaultStrategy: overrides.strategy ?? "weighted_round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 6,
+        defaultReplicaLagMs: 320,
+        defaultAutoScaleReplicas: 2,
+        defaultLinkPartitioned: false,
+        layoutNodes: [
+          { id: "client-edge", label: "Global Clients", kind: "client", x: 12, y: 50 },
+          { id: "rw-router", label: "Region Router", kind: "load-balancer", x: 38, y: 50 },
+          { id: "pg-primary", label: "Primary Region DB", kind: "database", x: 74, y: 28 },
+          { id: "pg-replica-eu", label: `Async Replica (${replicaLagMs}ms)`, kind: "database", x: 74, y: 72 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1600,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Global Clients",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1600,
+              },
+              {
+                id: "rw-router",
+                kind: "load_balancer",
+                label: "Region Router",
+                strategy: overrides.strategy ?? "weighted_round_robin",
+              },
+              {
+                id: "pg-primary",
+                kind: "database",
+                label: "Primary Region DB",
+                maxConcurrency: 4,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 20, stdDevMs: 4, minMs: 10 },
+                weight: 1,
+                isTerminal: true,
+              },
+              {
+                id: "pg-replica-eu",
+                kind: "database",
+                label: `Async Replica (${replicaLagMs}ms)`,
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 12, stdDevMs: 3, minMs: 6 },
+                replicaLagMs,
+                weight: 3,
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "dr1", sourceId: "client-edge", targetId: "rw-router", baseLatencyMs: 3 },
+              { id: "dr2", sourceId: "rw-router", targetId: "pg-primary", baseLatencyMs: 4, weight: 1 },
+              {
+                id: "dr3",
+                sourceId: "rw-router",
+                targetId: "pg-replica-eu",
+                baseLatencyMs: 4,
+                weight: 3,
+                enabled: !linkPartitioned,
+              },
+            ],
+          },
+        },
+      };
+    }
+
+    case "ms-monolith-vs-microservices": {
+      const rps = overrides.rps ?? 120;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 120,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 8,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Mobile / Web", kind: "client", x: 10, y: 50 },
+          { id: "gateway-mesh", label: "Edge Proxy", kind: "load-balancer", x: 30, y: 50 },
+          { id: "orders-svc", label: "Orders Svc", kind: "service", x: 52, y: 50 },
+          { id: "inventory-svc", label: "Inventory Svc", kind: "service", x: 74, y: 50 },
+          { id: "ledger-db", label: "Service DB", kind: "database", x: 92, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1500,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Mobile / Web",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1500,
+              },
+              {
+                id: "gateway-mesh",
+                kind: "api_gateway",
+                label: "Edge Proxy",
+                maxConcurrency: 16,
+                maxQueueDepth: 48,
+                processingLatency: { kind: "constant", valueMs: 5 },
+              },
+              {
+                id: "orders-svc",
+                kind: "app_server",
+                label: "Orders Svc",
+                maxConcurrency: 8,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "normal", meanMs: 12, stdDevMs: 3, minMs: 6 },
+              },
+              {
+                id: "inventory-svc",
+                kind: "app_server",
+                label: "Inventory Svc",
+                maxConcurrency: 8,
+                maxQueueDepth: 32,
+                processingLatency: {
+                  kind: "normal",
+                  meanMs: downstreamFailureEnabled ? 95 : 14,
+                  stdDevMs: downstreamFailureEnabled ? 20 : 3,
+                  minMs: 6,
+                },
+              },
+              {
+                id: "ledger-db",
+                kind: "database",
+                label: "Service DB",
+                maxConcurrency: 8,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 8 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "ms1", sourceId: "client-edge", targetId: "gateway-mesh", baseLatencyMs: 4 },
+              { id: "ms2", sourceId: "gateway-mesh", targetId: "orders-svc", baseLatencyMs: 4 },
+              { id: "ms3", sourceId: "orders-svc", targetId: "inventory-svc", baseLatencyMs: 4 },
+              { id: "ms4", sourceId: "inventory-svc", targetId: "ledger-db", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "ms-api-gateway": {
+      const rps = overrides.rps ?? 180;
+      const rateLimitStrategy = overrides.rateLimitStrategy ?? "token_bucket";
+      return {
+        presetKey,
+        defaultRps: 180,
+        defaultStrategy: overrides.strategy ?? "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 6,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 2,
+        defaultRateLimitStrategy: "token_bucket",
+        layoutNodes: [
+          { id: "client-edge", label: "External Clients", kind: "client", x: 12, y: 50 },
+          { id: "edge-gateway", label: "API Gateway", kind: "load-balancer", x: 42, y: 50 },
+          { id: "catalog-svc", label: "Catalog Service", kind: "service", x: 78, y: 28 },
+          { id: "checkout-svc", label: "Checkout Service", kind: "service", x: 78, y: 72 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1400,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "External Clients",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1400,
+              },
+              {
+                id: "edge-gateway",
+                kind: "api_gateway",
+                label: "API Gateway",
+                maxConcurrency: 16,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 5 },
+                strategy: overrides.strategy ?? "round_robin",
+                rateLimit:
+                  rateLimitStrategy === "fixed_window"
+                    ? { strategy: "fixed_window", limit: 130, windowMs: 1000 }
+                    : rateLimitStrategy === "sliding_window"
+                      ? { strategy: "sliding_window", limit: 130, windowMs: 1000 }
+                      : rateLimitStrategy === "leaky_bucket"
+                        ? { strategy: "leaky_bucket", capacity: 35, drainRatePerSec: 130 }
+                        : { strategy: "token_bucket", capacity: 50, refillRatePerSec: 130 },
+              },
+              {
+                id: "catalog-svc",
+                kind: "app_server",
+                label: "Catalog Service",
+                maxConcurrency: 6,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 14, stdDevMs: 3, minMs: 6 },
+                isTerminal: true,
+              },
+              {
+                id: "checkout-svc",
+                kind: "app_server",
+                label: "Checkout Service",
+                maxConcurrency: 6,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 16, stdDevMs: 3, minMs: 8 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "gw1", sourceId: "client-edge", targetId: "edge-gateway", baseLatencyMs: 4 },
+              { id: "gw2", sourceId: "edge-gateway", targetId: "catalog-svc", baseLatencyMs: 4 },
+              { id: "gw3", sourceId: "edge-gateway", targetId: "checkout-svc", baseLatencyMs: 4 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "ms-sync-vs-async": {
+      const rps = overrides.rps ?? 140;
+      const poolConcurrency = overrides.poolConcurrency ?? 4;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 140,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 4,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Checkout Requests", kind: "client", x: 10, y: 50 },
+          { id: "checkout-api", label: "Checkout API", kind: "service", x: 36, y: 50 },
+          { id: "async-handoff", label: "Async Event Bus", kind: "queue", x: 64, y: 50 },
+          { id: "email-worker", label: `Notification Pool (${poolConcurrency})`, kind: "service", x: 90, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1600,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Checkout Requests",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1600,
+              },
+              {
+                id: "checkout-api",
+                kind: "app_server",
+                label: "Checkout API",
+                maxConcurrency: 10,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 10, stdDevMs: 2, minMs: 5 },
+              },
+              {
+                id: "async-handoff",
+                kind: "message_queue",
+                label: "Async Event Bus",
+                maxConcurrency: 12,
+                maxQueueDepth: 48,
+                processingLatency: { kind: "constant", valueMs: 3 },
+              },
+              {
+                id: "email-worker",
+                kind: "worker",
+                label: `Notification Pool (${poolConcurrency})`,
+                maxConcurrency: poolConcurrency,
+                maxQueueDepth: 32,
+                processingLatency: {
+                  kind: "normal",
+                  meanMs: downstreamFailureEnabled ? 58 : 16,
+                  stdDevMs: 5,
+                  minMs: 8,
+                },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "sa1", sourceId: "client-edge", targetId: "checkout-api", baseLatencyMs: 3 },
+              { id: "sa2", sourceId: "checkout-api", targetId: "async-handoff", baseLatencyMs: 2 },
+              { id: "sa3", sourceId: "async-handoff", targetId: "email-worker", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-rate-limiting":
+    case "rel-token-bucket":
+    case "rel-leaky-bucket": {
+      const defaultRateLimitStrategy: RateLimitStrategyKind =
+        presetKey === "rel-token-bucket"
+          ? "token_bucket"
+          : presetKey === "rel-leaky-bucket"
+            ? "leaky_bucket"
+            : "fixed_window";
+      const rateLimitStrategy = overrides.rateLimitStrategy ?? defaultRateLimitStrategy;
+      const rps = overrides.rps ?? (presetKey === "rel-leaky-bucket" ? 160 : 180);
+      const isBurst = presetKey === "rel-token-bucket" || presetKey === "rel-leaky-bucket";
+
+      return {
+        presetKey,
+        defaultRps: rps,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 8,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultRateLimitStrategy,
+        layoutNodes: [
+          { id: "client-edge", label: "Bursty API Clients", kind: "client", x: 14, y: 50 },
+          { id: "rl-gateway", label: `Limiter (${rateLimitStrategy})`, kind: "load-balancer", x: 50, y: 50 },
+          { id: "core-api", label: "Protected Origin", kind: "database", x: 86, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1400,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Bursty API Clients",
+                arrivalPattern: isBurst
+                  ? {
+                      kind: "burst",
+                      baseRps: Math.max(20, Math.round(rps * 0.65)),
+                      burstRps: Math.round(rps * 1.45),
+                      burstEveryMs: 900,
+                      burstDurationMs: 250,
+                    }
+                  : { kind: "constant", rps },
+                requestTimeoutMs: 1400,
+              },
+              {
+                id: "rl-gateway",
+                kind: "api_gateway",
+                label: `Limiter (${rateLimitStrategy})`,
+                maxConcurrency: 16,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 4 },
+                rateLimit:
+                  rateLimitStrategy === "fixed_window"
+                    ? { strategy: "fixed_window", limit: 120, windowMs: 1000 }
+                    : rateLimitStrategy === "sliding_window"
+                      ? { strategy: "sliding_window", limit: 120, windowMs: 1000 }
+                      : rateLimitStrategy === "leaky_bucket"
+                        ? { strategy: "leaky_bucket", capacity: 35, drainRatePerSec: 120 }
+                        : { strategy: "token_bucket", capacity: 55, refillRatePerSec: 120 },
+              },
+              {
+                id: "core-api",
+                kind: "database",
+                label: "Protected Origin",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 14, stdDevMs: 3, minMs: 6 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "rl1", sourceId: "client-edge", targetId: "rl-gateway", baseLatencyMs: 3 },
+              { id: "rl2", sourceId: "rl-gateway", targetId: "core-api", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-circuit-breaker": {
+      const rps = overrides.rps ?? 90;
+      const circuitBreakerEnabled = overrides.circuitBreakerEnabled ?? false;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 90,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 12,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultCircuitBreakerEnabled: false,
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Checkout Traffic", kind: "client", x: 12, y: 50 },
+          {
+            id: "caller-svc",
+            label: circuitBreakerEnabled ? "Caller + Breaker" : "Caller (No Breaker)",
+            kind: "service",
+            x: 48,
+            y: 50,
+          },
+          { id: "payment-ext", label: "Payment Provider", kind: "database", x: 86, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1600,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Checkout Traffic",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1600,
+              },
+              {
+                id: "caller-svc",
+                kind: "app_server",
+                label: circuitBreakerEnabled ? "Caller + Breaker" : "Caller (No Breaker)",
+                maxConcurrency: 12,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 8 },
+                circuitBreaker: {
+                  enabled: circuitBreakerEnabled,
+                  failureThreshold: 5,
+                  openDurationMs: 600,
+                  halfOpenSuccessThreshold: 2,
+                },
+              },
+              {
+                id: "payment-ext",
+                kind: "external_service",
+                label: "Payment Provider",
+                maxConcurrency: 4,
+                maxQueueDepth: 12,
+                processingLatency: {
+                  kind: "normal",
+                  meanMs: downstreamFailureEnabled ? 180 : 16,
+                  stdDevMs: downstreamFailureEnabled ? 30 : 3,
+                  minMs: 8,
+                },
+                failureProbability: downstreamFailureEnabled ? 0.85 : 0,
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "cb1", sourceId: "client-edge", targetId: "caller-svc", baseLatencyMs: 3 },
+              { id: "cb2", sourceId: "caller-svc", targetId: "payment-ext", baseLatencyMs: 4 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-backoff-jitter": {
+      const rps = overrides.rps ?? 90;
+      const retriesEnabled = overrides.retriesEnabled ?? true;
+      const backoffStrategy = overrides.backoffStrategy ?? "fixed";
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 90,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 12,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultRetriesEnabled: true,
+        defaultBackoffStrategy: "fixed",
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Upstream Callers", kind: "client", x: 12, y: 50 },
+          { id: "retry-caller", label: `Retry Client (${backoffStrategy})`, kind: "service", x: 48, y: 50 },
+          { id: "flaky-downstream", label: "Recovering Service", kind: "database", x: 86, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 2200,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Upstream Callers",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 2200,
+              },
+              {
+                id: "retry-caller",
+                kind: "app_server",
+                label: `Retry Client (${backoffStrategy})`,
+                maxConcurrency: 16,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 6 },
+                retryPolicy: {
+                  enabled: retriesEnabled,
+                  maxRetries: 2,
+                  baseDelayMs: 35,
+                  maxDelayMs: 280,
+                  backoffStrategy,
+                  jitterMode: backoffStrategy === "exponential_jitter" ? "full" : "none",
+                },
+              },
+              {
+                id: "flaky-downstream",
+                kind: "external_service",
+                label: "Recovering Service",
+                maxConcurrency: 8,
+                maxQueueDepth: 20,
+                processingLatency: { kind: "normal", meanMs: 18, stdDevMs: 4, minMs: 8 },
+                failureProbability: downstreamFailureEnabled ? 0.35 : 0,
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "bj1", sourceId: "client-edge", targetId: "retry-caller", baseLatencyMs: 3 },
+              { id: "bj2", sourceId: "retry-caller", targetId: "flaky-downstream", baseLatencyMs: 4 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-bulkhead": {
+      const rps = overrides.rps ?? 140;
+      const bulkheadEnabled = overrides.bulkheadEnabled ?? false;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 140,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 8,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultBulkheadEnabled: false,
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Mixed Traffic", kind: "client", x: 10, y: 50 },
+          {
+            id: "edge-router",
+            label: bulkheadEnabled ? "Bulkhead Pools" : "Shared Pool (4)",
+            kind: "load-balancer",
+            x: 38,
+            y: 50,
+          },
+          { id: "catalog-pool", label: "Catalog Pool", kind: "service", x: 76, y: 28 },
+          { id: "payment-pool", label: "Payment Pool", kind: "database", x: 76, y: 72 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1500,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Mixed Traffic",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1500,
+              },
+              {
+                id: "edge-router",
+                kind: "load_balancer",
+                label: bulkheadEnabled ? "Bulkhead Pools" : "Shared Pool (4)",
+                strategy: bulkheadEnabled ? "weighted_round_robin" : "round_robin",
+                maxConcurrency: bulkheadEnabled ? 32 : 4,
+                maxQueueDepth: bulkheadEnabled ? 64 : 16,
+                processingLatency: {
+                  kind: "constant",
+                  valueMs: bulkheadEnabled ? 3 : downstreamFailureEnabled ? 52 : 10,
+                },
+              },
+              {
+                id: "catalog-pool",
+                kind: "app_server",
+                label: "Catalog Pool",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                weight: 3,
+                processingLatency: { kind: "normal", meanMs: 12, stdDevMs: 2, minMs: 6 },
+                isTerminal: true,
+              },
+              {
+                id: "payment-pool",
+                kind: "app_server",
+                label: "Payment Pool",
+                maxConcurrency: 4,
+                maxQueueDepth: 24,
+                weight: 1,
+                processingLatency: {
+                  kind: "normal",
+                  meanMs: downstreamFailureEnabled ? 92 : 16,
+                  stdDevMs: 8,
+                  minMs: 8,
+                },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "bh1", sourceId: "client-edge", targetId: "edge-router", baseLatencyMs: 3 },
+              { id: "bh2", sourceId: "edge-router", targetId: "catalog-pool", baseLatencyMs: 3 },
+              { id: "bh3", sourceId: "edge-router", targetId: "payment-pool", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-idempotency": {
+      const rps = overrides.rps ?? 100;
+      const retriesEnabled = overrides.retriesEnabled ?? true;
+      const idempotencyEnabled = overrides.idempotencyEnabled ?? false;
+      const downstreamFailureEnabled = overrides.downstreamFailureEnabled ?? true;
+      return {
+        presetKey,
+        defaultRps: 100,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 12,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultRetriesEnabled: true,
+        defaultIdempotencyEnabled: false,
+        defaultDownstreamFailureEnabled: true,
+        layoutNodes: [
+          { id: "client-edge", label: "Payment Requests", kind: "client", x: 12, y: 50 },
+          {
+            id: "checkout-caller",
+            label: idempotencyEnabled ? "API + Idempotency Key" : "API (No Key Guard)",
+            kind: "service",
+            x: 48,
+            y: 50,
+          },
+          { id: "ledger-api", label: "Charge Ledger", kind: "database", x: 86, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1800,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Payment Requests",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1800,
+              },
+              {
+                id: "checkout-caller",
+                kind: "app_server",
+                label: idempotencyEnabled ? "API + Idempotency Key" : "API (No Key Guard)",
+                maxConcurrency: 12,
+                maxQueueDepth: 32,
+                processingLatency: { kind: "constant", valueMs: 8 },
+                retryPolicy: {
+                  enabled: retriesEnabled,
+                  maxRetries: 2,
+                  baseDelayMs: 20,
+                  maxDelayMs: 100,
+                  backoffStrategy: "exponential_jitter",
+                  jitterMode: "full",
+                },
+                idempotencyEnabled,
+              },
+              {
+                id: "ledger-api",
+                kind: "external_service",
+                label: "Charge Ledger",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 14, stdDevMs: 3, minMs: 6 },
+                failureProbability: downstreamFailureEnabled ? 0.35 : 0,
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "id1", sourceId: "client-edge", targetId: "checkout-caller", baseLatencyMs: 3 },
+              { id: "id2", sourceId: "checkout-caller", targetId: "ledger-api", baseLatencyMs: 4 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "rel-backpressure-load-shedding": {
+      const rps = overrides.rps ?? 240;
+      const loadSheddingEnabled = overrides.loadSheddingEnabled ?? false;
+      return {
+        presetKey,
+        defaultRps: 240,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 6,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultLoadSheddingEnabled: false,
+        layoutNodes: [
+          { id: "client-edge", label: "Overload Surge", kind: "client", x: 12, y: 50 },
+          {
+            id: "shed-gateway",
+            label: loadSheddingEnabled ? "Gateway + Load Shed" : "Gateway (Queue All)",
+            kind: "service",
+            x: 48,
+            y: 50,
+          },
+          { id: "db-core", label: "Core Store", kind: "database", x: 86, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1500,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "Overload Surge",
+                arrivalPattern: { kind: "constant", rps },
+                requestTimeoutMs: 1500,
+              },
+              {
+                id: "shed-gateway",
+                kind: "api_gateway",
+                label: loadSheddingEnabled ? "Gateway + Load Shed" : "Gateway (Queue All)",
+                maxConcurrency: 4,
+                maxQueueDepth: 25,
+                processingLatency: { kind: "normal", meanMs: 22, stdDevMs: 4, minMs: 12 },
+                loadShedding: {
+                  enabled: loadSheddingEnabled,
+                  maxQueueRatio: 0.35,
+                },
+              },
+              {
+                id: "db-core",
+                kind: "database",
+                label: "Core Store",
+                maxConcurrency: 8,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "constant", valueMs: 8 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "ls1", sourceId: "client-edge", targetId: "shed-gateway", baseLatencyMs: 3 },
+              { id: "ls2", sourceId: "shed-gateway", targetId: "db-core", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
+
+    case "sec-api-gateway-ratelimit": {
+      const rps = overrides.rps ?? 200;
+      const rateLimitStrategy = overrides.rateLimitStrategy ?? "fixed_window";
+      const loadSheddingEnabled = overrides.loadSheddingEnabled ?? false;
+      return {
+        presetKey,
+        defaultRps: 200,
+        defaultStrategy: "round_robin",
+        defaultEvictionPolicy: "lru",
+        defaultWritePolicy: "cache_aside",
+        defaultSingleflight: false,
+        defaultPoolConcurrency: 8,
+        defaultReplicaLagMs: 0,
+        defaultAutoScaleReplicas: 1,
+        defaultRateLimitStrategy: "fixed_window",
+        defaultLoadSheddingEnabled: false,
+        layoutNodes: [
+          { id: "client-edge", label: "API Clients + Flood", kind: "client", x: 10, y: 50 },
+          {
+            id: "sec-gateway",
+            label: `Security GW (${rateLimitStrategy})`,
+            kind: "load-balancer",
+            x: 38,
+            y: 50,
+          },
+          { id: "auth-service", label: "Auth & Orders API", kind: "service", x: 65, y: 50 },
+          { id: "identity-db", label: "Identity DB", kind: "database", x: 90, y: 50 },
+        ],
+        config: {
+          seed,
+          metricsWindowMs: 5000,
+          defaultRequestTimeoutMs: 1400,
+          topology: {
+            nodes: [
+              {
+                id: "client-edge",
+                kind: "client",
+                label: "API Clients + Flood",
+                arrivalPattern: {
+                  kind: "burst",
+                  baseRps: Math.max(40, Math.round(rps * 0.7)),
+                  burstRps: Math.round(rps * 1.4),
+                  burstEveryMs: 900,
+                  burstDurationMs: 250,
+                },
+                requestTimeoutMs: 1400,
+              },
+              {
+                id: "sec-gateway",
+                kind: "api_gateway",
+                label: `Security GW (${rateLimitStrategy})`,
+                maxConcurrency: 12,
+                maxQueueDepth: 28,
+                processingLatency: { kind: "constant", valueMs: 4 },
+                rateLimit:
+                  rateLimitStrategy === "fixed_window"
+                    ? { strategy: "fixed_window", limit: 130, windowMs: 1000 }
+                    : rateLimitStrategy === "sliding_window"
+                      ? { strategy: "sliding_window", limit: 130, windowMs: 1000 }
+                      : rateLimitStrategy === "leaky_bucket"
+                        ? { strategy: "leaky_bucket", capacity: 32, drainRatePerSec: 125 }
+                        : { strategy: "token_bucket", capacity: 55, refillRatePerSec: 125 },
+                loadShedding: {
+                  enabled: loadSheddingEnabled,
+                  maxQueueRatio: 0.45,
+                },
+              },
+              {
+                id: "auth-service",
+                kind: "app_server",
+                label: "Auth & Orders API",
+                maxConcurrency: 10,
+                maxQueueDepth: 24,
+                processingLatency: { kind: "normal", meanMs: 12, stdDevMs: 2, minMs: 6 },
+              },
+              {
+                id: "identity-db",
+                kind: "database",
+                label: "Identity DB",
+                maxConcurrency: 8,
+                maxQueueDepth: 20,
+                processingLatency: { kind: "constant", valueMs: 6 },
+                isTerminal: true,
+              },
+            ],
+            connections: [
+              { id: "sg1", sourceId: "client-edge", targetId: "sec-gateway", baseLatencyMs: 3 },
+              { id: "sg2", sourceId: "sec-gateway", targetId: "auth-service", baseLatencyMs: 3 },
+              { id: "sg3", sourceId: "auth-service", targetId: "identity-db", baseLatencyMs: 3 },
+            ],
+          },
+        },
+      };
+    }
   }
 }
 
@@ -633,6 +1767,14 @@ export function evaluateDesChallenge(
     readonly evictionPolicy?: CacheEvictionPolicy;
     readonly writePolicy?: CacheWritePolicy;
     readonly singleflightEnabled?: boolean;
+    readonly rateLimitStrategy?: RateLimitStrategyKind;
+    readonly retriesEnabled?: boolean;
+    readonly backoffStrategy?: RetryBackoffStrategy;
+    readonly circuitBreakerEnabled?: boolean;
+    readonly idempotencyEnabled?: boolean;
+    readonly loadSheddingEnabled?: boolean;
+    readonly bulkheadEnabled?: boolean;
+    readonly dlqEnabled?: boolean;
   } = {},
 ): ChallengeEvaluationResult {
   if (!snapshot) {
@@ -720,6 +1862,118 @@ export function evaluateDesChallenge(
       label: `Routing strategy = ${criteria.requiredStrategy}`,
       actual: activeControls.strategy ?? "unset",
       passed: activeControls.strategy === criteria.requiredStrategy,
+    });
+  }
+
+  if (criteria.maxDuplicateSideEffects !== undefined) {
+    const dupCount = Object.values(snapshot.nodes).reduce(
+      (sum, n) => sum + (n.resilienceStats?.duplicateSideEffects ?? 0),
+      0,
+    );
+    checks.push({
+      label: `Duplicate side effects <= ${criteria.maxDuplicateSideEffects}`,
+      actual: `${dupCount}`,
+      passed: dupCount <= criteria.maxDuplicateSideEffects,
+    });
+  }
+
+  if (criteria.minIdempotencyHits !== undefined) {
+    const idemHits = Object.values(snapshot.nodes).reduce(
+      (sum, n) => sum + (n.resilienceStats?.idempotencyHits ?? 0),
+      0,
+    );
+    checks.push({
+      label: `Idempotency replays >= ${criteria.minIdempotencyHits}`,
+      actual: `${idemHits}`,
+      passed: idemHits >= criteria.minIdempotencyHits,
+    });
+  }
+
+  if (criteria.minDlqRouted !== undefined) {
+    const dlqCount = Object.values(snapshot.nodes).reduce(
+      (sum, n) => sum + (n.resilienceStats?.dlqRoutedCount ?? 0),
+      0,
+    );
+    checks.push({
+      label: `DLQ routed >= ${criteria.minDlqRouted}`,
+      actual: `${dlqCount}`,
+      passed: dlqCount >= criteria.minDlqRouted,
+    });
+  }
+
+  if (criteria.minCircuitBreakerTrips !== undefined) {
+    const trips = Object.values(snapshot.nodes).reduce(
+      (sum, n) => sum + (n.circuitBreakerStats?.tripCount ?? 0),
+      0,
+    );
+    checks.push({
+      label: `Circuit breaker trips >= ${criteria.minCircuitBreakerTrips}`,
+      actual: `${trips}`,
+      passed: trips >= criteria.minCircuitBreakerTrips,
+    });
+  }
+
+  if (criteria.requiredCircuitState !== undefined) {
+    const cbNode = Object.values(snapshot.nodes).find(
+      (n) => n.circuitBreakerStats !== undefined,
+    );
+    const actualState = cbNode?.circuitBreakerStats?.state ?? "unset";
+    checks.push({
+      label: `Circuit state = ${criteria.requiredCircuitState}`,
+      actual: actualState,
+      passed: actualState === criteria.requiredCircuitState,
+    });
+  }
+
+  if (criteria.minLoadShedCount !== undefined) {
+    const shed = Object.values(snapshot.nodes).reduce(
+      (sum, n) => sum + (n.resilienceStats?.loadShedCount ?? 0),
+      0,
+    );
+    checks.push({
+      label: `Load shed count >= ${criteria.minLoadShedCount}`,
+      actual: `${shed}`,
+      passed: shed >= criteria.minLoadShedCount,
+    });
+  }
+
+  if (criteria.requiredRateLimitStrategy !== undefined) {
+    checks.push({
+      label: `Rate limiter = ${criteria.requiredRateLimitStrategy}`,
+      actual: activeControls.rateLimitStrategy ?? "unset",
+      passed: activeControls.rateLimitStrategy === criteria.requiredRateLimitStrategy,
+    });
+  }
+
+  if (criteria.requiredRetriesEnabled !== undefined) {
+    checks.push({
+      label: `Retries = ${criteria.requiredRetriesEnabled ? "ON" : "OFF"}`,
+      actual: activeControls.retriesEnabled ? "ON" : "OFF",
+      passed: activeControls.retriesEnabled === criteria.requiredRetriesEnabled,
+    });
+  }
+
+  if (criteria.requiredIdempotencyEnabled !== undefined) {
+    checks.push({
+      label: `Idempotency = ${criteria.requiredIdempotencyEnabled ? "ON" : "OFF"}`,
+      actual: activeControls.idempotencyEnabled ? "ON" : "OFF",
+      passed: activeControls.idempotencyEnabled === criteria.requiredIdempotencyEnabled,
+    });
+  }
+
+  if (criteria.requiredLoadSheddingEnabled !== undefined) {
+    checks.push({
+      label: `Load shedding = ${criteria.requiredLoadSheddingEnabled ? "ON" : "OFF"}`,
+      actual: activeControls.loadSheddingEnabled ? "ON" : "OFF",
+      passed: activeControls.loadSheddingEnabled === criteria.requiredLoadSheddingEnabled,
+    });
+  }
+
+  if (criteria.requiredBulkheadEnabled !== undefined) {
+    checks.push({
+      label: `Bulkhead = ${criteria.requiredBulkheadEnabled ? "ON" : "OFF"}`,
+      actual: activeControls.bulkheadEnabled ? "ON" : "OFF",
+      passed: activeControls.bulkheadEnabled === criteria.requiredBulkheadEnabled,
     });
   }
 

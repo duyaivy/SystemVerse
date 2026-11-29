@@ -23,23 +23,34 @@ function attachErrorCollectors(page: Page): {
   return { pageErrors, hydrationErrors };
 }
 
-test.describe("Phase 04 Learning Engine & 32 Fundamental Labs", () => {
-  test("displays 32 fundamental labs on /learn and filters by track, visualization mode, and query", async ({
+test.describe("Phase 04 & Phase 05 Learning Engine (64 Interactive Labs)", () => {
+  test("displays 64 systems labs across 8 tracks on /learn and filters by track, visualization mode, and query", async ({
     page,
   }) => {
     const { pageErrors, hydrationErrors } = attachErrorCollectors(page);
     const res = await page.goto("/learn");
     expect(res?.status()).toBe(200);
 
-    await expect(page.getByText("32 Fundamental Systems Labs · Local Guest Progress")).toBeVisible();
+    await expect(page.getByText(/96 Systems Engineering Labs · Local Guest Progress/i)).toBeVisible();
     await expect(page.getByRole("link", { name: "Internet and Networking", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Scaling and Load Balancing", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Caching", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Database Fundamentals", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Messaging and Event Streaming", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Distributed Data", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Microservices", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reliability and Resilience", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Distributed Algorithms and Storage", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Security and Authentication", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Observability and Infrastructure", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Large-scale Architecture", exact: true })).toBeVisible();
 
-    const searchInput = page.getByPlaceholder(/Search 32 fundamental labs/i);
+    const searchInput = page.getByPlaceholder(/Search 96 interactive labs/i);
     await searchInput.fill("Consistent Hashing");
     await expect(page.getByRole("link", { name: /Consistent Hashing/i })).toBeVisible();
+
+    await searchInput.fill("Saga Pattern");
+    await expect(page.getByRole("link", { name: /Saga Pattern/i })).toBeVisible();
 
     await searchInput.fill("");
     await page.getByRole("button", { name: "Step Explorer" }).click();
@@ -121,6 +132,60 @@ test.describe("Phase 04 Learning Engine & 32 Fundamental Labs", () => {
     await expect(page.getByText(/NO \(Fallback\)/i)).toBeVisible();
     await page.getByRole("button", { name: "B-Tree", exact: true }).click();
     await expect(page.getByText("Index Selection Challenge Passed")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test("executes Phase 05 Track 05-08 interactive visualizers & live DES resilience controls", async ({
+    page,
+  }) => {
+    const { pageErrors, hydrationErrors } = attachErrorCollectors(page);
+
+    // Track 05: Kafka Partitions interactive partition scaling
+    const kafkaRes = await page.goto("/learn/messaging-and-event-streaming/kafka-partitions");
+    expect(kafkaRes?.status()).toBe(200);
+    await expect(page.getByText("Kafka Partitions & Ordering").first()).toBeVisible();
+    await page.getByRole("button", { name: "3", exact: true }).click();
+    await page.getByRole("button", { name: /Send Batch/i }).click();
+    await expect(page.getByText(/Challenge Passed/i)).toBeVisible();
+
+    // Track 06: CAP Theorem interactive partition disconnect
+    const capRes = await page.goto("/learn/distributed-data/cap-theorem");
+    expect(capRes?.status()).toBe(200);
+    await page.getByRole("button", { name: /Disconnect Network Regions/i }).click();
+    await page.getByRole("button", { name: /AP —/i }).click();
+    await page.getByRole("button", { name: /CP —/i }).click();
+    await expect(page.getByText(/CAP Partition Trade-Off Challenge Passed/i)).toBeVisible();
+
+    // Track 07: Saga Pattern compensation & compensation failure
+    const sagaRes = await page.goto("/learn/microservices/saga-pattern");
+    expect(sagaRes?.status()).toBe(200);
+    await page.getByRole("button", { name: /Fail Step 3/i }).click();
+    await page.getByRole("button", { name: "ON", exact: true }).click();
+    await expect(page.getByText(/COMPENSATION_FAILED/i).first()).toBeVisible();
+    await expect(page.getByText(/Saga Compensation Challenge Passed/i)).toBeVisible();
+
+    // Track 08: Circuit Breaker live DES worker toggle & playback
+    const cbRes = await page.goto("/learn/reliability-and-resilience/circuit-breaker");
+    expect(cbRes?.status()).toBe(200);
+    await page.getByRole("button", { name: /Circuit Breaker: OFF/i }).click();
+    await expect(page.getByRole("button", { name: /Circuit Breaker: ON/i })).toBeVisible();
+    await page.getByRole("button", { name: "Play simulation" }).click();
+    await expect(page.getByTitle("Simulated Virtual Time")).not.toContainText("(0ms)");
+    await page.getByRole("button", { name: "Pause simulation" }).click();
+
+    // Track 12 (Phase 06): Multi-tenancy & Tenant Isolation interactive BOLA + noisy-neighbor challenge
+    const mtRes = await page.goto("/learn/large-scale-architecture/multi-tenancy-and-tenant-isolation");
+    expect(mtRes?.status()).toBe(200);
+    await expect(page.getByText("Multi-tenancy and Tenant Isolation").first()).toBeVisible();
+    await page.getByRole("button", { name: /Test Cross-Tenant BOLA Read/i }).click();
+    await page.getByRole("button", { name: /Tenant A: 250 RPS/i }).click();
+    await page.getByRole("button", { name: /DB Row-Level Security \(RLS\)/i }).click();
+    await page.getByRole("button", { name: /Per-Tenant Quota \+ Bulkhead/i }).click();
+    await expect(
+      page.getByText(/Challenge Complete: Cross-Tenant Authorization & Noisy-Neighbor Isolation Verified/i),
+    ).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     expect(hydrationErrors).toEqual([]);

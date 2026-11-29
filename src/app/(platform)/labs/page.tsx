@@ -18,8 +18,8 @@ export default function LabsPage(): React.JSX.Element {
       <div>
         <h1 className="text-lg font-semibold tracking-tight">Interactive Topology Labs</h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Launch flagship 3D topology workspaces or jump directly into any of the 32 Fundamental
-          Systems Labs.
+          Launch flagship 3D topology workspaces or jump directly into any of the{" "}
+          {PUBLISHED_FUNDAMENTAL_LESSONS.length} Interactive Systems Labs.
         </p>
       </div>
 

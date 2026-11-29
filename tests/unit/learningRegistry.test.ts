@@ -16,11 +16,11 @@ import {
 import { DesTopologyPresetKeySchema } from "@/content/schemas/lesson";
 import { ConsistentHashRing, SimulationEngine, TopologyGraph } from "@/engine";
 
-describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
-  it("defines 4 ordered fundamental tracks with 8 published lessons each (32 total)", () => {
-    expect(FUNDAMENTAL_TRACKS).toHaveLength(4);
-    expect(FUNDAMENTAL_TRACKS.map((t) => t.order)).toEqual([1, 2, 3, 4]);
-    expect(PUBLISHED_FUNDAMENTAL_LESSONS).toHaveLength(32);
+describe("Learning Engine & Systems Labs Validation", () => {
+  it("defines ordered curriculum tracks and published lessons in parity with navIndex", () => {
+    expect(FUNDAMENTAL_TRACKS).toHaveLength(12);
+    expect(FUNDAMENTAL_TRACKS.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(PUBLISHED_FUNDAMENTAL_LESSONS).toHaveLength(96);
 
     for (const track of FUNDAMENTAL_TRACKS) {
       expect(track.targetLessons).toBe(8);
@@ -30,7 +30,7 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
     }
 
     expect(PUBLISHED_FUNDAMENTAL_LESSONS.map((l) => l.number)).toEqual(
-      Array.from({ length: 32 }, (_, idx) => idx + 1),
+      Array.from({ length: 96 }, (_, idx) => idx + 1),
     );
 
     expect(FUNDAMENTAL_LESSON_NAV_INDEX).toEqual(
@@ -46,12 +46,12 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
   });
 
   it("validates central technical glossary terms cleanly", () => {
-    expect(GLOSSARY.length).toBeGreaterThanOrEqual(20);
+    expect(GLOSSARY.length).toBeGreaterThanOrEqual(45);
     const ids = new Set(GLOSSARY.map((g) => g.id));
     expect(ids.size).toBe(GLOSSARY.length);
   });
 
-  it("passes strict Zod completeness, glossary, prerequisite DAG, and reference checks for all 32 lessons", () => {
+  it("passes strict Zod completeness, glossary, prerequisite DAG, and reference checks for all 64 lessons", () => {
     const report = validateLessonCollectionIntegrity(PUBLISHED_FUNDAMENTAL_LESSONS);
     expect(report.errors).toEqual([]);
     expect(report.valid).toBe(true);
@@ -71,7 +71,7 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
 
   it("supports sequential prev/next navigation and deterministic search filtering", () => {
     const first = PUBLISHED_FUNDAMENTAL_LESSONS[0];
-    const last = PUBLISHED_FUNDAMENTAL_LESSONS[31];
+    const last = PUBLISHED_FUNDAMENTAL_LESSONS[PUBLISHED_FUNDAMENTAL_LESSONS.length - 1];
     expect(first).toBeDefined();
     expect(last).toBeDefined();
 
@@ -81,7 +81,7 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
       expect(adjFirst.next?.number).toBe(2);
 
       const adjLast = getAdjacentFundamentalLessons(last);
-      expect(adjLast.prev?.number).toBe(31);
+      expect(adjLast.prev?.number).toBe(last.number - 1);
       expect(adjLast.next).toBeUndefined();
     }
 
@@ -90,11 +90,17 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
       query: "stampede",
     });
     expect(cacheSearch.some((l) => l.number === 24)).toBe(true);
+
+    const sagaSearch = searchFundamentalLessons({
+      trackSlug: "microservices",
+      query: "saga",
+    });
+    expect(sagaSearch.some((l) => l.number === 54)).toBe(true);
   });
 
-  it("builds valid DES topologies for all 18 presets and steps deterministically without runtime errors", () => {
+  it("builds valid DES topologies for all 33 presets and steps deterministically without runtime errors", () => {
     const keys = DesTopologyPresetKeySchema.options;
-    expect(keys).toHaveLength(18);
+    expect(keys).toHaveLength(34);
     for (const key of keys) {
       const scenario = buildDesPresetScenario(key);
       const graph = new TopologyGraph(scenario.config.topology);
@@ -179,5 +185,95 @@ describe("Learning Engine & 32 Fundamental Lessons Validation", () => {
     expect(
       evaluateDesChallenge(lag20, { minSettledRequests: 30, maxP95LatencyMs: 65, maxStaleReads: 10 }).passed,
     ).toBe(true);
+  });
+
+  it("verifies calibrated Phase 05 DES lesson challenges (#33, #34, #40, #41, #49, #50, #52, #57-#64)", () => {
+    const cases: Array<{
+      readonly number: number;
+      readonly overrides: Parameters<typeof buildDesPresetScenario>[1];
+      readonly stepMs: number;
+      readonly controls?: Parameters<typeof evaluateDesChallenge>[2];
+    }> = [
+      { number: 33, overrides: { poolConcurrency: 8 }, stepMs: 3000 },
+      { number: 34, overrides: { poolConcurrency: 8 }, stepMs: 3000 },
+      {
+        number: 40,
+        overrides: { dlqEnabled: true, retriesEnabled: true, downstreamFailureEnabled: true },
+        stepMs: 3000,
+        controls: { dlqEnabled: true, retriesEnabled: true },
+      },
+      { number: 41, overrides: { replicaLagMs: 20 }, stepMs: 2500 },
+      { number: 49, overrides: { downstreamFailureEnabled: false }, stepMs: 2500 },
+      { number: 50, overrides: { rps: 120 }, stepMs: 2500 },
+      { number: 52, overrides: { poolConcurrency: 8, downstreamFailureEnabled: false }, stepMs: 2500 },
+      { number: 57, overrides: { rps: 110 }, stepMs: 2500, controls: { rateLimitStrategy: "fixed_window" } },
+      { number: 58, overrides: { rps: 110, rateLimitStrategy: "token_bucket" }, stepMs: 2500, controls: { rateLimitStrategy: "token_bucket" } },
+      { number: 59, overrides: { rps: 100, rateLimitStrategy: "leaky_bucket" }, stepMs: 2500, controls: { rateLimitStrategy: "leaky_bucket" } },
+      {
+        number: 60,
+        overrides: { circuitBreakerEnabled: true, downstreamFailureEnabled: true },
+        stepMs: 2500,
+        controls: { circuitBreakerEnabled: true },
+      },
+      {
+        number: 61,
+        overrides: { retriesEnabled: true, backoffStrategy: "exponential_jitter" },
+        stepMs: 2500,
+        controls: { retriesEnabled: true, backoffStrategy: "exponential_jitter" },
+      },
+      {
+        number: 62,
+        overrides: { bulkheadEnabled: true },
+        stepMs: 2500,
+        controls: { bulkheadEnabled: true },
+      },
+      {
+        number: 63,
+        overrides: { retriesEnabled: true, idempotencyEnabled: true, downstreamFailureEnabled: true },
+        stepMs: 2500,
+        controls: { retriesEnabled: true, idempotencyEnabled: true },
+      },
+      {
+        number: 64,
+        overrides: { loadSheddingEnabled: true },
+        stepMs: 2500,
+        controls: { loadSheddingEnabled: true },
+      },
+      {
+        number: 79,
+        overrides: { rateLimitStrategy: "sliding_window", loadSheddingEnabled: true },
+        stepMs: 2500,
+        controls: { rateLimitStrategy: "sliding_window", loadSheddingEnabled: true },
+      },
+    ];
+
+    for (const c of cases) {
+      const lesson = PUBLISHED_FUNDAMENTAL_LESSONS.find((l) => l.number === c.number);
+      expect(lesson, `Missing lesson #${c.number}`).toBeDefined();
+      if (!lesson || lesson.visualization.kind !== "des_topology") {
+        throw new Error(`Lesson #${c.number} must be des_topology`);
+      }
+
+      const scenario = buildDesPresetScenario(lesson.visualization.presetKey, {
+        seed: lesson.visualization.defaultSeed,
+        rps: lesson.visualization.initialRps,
+        ...c.overrides,
+      });
+      const snap = new SimulationEngine(scenario.config).step(c.stepMs);
+      const res = evaluateDesChallenge(snap, lesson.visualization.challengeCriteria, c.controls ?? {});
+      expect(
+        res.passed,
+        `Lesson #${c.number} (${lesson.slug}) failed challenge: ${JSON.stringify(res.checks)}`,
+      ).toBe(true);
+
+      // Also verify every lesson nodeExplanation nodeId matches a real layoutNode
+      const layoutIds = new Set(scenario.layoutNodes.map((n) => n.id));
+      for (const exp of lesson.nodeExplanations) {
+        expect(
+          layoutIds.has(exp.nodeId),
+          `Lesson #${c.number} nodeExplanation "${exp.nodeId}" not in layoutNodes [${[...layoutIds].join(", ")}]`,
+        ).toBe(true);
+      }
+    }
   });
 });

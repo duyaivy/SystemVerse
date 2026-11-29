@@ -113,6 +113,12 @@ export const DesChallengeCriteriaSchema = z.object({
   maxQueueDepth: z.number().int().nonnegative().optional(),
   minCacheHitRatio: z.number().min(0).max(1).optional(),
   maxStaleReads: z.number().int().nonnegative().optional(),
+  maxDuplicateSideEffects: z.number().int().nonnegative().optional(),
+  minIdempotencyHits: z.number().int().nonnegative().optional(),
+  minDlqRouted: z.number().int().nonnegative().optional(),
+  minCircuitBreakerTrips: z.number().int().nonnegative().optional(),
+  requiredCircuitState: z.enum(["closed", "open", "half_open"]).optional(),
+  minLoadShedCount: z.number().int().nonnegative().optional(),
   requiredStrategy: z
     .enum([
       "round_robin",
@@ -122,6 +128,13 @@ export const DesChallengeCriteriaSchema = z.object({
       "consistent_hash",
     ])
     .optional(),
+  requiredRateLimitStrategy: z
+    .enum(["fixed_window", "sliding_window", "token_bucket", "leaky_bucket"])
+    .optional(),
+  requiredRetriesEnabled: z.boolean().optional(),
+  requiredIdempotencyEnabled: z.boolean().optional(),
+  requiredLoadSheddingEnabled: z.boolean().optional(),
+  requiredBulkheadEnabled: z.boolean().optional(),
   requiredControlMatch: z
     .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
     .optional(),
@@ -147,6 +160,24 @@ export const DesTopologyPresetKeySchema = z.enum([
   "cache-stampede-penetration",
   "db-connection-pooling",
   "db-read-replicas-lag",
+  // Phase 05 Distributed Systems DES Presets (15)
+  "mq-fundamentals-load-leveling",
+  "mq-producer-consumer-backpressure",
+  "mq-dlq-retries",
+  "dist-db-replication",
+  "ms-monolith-vs-microservices",
+  "ms-api-gateway",
+  "ms-sync-vs-async",
+  "rel-rate-limiting",
+  "rel-token-bucket",
+  "rel-leaky-bucket",
+  "rel-circuit-breaker",
+  "rel-backoff-jitter",
+  "rel-bulkhead",
+  "rel-idempotency",
+  "rel-backpressure-load-shedding",
+  // Phase 06 DES Presets
+  "sec-api-gateway-ratelimit",
 ]);
 export type DesTopologyPresetKey = z.infer<typeof DesTopologyPresetKeySchema>;
 
@@ -162,6 +193,16 @@ export const DesControlCapabilitiesSchema = z.object({
   allowPoolSizing: z.boolean().optional(),
   allowReplicaLagControl: z.boolean().optional(),
   allowAutoScaleReplicas: z.boolean().optional(),
+  allowRateLimitStrategy: z.boolean().optional(),
+  allowRetriesToggle: z.boolean().optional(),
+  allowBackoffPolicy: z.boolean().optional(),
+  allowCircuitBreakerToggle: z.boolean().optional(),
+  allowIdempotencyToggle: z.boolean().optional(),
+  allowLoadSheddingToggle: z.boolean().optional(),
+  allowBulkheadToggle: z.boolean().optional(),
+  allowDlqToggle: z.boolean().optional(),
+  allowDownstreamFailureToggle: z.boolean().optional(),
+  allowLinkPartitionToggle: z.boolean().optional(),
 });
 export type DesControlCapabilities = z.infer<typeof DesControlCapabilitiesSchema>;
 
@@ -170,6 +211,13 @@ export const StepVisualizerTypeSchema = z.enum([
   "consistent_hash_ring",
   "storage_index",
   "transaction_concurrency",
+  "messaging_streaming",
+  "distributed_data",
+  "microservices_pattern",
+  "distributed_algorithms_storage",
+  "security_architecture",
+  "observability_infra",
+  "large_scale_architecture",
 ]);
 export type StepVisualizerType = z.infer<typeof StepVisualizerTypeSchema>;
 
@@ -188,6 +236,63 @@ export const StepScenarioKeySchema = z.enum([
   "acid-transactions",
   "isolation-levels",
   "optimistic-vs-pessimistic",
+  // Phase 05 Step Scenarios (17)
+  "publish-subscribe",
+  "rabbitmq-routing",
+  "kafka-partitions",
+  "consumer-groups-offsets",
+  "delivery-semantics",
+  "database-sharding",
+  "partitioning-strategies",
+  "cap-theorem",
+  "pacelc-theorem",
+  "strong-vs-eventual-consistency",
+  "quorum-reads-and-writes",
+  "two-phase-commit",
+  "service-discovery",
+  "grpc-vs-rest",
+  "saga-pattern",
+  "transactional-outbox",
+  "cqrs-event-sourcing",
+  // Phase 06 Batch 01 Step Scenarios (4)
+  "leader-election",
+  "raft-consensus",
+  "heartbeat-failure-detection",
+  "vector-clocks",
+  // Phase 06 Batch 02 Step Scenarios (4)
+  "distributed-locks-fencing",
+  "bloom-filters",
+  "lsm-trees-compaction",
+  "write-ahead-logging",
+  // Phase 06 Batch 03 Step Scenarios (4)
+  "session-authentication",
+  "jwt-authentication",
+  "access-refresh-tokens",
+  "oauth2-oidc",
+  // Phase 06 Batch 04 Step Scenarios (3)
+  "rbac-vs-abac",
+  "cors-csrf-xss",
+  "zero-trust-mtls",
+  // Phase 06 Batch 05 Step Scenarios (4)
+  "logging-metrics-tracing",
+  "distributed-tracing",
+  "sli-slo-sla",
+  "latency-percentiles",
+  // Phase 06 Batch 06 Step Scenarios (4)
+  "docker-containers",
+  "kubernetes-architecture",
+  "rolling-vs-blue-green",
+  "canary-feature-flags",
+  // Phase 06 Batch 07 Step Scenarios (4)
+  "cdn-edge-caching",
+  "object-storage-multipart",
+  "search-inverted-index",
+  "web-crawling",
+  // Phase 06 Batch 08 Step Scenarios (4)
+  "realtime-data-streaming",
+  "multi-region-architecture",
+  "disaster-recovery-rpo-rto",
+  "multi-tenancy-isolation",
 ]);
 export type StepScenarioKey = z.infer<typeof StepScenarioKeySchema>;
 
@@ -220,18 +325,54 @@ export const LessonChallengeSchema = z.object({
   successMessage: z.string().min(10),
 });
 
+export const FailureScenarioSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(4),
+  trigger: z.string().min(10),
+  impact: z.string().min(10),
+  mitigation: z.string().min(10),
+});
+export type FailureScenario = z.infer<typeof FailureScenarioSchema>;
+
+export const CommonMisconceptionSchema = z.object({
+  misconception: z.string().min(10),
+  reality: z.string().min(12),
+});
+export type CommonMisconception = z.infer<typeof CommonMisconceptionSchema>;
+
 export const LessonDefinitionSchema = z.object({
   schemaVersion: z.literal(LEARNING_SCHEMA_VERSION),
   id: z.string().min(3),
   slug: z.string().regex(/^[a-z0-9-]+$/),
-  trackId: z.enum(["track-01", "track-02", "track-03", "track-04"]),
+  trackId: z.enum([
+    "track-01",
+    "track-02",
+    "track-03",
+    "track-04",
+    "track-05",
+    "track-06",
+    "track-07",
+    "track-08",
+    "track-09",
+    "track-10",
+    "track-11",
+    "track-12",
+  ]),
   trackSlug: z.enum([
     "internet-and-networking",
     "scaling-and-load-balancing",
     "caching",
     "database-fundamentals",
+    "messaging-and-event-streaming",
+    "distributed-data",
+    "microservices",
+    "reliability-and-resilience",
+    "distributed-algorithms-and-storage",
+    "security-and-authentication",
+    "observability-and-infrastructure",
+    "large-scale-architecture",
   ]),
-  number: z.number().int().min(1).max(32),
+  number: z.number().int().min(1).max(96),
   order: z.number().int().min(1).max(8),
   status: LessonStatusSchema,
   difficulty: DifficultySchema,
@@ -246,12 +387,15 @@ export const LessonDefinitionSchema = z.object({
   visualization: VisualizationSpecSchema,
   guidedSteps: z.array(GuidedStepSchema).min(1),
   experiments: z.array(InteractiveExperimentSchema).min(2),
+  failureScenarios: z.array(FailureScenarioSchema).min(1).optional(),
   challenge: LessonChallengeSchema,
   nodeExplanations: z.array(ContextualNodeExplanationSchema).min(2),
   quiz: z.array(QuizQuestionSchema).min(5),
   realWorldUseCases: z.array(RealWorldUseCaseSchema).min(2),
   tradeOffs: TradeOffsSchema,
+  commonMisconceptions: z.array(CommonMisconceptionSchema).min(2).optional(),
   assumptionsAndLimitations: AssumptionsAndLimitationsSchema,
+  keyTakeaways: z.array(z.string().min(8)).min(3).optional(),
   glossaryTermIds: z.array(z.string().min(2)).min(2),
   references: z.array(TechnicalReferenceSchema).min(2),
 });
@@ -259,15 +403,36 @@ export type LessonDefinition = z.infer<typeof LessonDefinitionSchema>;
 
 export const CurriculumTrackSchema = z.object({
   schemaVersion: z.literal(LEARNING_SCHEMA_VERSION),
-  id: z.enum(["track-01", "track-02", "track-03", "track-04"]),
-  code: z.enum(["01", "02", "03", "04"]),
+  id: z.enum([
+    "track-01",
+    "track-02",
+    "track-03",
+    "track-04",
+    "track-05",
+    "track-06",
+    "track-07",
+    "track-08",
+    "track-09",
+    "track-10",
+    "track-11",
+    "track-12",
+  ]),
+  code: z.enum(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]),
   slug: z.enum([
     "internet-and-networking",
     "scaling-and-load-balancing",
     "caching",
     "database-fundamentals",
+    "messaging-and-event-streaming",
+    "distributed-data",
+    "microservices",
+    "reliability-and-resilience",
+    "distributed-algorithms-and-storage",
+    "security-and-authentication",
+    "observability-and-infrastructure",
+    "large-scale-architecture",
   ]),
-  order: z.number().int().min(1).max(4),
+  order: z.number().int().min(1).max(12),
   title: z.string().min(4),
   description: z.string().min(20),
   difficulty: DifficultySchema,
@@ -283,7 +448,15 @@ export const GlossaryTermSchema = z.object({
     "scaling",
     "caching",
     "databases",
+    "messaging",
+    "distributed_data",
+    "microservices",
     "reliability",
+    "distributed_algorithms",
+    "security",
+    "observability",
+    "infrastructure",
+    "large_scale",
   ]),
   definition: z.string().min(15),
   analogyOrExample: z.string().min(10),

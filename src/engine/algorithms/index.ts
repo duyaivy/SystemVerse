@@ -16,10 +16,14 @@ export {
 
 export {
   FixedWindowRateLimiter,
+  SlidingWindowRateLimiter,
   TokenBucketRateLimiter,
+  LeakyBucketRateLimiter,
   createRateLimiter,
   type FixedWindowRateLimiterOptions,
+  type SlidingWindowRateLimiterOptions,
   type TokenBucketRateLimiterOptions,
+  type LeakyBucketRateLimiterOptions,
 } from "./rateLimiting";
 
 export { FifoQueue } from "./queueing";
