@@ -33,7 +33,7 @@ This log records significant architectural and technical decisions, their contex
 - **Context:** Next.js 15/16 runs on React 19. `@react-three/fiber` v8 only supports React 18, while R3F v9 and `@react-three/drei` v10 target React 19. Additionally, Three.js requires browser WebGL APIs unavailable during SSR.
 - **Decision:** Standardize on React 19, `@react-three/fiber` v9, `@react-three/drei` v10, and `three` (`^0.170.0+`). Configure `transpilePackages` in `next.config.ts` and load all `<Canvas>` entrypoints exclusively via `next/dynamic(..., { ssr: false })` inside `'use client'` modules.
 - **Alternatives Considered:** Downgrading to React 18 / Next.js 14; raw imperative Three.js without R3F.
-- **Consequences:** Full compatibility with modern Next.js App Router and React 19 while leveraging declarative R3F scene composition and instancing. Requires verifying exact peer-dependency resolution during Phase 01 `pnpm` setup.
+- **Consequences:** Full compatibility with modern Next.js App Router and React 19 while leveraging declarative R3F scene composition and instancing. Verified Phase 03 pins in `package.json`: `three ^0.187.0` (`@types/three ^0.187.0`), `@react-three/fiber ^9.5.0` (resolved `9.8.2`), and `@react-three/drei ^10.7.0` (resolved `10.7.9`). `transpilePackages: ["three"]` enabled in `next.config.ts`.
 
 ---
 
@@ -65,7 +65,17 @@ This log records significant architectural and technical decisions, their contex
 - **Date:** 2026-11-28
 - **Context:** The platform needs a polished, accessible, responsive UI with crisp charts and smooth micro-interactions while keeping high-frequency simulation state cleanly separated from UI chrome.
 - **Decision:** Use Tailwind CSS v4 (CSS-first `@theme`), shadcn/ui (owned source components in `src/components/ui/`), Motion (`motion/react`), Recharts v3, and Zustand v5.
-- **Consequences:** Full ownership of UI primitives, high performance, React 19 compatibility, and fine-grained Zustand selectors to prevent unnecessary React re-renders during live simulations.
+- **Consequences:** Full ownership of UI primitives, high performance, React 19 compatibility, and fine-grained Zustand selectors (`zustand ^5.0.0`, resolved `5.1.0`) to prevent unnecessary React re-renders during live simulations.
+
+---
+
+## ADR-008: Pure WebGL CanvasTexture Sprites Over DOM `<Html>` Portals Inside R3F
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Context:** Under React 19 + Next.js App Router dynamic unmounting/mode-switching (`3D` ↔ `2D` ↔ `Text`), Drei `<Html>` DOM portals can trigger `removeChild` unmount race exceptions against R3F's container cleanup, while Drei Troika `<Text>` fetches external WOFF fonts over HTTPS by default.
+- **Decision:** Render 3D node labels, region tier badges, and status glyph badges inside `<Canvas>` using procedural in-memory `CanvasTexture` `<sprite>` billboards with explicit `texture.dispose()` lifecycle cleanup. Keep structured DOM views cleanly isolated in `2D` and `TextTopologyFallback` panels.
+- **Consequences:** Zero external font requests, zero React 19 portal unmount errors, clean WebGL disposal, and instant accessibility parity via dedicated non-WebGL fallbacks.
 
 ---
 

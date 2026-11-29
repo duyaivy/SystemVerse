@@ -12,8 +12,8 @@ export interface WorkerTimerProvider {
   clearInterval(id: ReturnType<typeof setInterval>): void;
 }
 
-const DEFAULT_BATCH_INTERVAL_MS = 25;
-const DEFAULT_SNAPSHOT_THROTTLE_MS = 50;
+const DEFAULT_BATCH_INTERVAL_MS = 120;
+const DEFAULT_SNAPSHOT_THROTTLE_MS = 120;
 const DEFAULT_MAX_VIRTUAL_ADVANCE_MS = 250;
 const DEFAULT_MAX_BUFFERED_EVENTS = 250;
 

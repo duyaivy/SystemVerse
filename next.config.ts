@@ -9,6 +9,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  transpilePackages: ["three"],
   async headers() {
     return [
       {
