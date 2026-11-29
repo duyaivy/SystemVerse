@@ -12,6 +12,15 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
 import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
+import { LessonPlayerClient } from "@/components/learn/LessonPlayerClient";
+import { getGlossaryTermsByIds } from "@/content/glossary";
+import {
+  PUBLISHED_FUNDAMENTAL_LESSONS,
+  getAdjacentFundamentalLessons,
+  getFundamentalLessonBySlugs,
+  getFundamentalTrackBySlug,
+  getPrerequisiteLessons,
+} from "@/content/learning/registry";
 import {
   LESSONS,
   getLessonBySlugs,
@@ -20,7 +29,15 @@ import {
 } from "@/content/fixtures/curriculum";
 
 export function generateStaticParams(): { track: string; lesson: string }[] {
-  return LESSONS.map((l) => ({ track: l.trackSlug, lesson: l.slug }));
+  const fundamentalParams = PUBLISHED_FUNDAMENTAL_LESSONS.map((l) => ({
+    track: l.trackSlug,
+    lesson: l.slug,
+  }));
+  const fixtureParams = LESSONS.map((l) => ({
+    track: l.trackSlug,
+    lesson: l.slug,
+  }));
+  return [...fundamentalParams, ...fixtureParams];
 }
 
 export async function generateMetadata({
@@ -29,6 +46,16 @@ export async function generateMetadata({
   readonly params: Promise<{ readonly track: string; readonly lesson: string }>;
 }): Promise<Metadata> {
   const { track: trackSlug, lesson: lessonSlug } = await params;
+  const fTrack = getFundamentalTrackBySlug(trackSlug);
+  const fLesson = getFundamentalLessonBySlugs(trackSlug, lessonSlug);
+
+  if (fTrack && fLesson) {
+    return {
+      title: `#${fLesson.number} ${fLesson.title} (${fTrack.code})`,
+      description: fLesson.summary,
+    };
+  }
+
   const track = getTrackBySlug(trackSlug);
   const lesson = getLessonBySlugs(trackSlug, lessonSlug);
 
@@ -50,6 +77,26 @@ export default async function LessonDetailPage({
   readonly params: Promise<{ readonly track: string; readonly lesson: string }>;
 }): Promise<React.JSX.Element> {
   const { track: trackSlug, lesson: lessonSlug } = await params;
+  const fTrack = getFundamentalTrackBySlug(trackSlug);
+  const fLesson = getFundamentalLessonBySlugs(trackSlug, lessonSlug);
+
+  if (fTrack && fLesson) {
+    const prerequisites = getPrerequisiteLessons(fLesson);
+    const { prev, next } = getAdjacentFundamentalLessons(fLesson);
+    const glossaryTerms = getGlossaryTermsByIds(fLesson.glossaryTermIds);
+
+    return (
+      <LessonPlayerClient
+        track={fTrack}
+        lesson={fLesson}
+        prerequisites={prerequisites}
+        prevLesson={prev}
+        nextLesson={next}
+        glossaryTerms={glossaryTerms}
+      />
+    );
+  }
+
   const track = getTrackBySlug(trackSlug);
   const lesson = getLessonBySlugs(trackSlug, lessonSlug);
 
@@ -97,10 +144,9 @@ export default async function LessonDetailPage({
       <FeatureStatusBanner
         status="preview"
         title="Guided Lesson Preview"
-        description="Interactive knowledge checks and server-saved lesson completion arrive in Phases 02 & 05."
+        description="This preview links to a companion topology lab. See Tracks 01–04 on /learn for full interactive simulations, experiments, challenges, and quizzes."
       />
 
-      {/* Launch Linked Lab */}
       <Card className="border-accent/30 bg-surface">
         <CardContent className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div>
@@ -121,7 +167,6 @@ export default async function LessonDetailPage({
         </CardContent>
       </Card>
 
-      {/* Concept Sections */}
       <div className="space-y-4">
         {lesson.conceptSections.map((section) => (
           <Card key={section.heading}>
@@ -135,7 +180,6 @@ export default async function LessonDetailPage({
         ))}
       </div>
 
-      {/* Key Takeaways */}
       <Card>
         <CardHeader>
           <CardTitle>Key Engineering Takeaways</CardTitle>
@@ -155,7 +199,6 @@ export default async function LessonDetailPage({
         </CardContent>
       </Card>
 
-      {/* Mandatory Model Assumptions & Limitations */}
       <Card className="border-warning/30 bg-warning-muted/10">
         <CardHeader className="flex-row items-center gap-2 border-warning/20">
           <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
@@ -175,7 +218,6 @@ export default async function LessonDetailPage({
         </CardContent>
       </Card>
 
-      {/* Previous / Next Lesson Navigation within Track */}
       {(prevLesson || nextLesson) && (
         <nav
           aria-label="Lesson navigation within track"

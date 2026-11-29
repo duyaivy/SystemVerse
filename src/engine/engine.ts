@@ -8,6 +8,7 @@ import { SimClock } from "./clock";
 import { EventQueue } from "./eventQueue";
 import { MetricsCollector } from "./metrics";
 import { SeededPRNG } from "./prng";
+import { DeterministicCacheStore } from "./models/cacheStore";
 import { NodeRegistry } from "./registry";
 import { TopologyGraph } from "./topology";
 import type {
@@ -73,6 +74,10 @@ interface NodeRuntimeState {
   inTransitInboundCount: number;
   generatedRequestCount: number;
   cacheMissDecisions: Map<RequestId, boolean>;
+  cacheMissKeys: Map<RequestId, string>;
+  cacheStore?: DeterministicCacheStore;
+  replicaStaleReads: number;
+  replicaTotalReads: number;
 }
 
 interface EdgeRuntimeState {
@@ -405,6 +410,17 @@ export class SimulationEngine {
         healthyTargets = list;
       }
 
+      const dbDef = rt.definition.kind === "database" ? (rt.definition as DatabaseNodeDefinition) : undefined;
+      const cacheStats = rt.cacheStore ? rt.cacheStore.getStats() : undefined;
+      const replicaStats =
+        dbDef?.replicaLagMs !== undefined
+          ? {
+              replicaLagMs: Math.round(dbDef.replicaLagMs * rt.latencyMultiplier + rt.latencyAdditiveMs),
+              staleReads: rt.replicaStaleReads,
+              totalReads: rt.replicaTotalReads,
+            }
+          : undefined;
+
       nodeSnapshots[nodeId] = {
         id: nodeId,
         kind: rt.definition.kind,
@@ -420,6 +436,8 @@ export class SimulationEngine {
         rejectedCount: rt.rejectedCount,
         failedCount: rt.failedCount,
         healthyTargets,
+        cacheStats,
+        replicaStats,
       };
     }
 
@@ -496,6 +514,32 @@ export class SimulationEngine {
         }
       }
 
+      let cacheStore: DeterministicCacheStore | undefined;
+      if (
+        def.kind === "cache" &&
+        (def.capacity !== undefined ||
+          def.ttlMs !== undefined ||
+          def.evictionPolicy !== undefined ||
+          def.writePolicy !== undefined ||
+          def.singleflightEnabled !== undefined ||
+          def.penetrationFilterEnabled !== undefined)
+      ) {
+        cacheStore = new DeterministicCacheStore({
+          capacity: def.capacity ?? 32,
+          ttlMs: def.ttlMs ?? 5000,
+          evictionPolicy: def.evictionPolicy ?? "lru",
+          writePolicy: def.writePolicy ?? "cache_aside",
+          singleflightEnabled: def.singleflightEnabled ?? false,
+          penetrationFilterEnabled: def.penetrationFilterEnabled ?? false,
+          writeBackFlushIntervalMs: def.writeBackFlushIntervalMs ?? 500,
+        });
+        if (def.penetrationFilterEnabled !== undefined || def.keySpaceSize !== undefined) {
+          const totalKeys = Math.max(8, def.keySpaceSize ?? 64);
+          cacheStore.registerNonexistentKey(`missing-${totalKeys + 1}`);
+          cacheStore.registerNonexistentKey(`missing-${totalKeys + 2}`);
+        }
+      }
+
       const rt: NodeRuntimeState = {
         definition: def,
         status: def.initialStatus ?? "healthy",
@@ -514,6 +558,10 @@ export class SimulationEngine {
         inTransitInboundCount: 0,
         generatedRequestCount: 0,
         cacheMissDecisions: new Map<RequestId, boolean>(),
+        cacheMissKeys: new Map<RequestId, string>(),
+        cacheStore,
+        replicaStaleReads: 0,
+        replicaTotalReads: 0,
       };
 
       this.nodes.set(def.id, rt);
@@ -864,11 +912,13 @@ export class SimulationEngine {
     // If node failed or request already terminated (e.g., timed out), do not complete twice.
     if (!completedReq || completedReq.terminalStatus !== undefined) {
       rt.cacheMissDecisions.delete(requestId);
+      rt.cacheMissKeys.delete(requestId);
       return;
     }
 
     if (rt.status === "failed") {
       rt.cacheMissDecisions.delete(requestId);
+      rt.cacheMissKeys.delete(requestId);
       rt.failedCount += 1;
       this.finalizeRequest(requestId, "failed", "node_crashed");
       return;
@@ -945,6 +995,19 @@ export class SimulationEngine {
     switch (def.kind) {
       case "database": {
         const dbDef = def as DatabaseNodeDefinition;
+        if (dbDef.replicaLagMs !== undefined) {
+          rt.replicaTotalReads += 1;
+          const effectiveLag = dbDef.replicaLagMs * rt.latencyMultiplier + rt.latencyAdditiveMs;
+          const staleProb = Math.min(0.95, Math.max(0, effectiveLag / 1000));
+          if (staleProb > 0 && this.prng.chance(staleProb)) {
+            rt.replicaStaleReads += 1;
+            this.emitDomainEvent(
+              "REPLICA_LAG_STALE_READ",
+              `Replica ${def.id} served potentially stale row (lag ${Math.round(effectiveLag)}ms).`,
+              { nodeId: def.id, requestId, metadata: { lagMs: Math.round(effectiveLag) } },
+            );
+          }
+        }
         if (
           dbDef.writeRatio !== undefined &&
           dbDef.writeLatency !== undefined &&
@@ -956,6 +1019,66 @@ export class SimulationEngine {
       }
       case "cache": {
         const cacheDef = def as CacheNodeDefinition;
+        if (rt.cacheStore) {
+          const keySpace = Math.max(4, cacheDef.keySpaceSize ?? 48);
+          const hotFraction = Math.min(1, Math.max(0.05, cacheDef.hotKeyFraction ?? 0.8));
+          const isPenetrationProbe =
+            cacheDef.penetrationFilterEnabled !== undefined && this.prng.chance(0.15);
+          const key = isPenetrationProbe
+            ? `missing-${keySpace + this.prng.nextInt(1, 2)}`
+            : `k-${
+                this.prng.chance(hotFraction)
+                  ? this.prng.nextInt(1, Math.max(2, Math.floor(keySpace * 0.25)))
+                  : this.prng.nextInt(1, keySpace)
+              }`;
+
+          if (cacheDef.writePolicy === "write_back") {
+            rt.cacheStore.maybeFlushWriteBack(this.clock.nowMs);
+          }
+
+          if (
+            (cacheDef.writePolicy === "write_through" || cacheDef.writePolicy === "write_back") &&
+            this.prng.chance(0.25)
+          ) {
+            const wr = rt.cacheStore.write(key, this.clock.nowMs);
+            rt.cacheMissDecisions.set(requestId, wr.originWriteImmediate);
+            return wr.originWriteImmediate ? cacheDef.missLatency : cacheDef.hitLatency;
+          }
+
+          const lookup = rt.cacheStore.get(key, this.clock.nowMs);
+          if (lookup.hit) {
+            rt.cacheMissDecisions.set(requestId, false);
+            this.emitDomainEvent("CACHE_HIT", `Cache hit on ${def.id} for ${key}.`, {
+              nodeId: def.id,
+              requestId,
+              metadata: { key },
+            });
+            return cacheDef.hitLatency;
+          }
+
+          if (lookup.coalescedWaiter) {
+            // Singleflight coalesces concurrent misses behind the active leader fetch,
+            // saving an origin DB call and resolving after a singleflight wait.
+            rt.cacheMissDecisions.set(requestId, false);
+            this.emitDomainEvent("CACHE_HIT", `Singleflight coalesced ${key} on ${def.id}.`, {
+              nodeId: def.id,
+              requestId,
+              metadata: { key, singleflight: true },
+            });
+            return cacheDef.missLatency;
+          }
+
+          // Record key so origin completion populates the cache after fetch finishes
+          // (allowing concurrent arrivals during miss latency to coalesce via singleflight).
+          rt.cacheMissKeys.set(requestId, key);
+          rt.cacheMissDecisions.set(requestId, true);
+          this.emitDomainEvent("CACHE_MISS", `Cache miss on ${def.id} for ${key}.`, {
+            nodeId: def.id,
+            requestId,
+            metadata: { key, expired: lookup.expired },
+          });
+          return cacheDef.missLatency;
+        }
         const isHit = this.prng.chance(cacheDef.hitRate);
         rt.cacheMissDecisions.set(requestId, !isHit);
         return isHit ? cacheDef.hitLatency : cacheDef.missLatency;
@@ -1029,6 +1152,7 @@ export class SimulationEngine {
       if (activeNode) {
         activeNode.activeRequestIds.delete(req.id);
         activeNode.cacheMissDecisions.delete(req.id);
+        activeNode.cacheMissKeys.delete(req.id);
       }
       if (req.processingEventSeqId !== undefined) {
         this.eventQueue.cancel(req.processingEventSeqId);
@@ -1099,6 +1223,9 @@ export class SimulationEngine {
         const rt = this.nodes.get(action.nodeId);
         if (!rt) return;
         rt.status = "failed";
+        if (rt.cacheStore) {
+          rt.cacheStore.crash();
+        }
 
         // Fail all queued requests immediately
         const queued = [...rt.queue.toArray()];
@@ -1117,6 +1244,7 @@ export class SimulationEngine {
         const activeIds = [...rt.activeRequestIds];
         rt.activeRequestIds.clear();
         rt.cacheMissDecisions.clear();
+        rt.cacheMissKeys.clear();
         for (const reqId of activeIds) {
           const aReq = this.inFlightRequests.get(reqId);
           if (aReq) {
@@ -1503,6 +1631,11 @@ export class SimulationEngine {
         const cacheDef = rt.definition;
         const isMiss = rt.cacheMissDecisions.get(requestId) ?? false;
         rt.cacheMissDecisions.delete(requestId);
+        const missKey = rt.cacheMissKeys.get(requestId);
+        rt.cacheMissKeys.delete(requestId);
+        if (rt.cacheStore && missKey !== undefined) {
+          rt.cacheStore.completeOriginFetch(missKey, this.clock.nowMs);
+        }
 
         if (!isMiss) {
           ctx.finalizeRequest(requestId, "succeeded");

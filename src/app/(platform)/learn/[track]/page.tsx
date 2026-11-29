@@ -8,14 +8,22 @@ import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
 import { LessonCard } from "@/components/shared/LessonCard";
 import { TrackNavigation } from "@/components/shared/TrackNavigation";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TrackLessonsListClient } from "@/components/learn/TrackLessonsListClient";
 import {
   TRACKS,
   getLessonsByTrackSlug,
   getTrackBySlug,
 } from "@/content/fixtures/curriculum";
+import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import {
+  getFundamentalLessonsByTrackSlug,
+  getFundamentalTrackBySlug,
+} from "@/content/learning/registry";
 
 export function generateStaticParams(): { track: string }[] {
-  return TRACKS.map((t) => ({ track: t.slug }));
+  const fundamentalParams = FUNDAMENTAL_TRACKS.map((t) => ({ track: t.slug }));
+  const fixtureParams = TRACKS.map((t) => ({ track: t.slug }));
+  return [...fundamentalParams, ...fixtureParams];
 }
 
 export async function generateMetadata({
@@ -24,8 +32,15 @@ export async function generateMetadata({
   readonly params: Promise<{ readonly track: string }>;
 }): Promise<Metadata> {
   const { track: trackSlug } = await params;
-  const track = getTrackBySlug(trackSlug);
+  const fTrack = getFundamentalTrackBySlug(trackSlug);
+  if (fTrack) {
+    return {
+      title: `Track ${fTrack.code}: ${fTrack.title}`,
+      description: fTrack.description,
+    };
+  }
 
+  const track = getTrackBySlug(trackSlug);
   if (!track) {
     return {
       title: "Track Not Found",
@@ -44,8 +59,70 @@ export default async function TrackDetailPage({
   readonly params: Promise<{ readonly track: string }>;
 }): Promise<React.JSX.Element> {
   const { track: trackSlug } = await params;
-  const track = getTrackBySlug(trackSlug);
+  const fTrack = getFundamentalTrackBySlug(trackSlug);
 
+  if (fTrack) {
+    const fLessons = getFundamentalLessonsByTrackSlug(fTrack.slug);
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <Link
+            href="/learn"
+            className="mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Curriculum
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono-tabular rounded border border-accent/30 bg-accent-muted px-2 py-0.5 text-xs font-semibold text-accent">
+              Track {fTrack.code}
+            </span>
+            <DifficultyBadge difficulty={fTrack.difficulty} />
+            <span className="font-mono-tabular text-xs text-muted-foreground">
+              {fLessons.length} / {fTrack.targetLessons} fundamental labs published
+            </span>
+          </div>
+
+          <h1 className="mt-2 text-xl font-semibold tracking-tight">{fTrack.title}</h1>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+            {fTrack.description}
+          </p>
+        </div>
+
+        {/* Track Switcher */}
+        <div className="flex flex-wrap gap-2">
+          {FUNDAMENTAL_TRACKS.map((t) => (
+            <Link
+              key={t.id}
+              href={`/learn/${t.slug}`}
+              className={`rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+                t.slug === fTrack.slug
+                  ? "border-accent bg-accent-muted text-accent"
+                  : "border-border bg-surface text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.code}: {t.title}
+            </Link>
+          ))}
+        </div>
+
+        <section className="space-y-3">
+          {fLessons.length === 0 ? (
+            <EmptyState
+              title="No published lessons in this track yet"
+              description="Lessons are being validated and published in upcoming track batches."
+            />
+          ) : (
+            <TrackLessonsListClient trackTitle={fTrack.title} lessons={fLessons} />
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const track = getTrackBySlug(trackSlug);
   if (!track) {
     notFound();
   }
@@ -89,8 +166,8 @@ export default async function TrackDetailPage({
 
       <FeatureStatusBanner
         status="fixture"
-        title="Phase 01 Track Preview"
-        description="Track completion percentages and lesson counts use static typed fixtures. Database progress persistence arrives in Phase 02."
+        title="Platform Roadmap Track Preview"
+        description="Explore the 4 Fundamental Tracks on /learn for full interactive simulations, experiments, challenges, and quizzes."
       />
 
       <div className="space-y-2">

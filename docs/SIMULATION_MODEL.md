@@ -43,10 +43,10 @@ flowchart LR
 
 ### 3.1 Node Models (Phase 02 Baseline & Phase 07 Extensions)
 - **Traffic Generator (`client`):** Emits requests following constant, Poisson, burst, or step arrival profiles with explicit timeout budgets.
-- **Load Balancer (`load_balancer`):** Supports Round-Robin, Smooth Weighted Round-Robin, Seeded Random, and Least-Connections (live active + queued + inbound transit load) routing with configurable periodic health checks.
+- **Load Balancer (`load_balancer`):** Supports Round-Robin, Smooth Weighted Round-Robin, Seeded Random, Least-Connections (live active + queued + inbound transit load), and Consistent Hashing (`consistent_hash` over FNV-1a + Murmur3 `fmix32`) routing with configurable periodic health checks.
 - **Stateless Service (`app_server`):** Finite concurrency pool (`maxConcurrency`), bounded FIFO queue (`maxQueueDepth`), service time distribution, timeout/cancellation, and optional rate limiting (`fixed_window` or `token_bucket`).
-- **Cache (`cache`):** Configurable hit ratio (`hitRate`), hit/miss latency distributions, and upstream fallback target (`missTargetNodeId`) for miss fallthrough.
-- **Database (`database`):** Read/write latency sampling, finite connection concurrency, and bounded FIFO wait queue.
+- **Cache (`cache`):** Supports either probabilistic hit/miss mode or stateful `DeterministicCacheStore` (`LRU`, `LFU`, `FIFO` eviction policies, virtual-clock `TTL` expiry, `cache_aside`, `read_through`, `write_through`, `write_back` buffered flush & crash loss tracking, `singleflight` request coalescing across overlapping misses, and null-sentinel `penetrationFilter`).
+- **Database (`database`):** Read/write latency sampling, finite connection concurrency (`connectionPoolSize` modeling), bounded FIFO wait queue, and asynchronous replication lag tracking (`replicaLagMs`, `staleReads`, `REPLICA_LAG_STALE_READ` events).
 - **API Gateway (`api_gateway`):** Rate limiting, concurrency/queue enforcement, and downstream routing.
 - **Message Queue (`message_queue`) & Worker (`worker`):** Bounded producer buffer with backpressure signaling and downstream worker pool consumption.
 - **External Service (`external_service`):** Configurable processing latency, concurrency limits, and probabilistic downstream failure injection.

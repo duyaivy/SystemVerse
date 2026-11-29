@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TRACKS, LESSONS, LABS } from "@/content/fixtures/curriculum";
+import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
 import { cn } from "@/lib/utils";
 
 interface CommandItem {
@@ -94,6 +96,24 @@ export function CommandPalette({
 
   // Build searchable items
   const allItems = React.useMemo<readonly CommandItem[]>(() => {
+    const fundamentalTrackItems: CommandItem[] = FUNDAMENTAL_TRACKS.map((t) => ({
+      id: `f-track-${t.id}`,
+      title: `Track ${t.code}: ${t.title}`,
+      category: "Tracks",
+      href: `/learn/${t.slug}`,
+      badge: `${t.targetLessons} Labs`,
+      subtitle: t.description,
+    }));
+
+    const fundamentalLessonItems: CommandItem[] = FUNDAMENTAL_LESSON_NAV_INDEX.map((l) => ({
+      id: `f-lesson-${l.id}`,
+      title: `#${String(l.number).padStart(2, "0")} ${l.title}`,
+      category: "Lessons",
+      href: `/learn/${l.trackSlug}/${l.slug}`,
+      badge: `${l.estimatedMinutes}m`,
+      subtitle: l.trackSlug,
+    }));
+
     const trackItems: CommandItem[] = TRACKS.map((t) => ({
       id: `track-${t.id}`,
       title: `${t.code}: ${t.title}`,
@@ -121,7 +141,14 @@ export function CommandPalette({
       subtitle: lb.summary,
     }));
 
-    return [...STATIC_ROUTES, ...trackItems, ...lessonItems, ...labItems];
+    return [
+      ...STATIC_ROUTES,
+      ...fundamentalTrackItems,
+      ...fundamentalLessonItems,
+      ...trackItems,
+      ...lessonItems,
+      ...labItems,
+    ];
   }, []);
 
   // Filter items

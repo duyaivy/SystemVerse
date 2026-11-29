@@ -1,3 +1,4 @@
+import { ConsistentHashBalancer } from "./consistentHashing";
 import type {
   LoadBalancerAlgorithm,
   LoadBalancerTarget,
@@ -175,5 +176,7 @@ export function createLoadBalancerAlgorithm(
       return new RandomBalancer();
     case "least_connections":
       return new LeastConnectionsBalancer();
+    case "consistent_hash":
+      return new ConsistentHashBalancer();
   }
 }

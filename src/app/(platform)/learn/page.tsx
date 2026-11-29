@@ -1,39 +1,38 @@
-import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
 import { TrackNavigation } from "@/components/shared/TrackNavigation";
-import { LessonsFilterClient } from "@/components/shared/CatalogFilterClient";
-import { LESSONS, TRACKS } from "@/content/fixtures/curriculum";
+import { CurriculumCatalogClient } from "@/components/learn/CurriculumCatalogClient";
+import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { PUBLISHED_FUNDAMENTAL_LESSONS } from "@/content/learning/registry";
+import { TRACKS } from "@/content/fixtures/curriculum";
 
 export default function LearnPage(): React.JSX.Element {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">Curriculum & Learning Tracks</h1>
+        <h1 className="text-lg font-semibold tracking-tight">
+          Curriculum &amp; Fundamental Systems Labs
+        </h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          8 structured backend & distributed systems tracks scaling to 96 interactive labs.
+          Interactive backend engineering &amp; distributed systems curriculum backed by Zod-validated
+          schemas, deterministic DES simulations, and specialized protocol explorers.
         </p>
       </div>
 
-      <FeatureStatusBanner
-        status="preview"
-        title="Phase 01 Curriculum Catalog Preview"
-        description="Showing 8 tracks and 11 representative lessons backed by typed fixtures. Full lesson authoring & server-saved progress arrive in Phases 02–09."
+      <CurriculumCatalogClient
+        tracks={FUNDAMENTAL_TRACKS}
+        lessons={PUBLISHED_FUNDAMENTAL_LESSONS}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <aside className="lg:col-span-4">
-          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Tracks ({TRACKS.length})
-          </h2>
-          <TrackNavigation tracks={TRACKS} orientation="vertical" />
-        </aside>
-
-        <section className="space-y-3 lg:col-span-8">
+      <section className="space-y-3 border-t border-border pt-6">
+        <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Preview Lessons ({LESSONS.length})
+            Master 8-Track Platform Roadmap (Target: 96 Labs)
           </h2>
-          <LessonsFilterClient lessons={LESSONS} />
-        </section>
-      </div>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Additional flagship previews &amp; upcoming advanced distributed tracks.
+          </p>
+        </div>
+        <TrackNavigation tracks={TRACKS} orientation="horizontal" />
+      </section>
     </div>
   );
 }

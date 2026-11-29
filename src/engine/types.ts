@@ -82,7 +82,8 @@ export type LoadBalancingStrategy =
   | "round_robin"
   | "weighted_round_robin"
   | "random"
-  | "least_connections";
+  | "least_connections"
+  | "consistent_hash";
 
 export type QueuePolicy = "fifo";
 
@@ -152,7 +153,13 @@ export interface DatabaseNodeDefinition extends BaseNodeDefinition {
   readonly processingLatency: LatencyDistribution;
   readonly writeRatio?: number;
   readonly writeLatency?: LatencyDistribution;
+  readonly connectionPoolSize?: number;
+  readonly replicaLagMs?: number;
+  readonly replicaReplayRateMultiplier?: number;
 }
+
+export type CacheEvictionPolicy = "lru" | "lfu" | "fifo";
+export type CacheWritePolicy = "cache_aside" | "read_through" | "write_through" | "write_back";
 
 export interface CacheNodeDefinition extends BaseNodeDefinition {
   readonly kind: "cache";
@@ -160,6 +167,15 @@ export interface CacheNodeDefinition extends BaseNodeDefinition {
   readonly hitLatency: LatencyDistribution;
   readonly missLatency: LatencyDistribution;
   readonly missTargetNodeId?: NodeId;
+  readonly capacity?: number;
+  readonly ttlMs?: number;
+  readonly evictionPolicy?: CacheEvictionPolicy;
+  readonly writePolicy?: CacheWritePolicy;
+  readonly singleflightEnabled?: boolean;
+  readonly penetrationFilterEnabled?: boolean;
+  readonly keySpaceSize?: number;
+  readonly hotKeyFraction?: number;
+  readonly writeBackFlushIntervalMs?: number;
 }
 
 export interface ApiGatewayNodeDefinition extends BaseNodeDefinition {
@@ -329,6 +345,13 @@ export type DomainEventKind =
   | "REQUEST_REJECTED"
   | "REQUEST_TIMED_OUT"
   | "REQUEST_CANCELLED"
+  | "CACHE_HIT"
+  | "CACHE_MISS"
+  | "CACHE_EVICTED"
+  | "CACHE_EXPIRED"
+  | "REPLICA_LAG_STALE_READ"
+  | "DNS_QUERY"
+  | "CONNECTION_STATE"
   | "NODE_FAILED"
   | "NODE_RECOVERED"
   | "HEALTH_CHECK_UPDATED"
@@ -347,6 +370,26 @@ export interface SimulationDomainEvent {
   readonly requestId?: RequestId;
   readonly message: string;
   readonly metadata?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface CacheNodeStatsSnapshot {
+  readonly hits: number;
+  readonly misses: number;
+  readonly evictions: number;
+  readonly expirations: number;
+  readonly coalesced: number;
+  readonly penetrationBlocked: number;
+  readonly entriesCount: number;
+  readonly capacity: number;
+  readonly hitRatio: number;
+  readonly dirtyEntries: number;
+  readonly dataLossEvents: number;
+}
+
+export interface ReplicaStatsSnapshot {
+  readonly replicaLagMs: number;
+  readonly staleReads: number;
+  readonly totalReads: number;
 }
 
 export interface NodeSnapshot {
@@ -368,6 +411,8 @@ export interface NodeSnapshot {
   readonly rejectedCount: number;
   readonly failedCount: number;
   readonly healthyTargets?: ReadonlyArray<NodeId>;
+  readonly cacheStats?: CacheNodeStatsSnapshot;
+  readonly replicaStats?: ReplicaStatsSnapshot;
 }
 
 export interface EdgeSnapshot {

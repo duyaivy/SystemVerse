@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { SimulationEngine } from "@/engine/engine";
 import type {
+  CacheEvictionPolicy,
+  CacheWritePolicy,
   FaultAction,
   LoadBalancingStrategy,
   SimulationConfig,
@@ -15,6 +17,12 @@ import {
   buildLoadBalancerLabSimulationConfig,
   LOAD_BALANCER_BASE_RPS,
 } from "@/content/labs/loadBalancerLabConfig";
+import {
+  buildDesPresetScenario,
+  type DesPresetDisplayNodeMeta,
+  type DesPresetRuntimeOverrides,
+} from "@/content/learning/desPresets";
+import type { DesTopologyPresetKey } from "@/content/schemas/lesson";
 import { prefersReducedMotion } from "@/scene/lib/webglSupport";
 import type {
   CameraPreset,
@@ -41,11 +49,22 @@ const MAX_UI_EVENT_LOG = 80;
 export interface SimulationStoreState {
   readonly initialized: boolean;
   readonly usingWebWorker: boolean;
+  readonly activePresetKey: DesTopologyPresetKey | null;
+  readonly activeClientNodeId: string;
+  readonly activeBaseRps: number;
+  readonly activeLayoutNodes: ReadonlyArray<DesPresetDisplayNodeMeta>;
   readonly snapshot: SimulationSnapshot | null;
   readonly status: SimulationStatus;
   readonly speed: number;
   readonly targetRps: number;
   readonly strategy: LoadBalancingStrategy;
+  readonly cacheEvictionPolicy: CacheEvictionPolicy;
+  readonly cacheWritePolicy: CacheWritePolicy;
+  readonly singleflightEnabled: boolean;
+  readonly penetrationFilterEnabled: boolean;
+  readonly poolConcurrency: number;
+  readonly replicaLagMs: number;
+  readonly autoScaleReplicas: number;
   readonly nodeBSlowdown: boolean;
   readonly slowedNodeIds: Readonly<Record<string, boolean>>;
   readonly recoveredNodeIds: Readonly<Record<string, boolean>>;
@@ -65,6 +84,11 @@ export interface SimulationStoreState {
     readonly selectedNodeId?: string | null;
     readonly seed?: number | string;
   }): void;
+  initDesPresetLab(
+    presetKey: DesTopologyPresetKey,
+    options?: DesPresetRuntimeOverrides & { readonly selectedNodeId?: string | null },
+  ): void;
+  updateDesParams(patch: Partial<DesPresetRuntimeOverrides>): void;
   play(): void;
   pause(): void;
   togglePlay(): void;
@@ -155,11 +179,22 @@ function createWorkerBridge(onEvent: (event: WorkerEvent) => void): {
 export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
   initialized: false,
   usingWebWorker: false,
+  activePresetKey: null,
+  activeClientNodeId: "client-edge",
+  activeBaseRps: LOAD_BALANCER_BASE_RPS,
+  activeLayoutNodes: [],
   snapshot: null,
   status: "idle",
   speed: 1,
   targetRps: LOAD_BALANCER_BASE_RPS,
   strategy: "round_robin",
+  cacheEvictionPolicy: "lru",
+  cacheWritePolicy: "cache_aside",
+  singleflightEnabled: false,
+  penetrationFilterEnabled: false,
+  poolConcurrency: 4,
+  replicaLagMs: 240,
+  autoScaleReplicas: 2,
   nodeBSlowdown: true,
   slowedNodeIds: { "api-2": true },
   recoveredNodeIds: {},
@@ -277,6 +312,10 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
     set({
       initialized: true,
       usingWebWorker,
+      activePresetKey: null,
+      activeClientNodeId: "client-edge",
+      activeBaseRps: LOAD_BALANCER_BASE_RPS,
+      activeLayoutNodes: [],
       snapshot: initialSnapshot,
       status: initialSnapshot.status,
       eventLog: [],
@@ -296,6 +335,141 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
         nodeId: "client-edge",
         multiplier: currentRps / LOAD_BALANCER_BASE_RPS,
       });
+    }
+  },
+
+  initDesPresetLab: (presetKey, options) => {
+    clearPlayLoop();
+    activeBridge?.dispose();
+    activeBridge = null;
+
+    const built = buildDesPresetScenario(presetKey, options);
+    const clientNode =
+      built.config.topology.nodes.find((n) => n.kind === "client")?.id ?? "client-edge";
+    const resolvedRps = options?.rps ?? built.defaultRps;
+
+    const initialEngine = new SimulationEngine(built.config);
+    const initialSnapshot = initialEngine.getSnapshot();
+
+    const scheduleCreditStep = (): void => {
+      if (playLoopTimer !== null) {
+        clearTimeout(playLoopTimer);
+      }
+      playLoopTimer = setTimeout(() => {
+        playLoopTimer = null;
+        if (get().status !== "running" || !activeBridge || stepInFlight) {
+          return;
+        }
+        stepInFlight = true;
+        const virtualDeltaMs = Math.max(10, Math.round(50 * get().speed));
+        activeBridge.stepMs(virtualDeltaMs);
+      }, 65);
+    };
+
+    const handleWorkerEvent = (ev: WorkerEvent): void => {
+      switch (ev.type) {
+        case "READY":
+          set({
+            initialized: true,
+            snapshot: ev.snapshot,
+            status: ev.snapshot.status,
+            speed: ev.snapshot.speed,
+            lastError: null,
+          });
+          break;
+        case "SNAPSHOT_BATCH": {
+          const wasInFlight = stepInFlight;
+          stepInFlight = false;
+          set((state) => ({
+            snapshot: ev.snapshot,
+            speed: ev.snapshot.speed,
+            droppedEventsCount: state.droppedEventsCount + ev.droppedEventsCount,
+          }));
+          if (wasInFlight && get().status === "running") {
+            scheduleCreditStep();
+          }
+          break;
+        }
+        case "EVENT_BATCH":
+          set((state) => {
+            const combined = [...state.eventLog, ...ev.events];
+            const trimmed =
+              combined.length > MAX_UI_EVENT_LOG
+                ? combined.slice(combined.length - MAX_UI_EVENT_LOG)
+                : combined;
+            return {
+              eventLog: trimmed,
+              droppedEventsCount: state.droppedEventsCount + ev.droppedCount,
+            };
+          });
+          break;
+        case "STATUS_CHANGED":
+          set({ speed: ev.speed });
+          break;
+        case "ERROR":
+          stepInFlight = false;
+          set({ lastError: ev.message });
+          break;
+      }
+    };
+
+    const { bridge, usingWebWorker } = createWorkerBridge(handleWorkerEvent);
+    activeBridge = bridge;
+
+    set({
+      initialized: true,
+      usingWebWorker,
+      activePresetKey: presetKey,
+      activeClientNodeId: clientNode,
+      activeBaseRps: resolvedRps,
+      activeLayoutNodes: built.layoutNodes,
+      snapshot: initialSnapshot,
+      status: initialSnapshot.status,
+      targetRps: resolvedRps,
+      strategy: options?.strategy ?? built.defaultStrategy,
+      cacheEvictionPolicy: options?.cacheEvictionPolicy ?? built.defaultEvictionPolicy,
+      cacheWritePolicy: options?.cacheWritePolicy ?? built.defaultWritePolicy,
+      singleflightEnabled: options?.singleflightEnabled ?? built.defaultSingleflight,
+      penetrationFilterEnabled: options?.penetrationFilterEnabled ?? false,
+      poolConcurrency: options?.poolConcurrency ?? built.defaultPoolConcurrency,
+      replicaLagMs: options?.replicaLagMs ?? built.defaultReplicaLagMs,
+      autoScaleReplicas: options?.autoScaleReplicas ?? built.defaultAutoScaleReplicas,
+      slowedNodeIds: {},
+      recoveredNodeIds: {},
+      eventLog: [],
+      droppedEventsCount: 0,
+      lastError: null,
+      reducedMotion: prefersReducedMotion(),
+      selectedNodeId:
+        options?.selectedNodeId !== undefined
+          ? options.selectedNodeId
+          : (built.layoutNodes[1]?.id ?? built.layoutNodes[0]?.id ?? null),
+    });
+
+    bridge.init(built.config);
+  },
+
+  updateDesParams: (patch) => {
+    const presetKey = get().activePresetKey;
+    if (!presetKey) return;
+    const wasPlaying = get().status === "running";
+    const s = get();
+    get().initDesPresetLab(presetKey, {
+      rps: patch.rps ?? s.targetRps,
+      strategy: patch.strategy ?? s.strategy,
+      cacheEvictionPolicy: patch.cacheEvictionPolicy ?? s.cacheEvictionPolicy,
+      cacheWritePolicy: patch.cacheWritePolicy ?? s.cacheWritePolicy,
+      singleflightEnabled: patch.singleflightEnabled ?? s.singleflightEnabled,
+      penetrationFilterEnabled:
+        patch.penetrationFilterEnabled ?? s.penetrationFilterEnabled,
+      poolConcurrency: patch.poolConcurrency ?? s.poolConcurrency,
+      replicaLagMs: patch.replicaLagMs ?? s.replicaLagMs,
+      autoScaleReplicas: patch.autoScaleReplicas ?? s.autoScaleReplicas,
+      nodeBSlowdown: patch.nodeBSlowdown ?? s.nodeBSlowdown,
+      selectedNodeId: s.selectedNodeId,
+    });
+    if (wasPlaying) {
+      get().play();
     }
   },
 
@@ -329,6 +503,8 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
   reset: () => {
     clearPlayLoop();
     const rps = get().targetRps;
+    const baseRps = get().activeBaseRps;
+    const clientNode = get().activeClientNodeId;
     set({
       status: "idle",
       eventLog: [],
@@ -337,11 +513,11 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
       inspectedRequestId: null,
     });
     activeBridge?.reset();
-    if (rps !== LOAD_BALANCER_BASE_RPS) {
+    if (rps !== baseRps) {
       activeBridge?.injectFault({
         type: "TRAFFIC_MULTIPLIER",
-        nodeId: "client-edge",
-        multiplier: rps / LOAD_BALANCER_BASE_RPS,
+        nodeId: clientNode,
+        multiplier: rps / Math.max(1, baseRps),
       });
     }
   },
@@ -353,15 +529,22 @@ export const useSimulationStore = create<SimulationStoreState>((set, get) => ({
 
   setTargetRps: (rps) => {
     const clamped = Math.max(10, Math.min(1200, Math.round(rps)));
+    const baseRps = get().activeBaseRps;
+    const clientNode = get().activeClientNodeId;
     set({ targetRps: clamped });
     activeBridge?.injectFault({
       type: "TRAFFIC_MULTIPLIER",
-      nodeId: "client-edge",
-      multiplier: clamped / LOAD_BALANCER_BASE_RPS,
+      nodeId: clientNode,
+      multiplier: clamped / Math.max(1, baseRps),
     });
   },
 
   setRoutingStrategy: (strategy) => {
+    const presetKey = get().activePresetKey;
+    if (presetKey) {
+      get().updateDesParams({ strategy });
+      return;
+    }
     const wasPlaying = get().status === "running";
     set({ strategy });
     get().initLoadBalancerLab({ selectedNodeId: get().selectedNodeId });

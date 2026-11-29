@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Home } from "lucide-react";
 import { TRACKS, LESSONS, LABS } from "@/content/fixtures/curriculum";
+import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
 
 interface BreadcrumbItem {
   readonly label: string;
@@ -27,6 +29,16 @@ function resolveSegmentLabel(segment: string): string {
 
   if (staticLabels[segment]) {
     return staticLabels[segment]!;
+  }
+
+  const fTrack = FUNDAMENTAL_TRACKS.find((t) => t.slug === segment);
+  if (fTrack) {
+    return fTrack.title;
+  }
+
+  const fLesson = FUNDAMENTAL_LESSON_NAV_INDEX.find((l) => l.slug === segment);
+  if (fLesson) {
+    return fLesson.title;
   }
 
   // Check track slugs
