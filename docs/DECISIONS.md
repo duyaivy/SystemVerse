@@ -1,0 +1,78 @@
+# SystemVerse — Architecture Decision Records (`DECISIONS.md`)
+
+This log records significant architectural and technical decisions, their context, alternatives considered, and consequences.
+
+---
+
+## ADR-001: Modular Monolith with Next.js App Router
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** SystemVerse requires a rich client-side 3D simulation experience alongside server-side auth, progress persistence, quizzes, and content delivery.
+- **Decision:** Build a single modular monolith using Next.js App Router (full-stack) with strict directory and ESLint import boundaries between `engine/`, `workers/`, `scene/`, `content/`, `components/`, and `server/`.
+- **Alternatives Considered:** Separate Go/Node backend service + SPA frontend; microservices per domain.
+- **Consequences:** Faster iteration, end-to-end TypeScript type safety, single deployment pipeline, and zero network overhead between UI and server data layers. Discipline is required to keep `src/engine/` and `src/server/` strictly decoupled.
+
+---
+
+## ADR-002: Pure TypeScript Discrete-Event Simulation (DES) Engine in Web Workers
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Real-time frame-delta simulations coupled to `requestAnimationFrame` drift across devices, fail determinism tests, and block the UI thread under heavy packet load.
+- **Decision:** Implement a framework-independent, deterministic discrete-event simulation engine in `src/engine/` using a seeded PRNG and virtual clock, executed inside a browser Web Worker (`src/workers/`).
+- **Alternatives Considered:** Main-thread simulation inside React hooks or R3F `useFrame`; server-side simulation over WebSockets; Rust/WASM engine.
+- **Consequences:** 100% deterministic replay, fast Vitest unit testing in Node without a browser, zero server compute cost for simulations, and smooth 60 FPS UI/3D rendering. TypeScript keeps a single language across the entire team; WASM remains a future optimization path if ever needed.
+
+---
+
+## ADR-003: React 19 + R3F v9 + Drei v10 + Strict Client-Only 3D Boundary
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Next.js 15/16 runs on React 19. `@react-three/fiber` v8 only supports React 18, while R3F v9 and `@react-three/drei` v10 target React 19. Additionally, Three.js requires browser WebGL APIs unavailable during SSR.
+- **Decision:** Standardize on React 19, `@react-three/fiber` v9, `@react-three/drei` v10, and `three` (`^0.170.0+`). Configure `transpilePackages` in `next.config.ts` and load all `<Canvas>` entrypoints exclusively via `next/dynamic(..., { ssr: false })` inside `'use client'` modules.
+- **Alternatives Considered:** Downgrading to React 18 / Next.js 14; raw imperative Three.js without R3F.
+- **Consequences:** Full compatibility with modern Next.js App Router and React 19 while leveraging declarative R3F scene composition and instancing. Requires verifying exact peer-dependency resolution during Phase 01 `pnpm` setup.
+
+---
+
+## ADR-004: Data-Driven Curriculum Architecture for 96 Labs & 12 Case Studies
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Hand-coding bespoke React pages and 3D scenes for 96 labs and 12 case studies would create unsustainable maintenance overhead and inconsistent quality.
+- **Decision:** Define every track, lab, quiz, and case study as a Zod-validated data specification (`src/content/`) rendered by reusable Lab Workspace, 3D Topology, Fault Injector, and Telemetry components.
+- **Alternatives Considered:** Hardcoded TSX pages per lab; external headless CMS from day one.
+- **Consequences:** Rapid, consistent authoring, Git-versioned curriculum, automated CI schema validation, and straightforward `en`/`vi` localization. Custom one-off visualizers are only introduced as reusable primitives when multiple labs need them.
+
+---
+
+## ADR-005: PostgreSQL + Prisma + Auth.js v5 for Persistence & Authentication
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Learner progress, quiz scores, and saved sandbox experiments require relational integrity and secure authentication without vendor lock-in.
+- **Decision:** Use PostgreSQL with Prisma ORM and Auth.js (NextAuth v5 + `@auth/prisma-adapter`), encapsulated behind `src/server/db.ts` and `src/server/auth.ts`.
+- **Alternatives Considered:** Managed BaaS auth/DB; raw SQL without ORM.
+- **Consequences:** Type-safe database queries, versioned migrations, portable PostgreSQL hosting, and clean isolation of auth logic. Because NextAuth v5 uses beta/v5 release tags, exact versions will be pinned and wrapped behind an internal `getCurrentUser()` helper.
+
+---
+
+## ADR-006: Tailwind CSS v4 + shadcn/ui + Motion + Recharts + Zustand v5
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** The platform needs a polished, accessible, responsive UI with crisp charts and smooth micro-interactions while keeping high-frequency simulation state cleanly separated from UI chrome.
+- **Decision:** Use Tailwind CSS v4 (CSS-first `@theme`), shadcn/ui (owned source components in `src/components/ui/`), Motion (`motion/react`), Recharts v3, and Zustand v5.
+- **Consequences:** Full ownership of UI primitives, high performance, React 19 compatibility, and fine-grained Zustand selectors to prevent unnecessary React re-renders during live simulations.
+
+---
+
+## ADR-007: Canonical Instruction File (`AGENTS.md`) + Thin `GEMINI.md`
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Context:** Multiple agent instruction files frequently drift and contradict each other over time.
+- **Decision:** Keep all project rules, architecture principles, and phase protocols exclusively in `AGENTS.md`. Keep `GEMINI.md` strictly as a pointer to `AGENTS.md` plus Gemini-specific model routing policy (Gemini 4 Neon for lead planning/review; Gemini 4 Hydrogen for specialist execution).
+- **Consequences:** Single source of truth for both humans and AI agents with zero rule duplication.
