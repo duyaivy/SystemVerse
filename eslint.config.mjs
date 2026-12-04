@@ -16,6 +16,7 @@ const eslintConfig = [
       "node_modules/**",
       "playwright-report/**",
       "test-results/**",
+      "graphify-out/**",
       "next-env.d.ts",
     ],
   },
