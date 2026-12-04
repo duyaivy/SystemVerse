@@ -14,7 +14,59 @@
 | **06B** | Full Vietnamese (`vi` Default) + Bilingual (`en` Switchable) Localization | **Complete** | 2026-12-04 | `lint` pass, `typecheck` pass, Vitest **168/168 pass (18/18 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **24/24 pass** |
 | **07** | Full-Stack Backend and Persistence (PostgreSQL, Prisma, Auth.js v5) | **Complete** | 2026-12-04 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **197/197 pass (22/22 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **29/29 pass** |
 | **08** | Interactive Architecture Playground (3D/2D Sandbox, Validation, Traces & Sharing) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **211/211 pass (26/26 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **30/30 pass** |
-| **09+** | 12 Real-World System Case Studies & Live Learning Auto-Sync | Pending | — | Queued next pending user approval |
+| **09** | 12 Real-World System Design Case Studies (Comparison Mode & Multi-Solution Challenges) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **216/216 pass (27/27 files)**, `next build` pass (**259/259** static/SSG pages + API/dynamic), Playwright **33/33 pass** |
+| **10+** | Live Learning DB Auto-Sync & Production PostgreSQL CI Hardening | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 09 — 12 Real-World System Design Case Studies
+
+- **Date:** 2026-12-05
+- **Execution Mode & Model Routing Honesty:**
+  - **Lead Planner, Framework Architect & Integration Reviewer (Gemini 4 Neon):** Designed and implemented Zod schemas (`src/content/schemas/caseStudy.ts`), pure cost/transform/simulation/comparison/challenge evaluators (`src/lib/caseStudies/costModel.ts`, `challengeTransform.ts`, `simulator.ts`), lightweight `CASE_STUDY_NAV_INDEX`, `registry.ts`, `useCaseStudyProgressStore`, all 5 bilingual Case Study UI components (`src/components/caseStudies/*`), `/case-studies` and `/case-studies/[slug]` App Router pages, navigation/dashboard/learn integration, `/api/health` phase `09`, Vitest (`tests/unit/caseStudies/caseStudyFramework.test.ts`), Playwright E2E (`tests/e2e/case-studies.spec.ts`), and documentation updates.
+  - **Case Study Content Specialists (`case-study-author` subagents, `Model: flash`, 4 disjoint parallel batches):**
+    - `161b79b6` (`Case Study Batch 01 Author`): `src/content/caseStudies/batch01.ts` (#1 URL Shortener, #2 Pastebin, #3 Distributed Rate Limiting Service)
+    - `1648cd17` (`Case Study Batch 02 Author`): `src/content/caseStudies/batch02.ts` (#4 Notification System, #5 Real-time Chat Application, #6 E-commerce Flash Sale)
+    - `ce4fdd12` (`Case Study Batch 03 Author`): `src/content/caseStudies/batch03.ts` (#7 Food Delivery Platform, #8 Ride-hailing System, #9 Social Media News Feed)
+    - `36d275d2` (`Case Study Batch 04 Author`): `src/content/caseStudies/batch04.ts` (#10 Video Streaming Platform, #11 Payment Processing System, #12 Cloud File Storage)
+
+### Key Deliverables Completed
+
+- **Case Study Schema & Pure Domain Core (`src/content/schemas/caseStudy.ts`, `src/lib/caseStudies/`):**
+  - Enforces all 19 mandatory sections with 100% bilingual (`vi` default + `en` parity) coverage and explicit educational disclaimers (never claiming to document internal architectures of any named company).
+  - `costModel.ts`: Transparent modeled monthly USD unit cost estimator (`USD/month`) with explicit unit assumptions and non-live-cloud-pricing disclaimer.
+  - `challengeTransform.ts` & `simulator.ts`: Pure deterministic `SimulationEngine` comparison (`runCaseStudyComparison` under identical traffic, PRNG seed, and fault schedule across all 7 dimensions) and deterministic challenge evaluation (`evaluateCaseStudyChallenge`).
+  - Zero edits to `src/engine/` and `src/workers/` (remained 100% pure).
+- **12 Bilingual Case Studies & Multi-Solution Calibration (`src/content/caseStudies/`):**
+  - All 12 case studies (`baseline`, `scaled`, `>= 1` `alternative` variants, `starterDocument`, and `>= 2` distinct `verifiedSolutions` per challenge) validated against `CaseStudyDefinitionSchema`, `validateArchitecture`, and deterministic starter-fail / multi-solution-pass rules.
+- **UI, Routes & Curriculum Integration (`src/components/caseStudies/`, `src/app/(platform)/case-studies/`):**
+  - `/case-studies` catalog + 12 SSG `/case-studies/[slug]` detail pages with 5 tabs: Problem/Capacity/API/Data Model, Interactive 3D/2D Topology Explorer + Fault Drills + Open in Playground, Side-by-Side Comparison Mode, Multi-Solution Practice Challenge Lab, and Bilingual Quiz + References + Limitations.
+  - Integrated into `CollapsibleSidebar`, `Breadcrumbs`, `CommandPalette`, `/learn` capstone banner, `/dashboard` KPI card, and `/api/health` (`phase: "09"`).
+
+### 12 Case Studies Completion Matrix
+
+| # | Slug | Category | Challenge Focus | Verified Valid Approaches | Status |
+| :-: | :--- | :--- | :--- | :--- | :---: |
+| **01** | `url-shortener` | `web-scale` | Reduce primary DB read load & p99 latency | Redis Cache + Singleflight vs Edge CDN + Read Replica | `published` |
+| **02** | `pastebin` | `web-scale` | Offload hot-paste reads & bound burst latency | LFU Redis Cache + Object Storage vs CDN Edge + Object Storage | `published` |
+| **03** | `distributed-rate-limiting-service` | `web-scale` | Protect downstream origin during 3x burst | Distributed Token Bucket vs Gateway Load Shedding + Horizontal App | `published` |
+| **04** | `notification-system` | `messaging-realtime` | Handle consumer lag & provider slowdown | Worker Pool + Partition Scaling vs Parallel Channels + Circuit Breaker | `published` |
+| **05** | `realtime-chat-application` | `messaging-realtime` | Preserve delivery latency under burst & GW crash | Least-Conn LB + Presence Cache vs Consistent-Hash + Pub/Sub | `published` |
+| **06** | `ecommerce-flash-sale` | `commerce-fintech` | Prevent duplicate checkout effects & DB collapse | Queue Load Leveling + Idempotency vs Edge Rate Limiter + Cache + Idempotency | `published` |
+| **07** | `food-delivery-platform` | `geo-logistics` | Sustain dinner-peak latency & DB load | Menu Redis Cache + Read Replica vs Split Microservices + Async Dispatch | `published` |
+| **08** | `ride-hailing-system` | `geo-logistics` | Recover from regional/node outage | Multi-Region Active-Active Failover vs Standby Pool + Circuit Breaker | `published` |
+| **09** | `social-media-news-feed` | `web-scale` | Reduce DB load under hot-key celebrity traffic | Timeline Redis Cache + Singleflight + Broker vs Edge CDN + Read Replica | `published` |
+| **10** | `video-streaming-platform` | `media-storage` | Protect origin storage during viral spike | CDN Edge + Singleflight Origin Shield vs Origin Cache + Pre-warm Queue + Mirror | `published` |
+| **11** | `payment-processing-system` | `commerce-fintech` | Prevent duplicate payment side effects | Idempotency + Exp-Jitter + Circuit Breaker vs Idempotency + Async Outbox Workers | `published` |
+| **12** | `cloud-file-storage` | `media-storage` | Sustain metadata latency & sync under burst | Metadata Redis Cache + Read Replica vs Async Sync Broker + Extra Workers | `published` |
+
+- **Verification Results (2026-12-05):**
+  - `prisma validate`: **Passed**
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — **27/27 test files, 216/216 tests passed** (adds `tests/unit/caseStudies/caseStudyFramework.test.ts` [5])
+  - `pnpm build`: **Passed** — **259/259** static/SSG pages (`/case-studies` + 12 `/case-studies/[slug]` pages) + dynamic/API routes
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **33/33 Chromium E2E tests passed** (adds `tests/e2e/case-studies.spec.ts` [3]; 0 page/hydration errors)
 
 ---
 

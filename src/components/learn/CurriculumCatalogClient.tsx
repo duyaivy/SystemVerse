@@ -2,14 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, SearchX } from "lucide-react";
+import { ArrowRight, Briefcase, CheckCircle2, Clock, SearchX } from "lucide-react";
 import type {
   CurriculumTrack,
   LessonDifficulty,
 } from "@/content/schemas/lesson";
+import { CASE_STUDY_NAV_INDEX } from "@/content/caseStudies/navIndex";
 import type { LocalizedLessonCardSummary } from "@/content/learning/summary";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
+import {
+  isCaseStudyCompleted,
+  useCaseStudyProgressStore,
+} from "@/stores/caseStudyProgressStore";
 import {
   isLessonCompleted,
   useLearningProgressStore,
@@ -45,14 +50,26 @@ export function CurriculumCatalogClient({
   const progressMap = useLearningProgressStore((s) => s.lessons);
   const hydrate = useLearningProgressStore((s) => s.hydrate);
 
+  const csHydrated = useCaseStudyProgressStore((s) => s.hydrated);
+  const csProgressMap = useCaseStudyProgressStore((s) => s.studies);
+  const csHydrate = useCaseStudyProgressStore((s) => s.hydrate);
+
   React.useEffect(() => {
     hydrate();
-  }, [hydrate]);
+    csHydrate();
+  }, [hydrate, csHydrate]);
 
   const completedCount = React.useMemo(() => {
     if (!hydrated) return 0;
     return lessons.filter((l) => isLessonCompleted(progressMap[l.id])).length;
   }, [hydrated, lessons, progressMap]);
+
+  const caseStudyCompletedCount = React.useMemo(() => {
+    if (!csHydrated) return 0;
+    return CASE_STUDY_NAV_INDEX.filter((c) =>
+      isCaseStudyCompleted(csProgressMap[c.id]),
+    ).length;
+  }, [csHydrated, csProgressMap]);
 
   const filteredLessons = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -113,6 +130,43 @@ export function CurriculumCatalogClient({
               )}
             />
           </div>
+        </div>
+      </Card>
+
+      {/* Case Studies Capstone Track Highlight */}
+      <Card className="border-accent/30 bg-accent-muted/10 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <Briefcase className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span>
+                {tBi(
+                  locale,
+                  "Lộ trình Tổng hợp: 12 Case Studies Thiết kế Hệ thống Thực tế",
+                  "Capstone Track: 12 Real-World System Design Case Studies",
+                )}
+              </span>
+              <Badge variant="accent" className="font-mono-tabular text-[10px]">
+                {caseStudyCompletedCount} / {CASE_STUDY_NAV_INDEX.length}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {tBi(
+                locale,
+                "Áp dụng kiến thức 96 bài lab vào URL Shortener, Rate Limiter, Chat, Flash Sale, Ride-hailing, Video Streaming và Payment Processing.",
+                "Apply the 96 fundamental labs to URL Shortener, Rate Limiter, Real-time Chat, Flash Sale, Ride-hailing, Video Streaming, and Payment Processing.",
+              )}
+            </p>
+          </div>
+          <Link
+            href="/case-studies"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground hover:opacity-90"
+          >
+            <span>
+              {tBi(locale, "Mở 12 Case Studies", "Explore 12 Case Studies")}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
       </Card>
 

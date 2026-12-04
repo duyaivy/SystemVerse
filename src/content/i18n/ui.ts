@@ -11,6 +11,7 @@ export interface UiDictionary {
       readonly dashboard: string;
       readonly learn: string;
       readonly labs: string;
+      readonly caseStudies: string;
       readonly playground: string;
       readonly challenges: string;
       readonly chaos: string;
@@ -47,6 +48,7 @@ const UI_VI: UiDictionary = {
       dashboard: "Tổng quan",
       learn: "Học tập",
       labs: "Phòng Lab",
+      caseStudies: "Case Studies",
       playground: "Playground",
       challenges: "Thử thách",
       chaos: "Chaos Lab",
@@ -59,6 +61,7 @@ const UI_VI: UiDictionary = {
     dashboard: "Tổng quan",
     learn: "Học tập",
     labs: "Phòng Lab",
+    "case-studies": "Case Studies",
     playground: "Playground",
     challenges: "Thử thách",
     chaos: "Chaos Lab",
@@ -79,7 +82,7 @@ const UI_VI: UiDictionary = {
     toggleSidebar: "Thu gọn/mở rộng thanh bên",
     searchButton: "Tìm kiếm...",
     openCommandPalette: "Mở bảng lệnh",
-    phaseBadge: "Phase 07 · Backend",
+    phaseBadge: "Phase 09 · Case Studies",
   },
 };
 
@@ -94,6 +97,7 @@ const UI_EN: UiDictionary = {
       dashboard: "Dashboard",
       learn: "Learn",
       labs: "Labs",
+      caseStudies: "Case Studies",
       playground: "Playground",
       challenges: "Challenges",
       chaos: "Chaos Lab",
@@ -106,6 +110,7 @@ const UI_EN: UiDictionary = {
     dashboard: "Dashboard",
     learn: "Learn",
     labs: "Labs",
+    "case-studies": "Case Studies",
     playground: "Playground",
     challenges: "Challenges",
     chaos: "Chaos Lab",
@@ -126,7 +131,7 @@ const UI_EN: UiDictionary = {
     toggleSidebar: "Toggle sidebar",
     searchButton: "Search...",
     openCommandPalette: "Open command palette",
-    phaseBadge: "Phase 07 · Backend",
+    phaseBadge: "Phase 09 · Case Studies",
   },
 };
 

@@ -13,7 +13,7 @@ test.describe("Phase 07 Auth Boundaries, Sign-In, Settings Sync & Bilingual Pari
       authConfigured: boolean;
     };
     expect(body.status).toBe("ok");
-    expect(body.phase).toBe("08");
+    expect(body.phase).toBe("09");
     expect(typeof body.databaseConfigured).toBe("boolean");
     expect(typeof body.authConfigured).toBe("boolean");
   });

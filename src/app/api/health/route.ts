@@ -10,7 +10,7 @@ export async function GET(): Promise<NextResponse> {
     {
       status: "ok",
       service: "systemverse",
-      phase: "08",
+      phase: "09",
       environment: env.NODE_ENV,
       locale: env.NEXT_PUBLIC_DEFAULT_LOCALE,
       databaseConfigured: authStatus.databaseConfigured,

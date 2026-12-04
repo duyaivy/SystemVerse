@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Briefcase,
   LayoutDashboard,
   BookOpen,
   Cpu,
@@ -65,6 +66,7 @@ export function CollapsibleSidebar({
           { label: ui.nav.items.dashboard, href: "/dashboard", icon: LayoutDashboard },
           { label: ui.nav.items.learn, href: "/learn", icon: BookOpen },
           { label: ui.nav.items.labs, href: "/labs", icon: Cpu },
+          { label: ui.nav.items.caseStudies, href: "/case-studies", icon: Briefcase, badge: "12" },
           { label: ui.nav.items.playground, href: "/playground", icon: Layers, badge: "P01" },
         ],
       },

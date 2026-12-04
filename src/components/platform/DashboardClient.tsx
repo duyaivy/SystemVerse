@@ -10,7 +10,12 @@ import { MetricsCard } from "@/components/shared/MetricsCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getLabs, getLessons, getTracks } from "@/content/fixtures/curriculumVi";
+import { CASE_STUDY_NAV_INDEX } from "@/content/caseStudies/navIndex";
 import { tBi } from "@/lib/i18n";
+import {
+  isCaseStudyCompleted,
+  useCaseStudyProgressStore,
+} from "@/stores/caseStudyProgressStore";
 import {
   isLessonCompleted,
   useLearningProgressStore,
@@ -36,14 +41,26 @@ export function DashboardClient({
   const progressMap = useLearningProgressStore((s) => s.lessons);
   const hydrate = useLearningProgressStore((s) => s.hydrate);
 
+  const csHydrated = useCaseStudyProgressStore((s) => s.hydrated);
+  const csProgressMap = useCaseStudyProgressStore((s) => s.studies);
+  const csHydrate = useCaseStudyProgressStore((s) => s.hydrate);
+
   React.useEffect(() => {
     hydrate();
-  }, [hydrate]);
+    csHydrate();
+  }, [hydrate, csHydrate]);
 
   const completedCount = React.useMemo(() => {
     if (!hydrated) return 0;
     return lessonIds.filter((id) => isLessonCompleted(progressMap[id])).length;
   }, [hydrated, lessonIds, progressMap]);
+
+  const caseStudyCompletedCount = React.useMemo(() => {
+    if (!csHydrated) return 0;
+    return CASE_STUDY_NAV_INDEX.filter((c) =>
+      isCaseStudyCompleted(csProgressMap[c.id]),
+    ).length;
+  }, [csHydrated, csProgressMap]);
 
   const visitedCount = React.useMemo(() => {
     if (!hydrated) return 0;
@@ -126,14 +143,14 @@ export function DashboardClient({
           )}
         />
         <MetricsCard
-          label={tBi(locale, "Workspace Flagship", "Flagship Labs Ready")}
-          value={labs.length}
-          delta="3D / DES"
-          tone="default"
+          label={tBi(locale, "12 Case Studies Thực tế", "Real-World Case Studies")}
+          value={`${caseStudyCompletedCount}/${CASE_STUDY_NAV_INDEX.length}`}
+          delta="12 Systems"
+          tone="accent"
           sublabel={tBi(
             locale,
-            "Sơ đồ 3D tương tác & trình kiểm tra node",
-            "Interactive 3D schematic & inspector",
+            "Kiến trúc tham chiếu & so sánh song song",
+            "Reference architectures & compare mode",
           )}
         />
         <MetricsCard

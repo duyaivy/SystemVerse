@@ -55,7 +55,7 @@ test.describe("Phase 01 API, Routing, and Interactive Shell (Bilingual VI Defaul
     };
     expect(payload.status).toBe("ok");
     expect(payload.service).toBe("systemverse");
-    expect(payload.phase).toBe("08");
+    expect(payload.phase).toBe("09");
     expect(["development", "test", "production"]).toContain(payload.environment);
     expect(["vi", "en"]).toContain(payload.locale);
     expect(typeof payload.databaseConfigured).toBe("boolean");

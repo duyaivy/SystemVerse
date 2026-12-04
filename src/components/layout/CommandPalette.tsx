@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Search,
   BookOpen,
+  Briefcase,
   Cpu,
   Layers,
   LayoutDashboard,
@@ -16,11 +17,12 @@ import { getLabs, getLessons, getTracks } from "@/content/fixtures/curriculumVi"
 import { getUiDictionary } from "@/content/i18n/ui";
 import { getFundamentalTracks } from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
+import { CASE_STUDY_NAV_INDEX } from "@/content/caseStudies/navIndex";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
-type CommandCategory = "Navigation" | "Tracks" | "Lessons" | "Labs";
+type CommandCategory = "Navigation" | "Tracks" | "Lessons" | "Labs" | "CaseStudies";
 
 interface CommandItem {
   readonly id: string;
@@ -98,6 +100,7 @@ export function CommandPalette({
       Tracks: tBi(locale, "Lộ trình", "Tracks"),
       Lessons: tBi(locale, "Bài học", "Lessons"),
       Labs: tBi(locale, "Phòng Lab", "Labs"),
+      CaseStudies: "Case Studies",
     }),
     [locale],
   );
@@ -130,6 +133,15 @@ export function CommandPalette({
         categoryLabel: categoryLabels.Navigation,
         href: "/labs",
         badge: tBi(locale, "Mô phỏng", "Simulation"),
+      },
+      {
+        id: "nav-case-studies",
+        title: tBi(locale, "12 Tình huống Case Studies", "12 System Design Case Studies"),
+        searchText: "Case Studies Tình huống thực tế System Design Architecture",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/case-studies",
+        badge: "12",
       },
       {
         id: "nav-playground",
@@ -261,15 +273,27 @@ export function CommandPalette({
       };
     });
 
+    const caseStudyItems: CommandItem[] = CASE_STUDY_NAV_INDEX.map((cs) => ({
+      id: `case-study-${cs.id}`,
+      title: `CS #${String(cs.number).padStart(2, "0")} ${locale === "vi" ? cs.titleVi : cs.titleEn}`,
+      searchText: `${cs.titleVi} ${cs.titleEn} ${cs.subtitleVi} ${cs.subtitleEn} ${cs.tags.join(" ")} Case Study`,
+      category: "CaseStudies",
+      categoryLabel: categoryLabels.CaseStudies,
+      href: `/case-studies/${cs.slug}`,
+      badge: `${cs.estimatedMinutes}${tBi(locale, "p", "m")}`,
+      subtitle: locale === "vi" ? cs.subtitleVi : cs.subtitleEn,
+    }));
+
     return [
       ...staticRoutes,
+      ...caseStudyItems,
       ...fundamentalTrackItems,
       ...fundamentalLessonItems,
       ...trackItems,
       ...lessonItems,
       ...labItems,
     ];
-  }, [categoryLabels.Labs, categoryLabels.Lessons, categoryLabels.Tracks, locale, staticRoutes]);
+  }, [categoryLabels.CaseStudies, categoryLabels.Labs, categoryLabels.Lessons, categoryLabels.Tracks, locale, staticRoutes]);
 
   // Filter items
   const filteredItems = React.useMemo(() => {
@@ -343,6 +367,8 @@ export function CommandPalette({
         return <BookOpen className="h-3.5 w-3.5 text-success" />;
       case "Labs":
         return <Cpu className="h-3.5 w-3.5 text-warning" />;
+      case "CaseStudies":
+        return <Briefcase className="h-3.5 w-3.5 text-accent" />;
     }
   };
 

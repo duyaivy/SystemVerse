@@ -8,6 +8,7 @@ import { getLabs, getLessons, getTracks } from "@/content/fixtures/curriculumVi"
 import { getUiDictionary } from "@/content/i18n/ui";
 import { getFundamentalTracks } from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
+import { CASE_STUDY_NAV_INDEX } from "@/content/caseStudies/navIndex";
 import { tBi, type Locale } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 
@@ -32,6 +33,11 @@ function resolveSegmentLabel(segment: string, locale: Locale): string {
   const fLesson = FUNDAMENTAL_LESSON_NAV_INDEX.find((l) => l.slug === segment);
   if (fLesson) {
     return locale === "vi" ? fLesson.titleVi : fLesson.title;
+  }
+
+  const caseStudy = CASE_STUDY_NAV_INDEX.find((c) => c.slug === segment);
+  if (caseStudy) {
+    return locale === "vi" ? caseStudy.titleVi : caseStudy.titleEn;
   }
 
   // Check track slugs
