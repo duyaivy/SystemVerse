@@ -8,7 +8,7 @@
 - **Tagline:** *Learn Systems. Build Systems. Break Systems.*
 - **Mission:** A premium interactive 3D educational platform for learning Backend Engineering, System Design, and Distributed Systems through deterministic visual simulations, architecture experiments, quizzes, and real-world challenges.
 - **Target Scale:** 96 interactive learning labs and 12 real-world system case studies.
-- **Localization:** English (`en`) initially, architected from day one for Vietnamese (`vi`) localization.
+- **Localization:** **Vietnamese (`vi`) is the default language** (`DEFAULT_LOCALE = "vi"`, `<html lang="vi">`) with **full live-switchable English (`en`) parity** across all UI, visualizers, curriculum content, and documentation-facing copy.
 
 ## 2. Core Architectural Principles
 
@@ -27,6 +27,8 @@
 8. **Intellectual Honesty:**
    - Never fabricate technical metrics or present mock/synthetic data as real production telemetry.
    - Every simplified simulation model must explicitly document its assumptions and limitations in both code/schema metadata and learner-facing documentation.
+9. **Bilingual-First (`vi` Default + `en` Parity):**
+   - Every new route, UI component, 3D viewport control, visualizer, lesson, case study, glossary term, and metadata must automatically include **both Vietnamese (`vi`, default) and English (`en`)** from creation—never ship single-language user-facing features.
 
 ## 3. Technology Stack Baseline
 
@@ -56,6 +58,11 @@
 - **No placeholder features presented as complete:** Incomplete or stubbed items must be explicitly labeled as pending/deferred in `docs/PROGRESS.md` and `docs/HANDOFF.md`.
 - **Review before editing:** Always read existing files before modifying them.
 - **Preserve existing user changes:** Never overwrite or revert uncommitted user work.
+- **Mandatory Bilingual Parity (`vi` + `en`):**
+  - Never ship user-facing UI, metadata, visualizers, or educational content in English only or Vietnamese only.
+  - UI components must use `useLocale()` (`@/stores/localeStore`) with `tBi(locale, vi, en)` (`@/lib/i18n`) or `getUiDictionary(locale)` (`@/content/i18n/ui`), defaulting to `"vi"` on SSR and initial client render without reading `localStorage` during render.
+  - Curriculum lessons, tracks, glossary entries, and case studies must maintain 100% Vietnamese overlay coverage (`src/content/learning/vi/` + `navIndex.ts` `titleVi`) with `auditLessonViOverlayCoverage(...)` reporting `0` gaps.
+  - Keep `src/engine/` and `src/workers/` completely free of UI/i18n/locale imports.
 
 ## 5. Multi-Agent Orchestration Rules
 
@@ -86,7 +93,7 @@ Every development phase (Phase 01 onward) **must** execute these steps in order:
 3. Produce a scoped implementation plan for the phase.
 4. Delegate independent work to specialist agents where safe and appropriate.
 5. Implement and integrate changes cleanly.
-6. Run verification checks: lint, typecheck, unit tests, and relevant E2E tests.
+6. Run verification checks: lint, typecheck, unit tests (including bilingual `vi`/`en` parity & overlay coverage checks), and relevant E2E tests.
 7. Run a production build (`pnpm build`).
 8. Report actual command outputs and any unresolved failures honestly.
 9. Update `docs/PROGRESS.md` and `docs/HANDOFF.md`.

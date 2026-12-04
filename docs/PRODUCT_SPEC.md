@@ -72,11 +72,11 @@ Every learning module follows the **Learn → Build → Break → Verify** loop:
 4. **Learner Dashboard (`/dashboard`):**
    - Track completion, mastered concepts, quiz history, saved experiments, and resume-last-lab shortcut.
 
-## 6. Localization Strategy (`en` → `vi`)
+## 6. Localization Strategy (`vi` Default + `en` Parity)
 
-- Initial launch language: **English (`en`)**.
-- All UI chrome, lesson metadata, quiz prompts, explanations, and simulation limitation notices must be stored behind typed translation keys or locale-keyed content objects (`en`, `vi`).
-- Locale routing and dictionary loading will be designed in Phase 01 so Vietnamese (`vi`) content can be added without refactoring components or database schemas.
+- Default launch language: **Vietnamese (`vi`)** (`DEFAULT_LOCALE = "vi"`, `<html lang="vi">`), with live **English (`en`)** switching persisted locally in the browser.
+- Every UI component, route, visualizer, lesson, case study, quiz prompt, explanation, and simulation limitation notice must ship with **both `vi` and `en`** from creation (`tBi(locale, vi, en)`, `getUiDictionary(locale)`, and `src/content/learning/vi/`).
+- Curriculum schemas and automated coverage audits enforce 0 translation gaps between `vi` and `en`.
 
 ## 7. Non-Functional Requirements
 

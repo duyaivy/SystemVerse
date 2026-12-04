@@ -42,10 +42,13 @@
 - **shadcn/ui:** Keep base primitives in `src/components/ui/` clean and composable; build domain widgets in `src/components/lab/` and `src/components/telemetry/`.
 - **Motion (`motion/react`):** Keep animations purposeful and respect `prefers-reduced-motion` (`useReducedMotion()`).
 
-## 7. Internationalization (`en` → `vi`)
+## 7. Internationalization (`vi` Default + `en` Parity)
 
-- Never hardcode learner-facing UI copy directly inside JSX components once the i18n dictionary is scaffolded in Phase 01.
-- Store UI strings in typed dictionaries (`src/content/i18n/en.ts`, `src/content/i18n/vi.ts`) and curriculum copy in locale-keyed fields (`{ en: string; vi?: string }`) with automatic fallback to `en`.
+- **Vietnamese (`vi`) is the default language** (`DEFAULT_LOCALE = "vi"`, `<html lang="vi">`) with live **English (`en`)** switching via `useLocaleStore` (`src/stores/localeStore.ts`).
+- Never ship single-language user-facing UI strings in JSX or curriculum definitions. Every new component, route, visualizer, lesson, case study, and glossary term must include both `vi` and `en` from creation.
+- In Client Components, read active locale via `useLocale()` and render bilingual copy via `tBi(locale, vi, en)` (`src/lib/i18n.ts`) or `getUiDictionary(locale)` (`src/content/i18n/ui.ts`).
+- Store curriculum translations in `src/content/learning/vi/` (`LessonViOverlay`, `TrackViOverlay`, `GlossaryViOverlay`) with `titleVi` in `src/content/learning/navIndex.ts` and fixture parity in `src/content/fixtures/curriculumVi.ts`.
+- Keep `src/engine/` and `src/workers/` completely free of i18n or `localeStore` imports.
 
 ## 8. Git Commit Convention
 

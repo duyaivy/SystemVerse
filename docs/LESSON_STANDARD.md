@@ -1,14 +1,14 @@
 # SystemVerse — Data-Driven Lesson & Lab Standard (`LESSON_STANDARD.md`)
 
-To scale cleanly to **96 interactive learning labs** and **12 real-world case studies** across **English (`en`)** and **Vietnamese (`vi`)**, all educational content is authored as **strongly typed, Zod-validated data** in `src/content/`.
+To scale cleanly to **96 interactive learning labs** and **12 real-world case studies** across **Vietnamese (`vi`, default)** and **English (`en`)**, all educational content is authored as **strongly typed, Zod-validated data** in `src/content/` with mandatory 1:1 bilingual parity.
 
 ## 1. Content Hierarchy
 
 ```text
-Track (8 total)
- └── Lab (12 per track = 96 total)
+Track (12 total)
+ └── Lab (8 per track = 96 total)
       ├── Metadata (slug, difficulty, prerequisites, estimatedMinutes, tags)
-      ├── Localized Copy (en required, vi optional with en fallback)
+      ├── Bilingual Copy (BOTH en and vi required — 0 overlay coverage gaps)
       ├── Initial Topology (nodes, edges, default parameters)
       ├── Controls & Fault Presets (allowed sliders, fault scenarios)
       ├── Model Assumptions & Limitations (MANDATORY, non-empty)

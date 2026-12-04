@@ -38,5 +38,5 @@
 1. Re-read `AGENTS.md`, `docs/SECURITY.md` / `docs/ARCHITECTURE.md`, and this `docs/HANDOFF.md`.
 2. Confirm Phase 07 scope with the user (e.g., 12 Real-World System Case Studies, OR PostgreSQL/Prisma + Auth.js v5 Persistence + Recharts Telemetry).
 3. Keep `src/content/learning/navIndex.ts` in strict 1:1 parity with `PUBLISHED_FUNDAMENTAL_LESSONS` & `PUBLISHED_FUNDAMENTAL_LESSONS_VI` (`tests/unit/learningRegistry.test.ts`).
-4. Keep `auditLessonViOverlayCoverage` at 0 gaps whenever new lessons or tracks are added.
+4. Keep `auditLessonViOverlayCoverage` at 0 gaps whenever new lessons or tracks are added, and follow `.agents/rules/bilingual-vi-en.md` + `AGENTS.md` §2.9 & §4 so all future UI, visualizers, lessons, and case studies ship with `vi` (default) + `en` parity.
 5. Keep strict ESLint import isolation across `src/engine/`, `src/workers/`, `src/scene/`, and `src/server/`.
