@@ -18,6 +18,8 @@ export interface InfrastructureNodeProps {
   readonly resources: SharedSceneResources;
   readonly reducedMotion: boolean;
   readonly onSelect?: (nodeId: string) => void;
+  readonly onSelectWithEvent?: (nodeId: string, shiftOrMeta: boolean) => void;
+  readonly onPointerDownNode?: (nodeId: string, event: ThreeEvent<PointerEvent>) => void;
   readonly onHoverChange?: (nodeId: string | null) => void;
 }
 
@@ -43,6 +45,8 @@ export function BaseInfrastructureNode({
   resources,
   reducedMotion,
   onSelect,
+  onSelectWithEvent,
+  onPointerDownNode,
   onHoverChange,
   accentHex,
   chassisHeight = 1.2,
@@ -101,9 +105,20 @@ export function BaseInfrastructureNode({
   const handleClick = React.useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation();
+      onSelectWithEvent?.(node.id, event.shiftKey || event.metaKey || event.ctrlKey);
       onSelect?.(node.id);
     },
-    [node.id, onSelect],
+    [node.id, onSelect, onSelectWithEvent],
+  );
+
+  const handlePointerDown = React.useCallback(
+    (event: ThreeEvent<PointerEvent>) => {
+      if (onPointerDownNode) {
+        event.stopPropagation();
+        onPointerDownNode(node.id, event);
+      }
+    },
+    [node.id, onPointerDownNode],
   );
 
   const handlePointerOver = React.useCallback(
@@ -143,6 +158,7 @@ export function BaseInfrastructureNode({
       ref={rootGroupRef}
       position={[node.position[0], targetY, node.position[2]]}
       onClick={handleClick}
+      onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >

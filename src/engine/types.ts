@@ -42,7 +42,8 @@ export type FailureReason =
   | "packet_dropped"
   | "link_disabled"
   | "external_service_error"
-  | "topology_dead_end";
+  | "topology_dead_end"
+  | "routing_loop_detected";
 
 export type LatencyDistribution =
   | { readonly kind: "constant"; readonly valueMs: number }
@@ -183,6 +184,7 @@ export interface AppServerNodeDefinition extends BaseNodeDefinition {
   readonly maxConcurrency: number;
   readonly maxQueueDepth: number;
   readonly processingLatency: LatencyDistribution;
+  readonly strategy?: LoadBalancingStrategy;
   readonly circuitBreaker?: CircuitBreakerConfig;
   readonly retryPolicy?: RetryPolicyConfig;
   readonly idempotencyEnabled?: boolean;
@@ -241,6 +243,7 @@ export interface MessageQueueNodeDefinition extends BaseNodeDefinition {
   readonly maxConcurrency: number;
   readonly maxQueueDepth: number;
   readonly processingLatency: LatencyDistribution;
+  readonly strategy?: LoadBalancingStrategy;
   readonly partitionCount?: number;
   readonly consumerCount?: number;
   readonly deliverySemantics?: DeliverySemanticsMode;
@@ -334,6 +337,7 @@ export interface SimulationConfig {
   readonly maxEventQueueSize?: number;
   readonly maxEventHistory?: number;
   readonly maxSnapshotPackets?: number;
+  readonly maxRecentTraces?: number;
   readonly defaultRequestTimeoutMs?: number;
   readonly initialSpeed?: number;
 }
@@ -533,6 +537,26 @@ export interface SimulationMetricsSummary {
   readonly utilizationAssumptionNote: string;
 }
 
+export interface RequestTraceHopSnapshot {
+  readonly nodeId: NodeId;
+  readonly enteredAtMs: SimTimeMs;
+  readonly startedProcessingAtMs?: SimTimeMs;
+  readonly exitedAtMs?: SimTimeMs;
+  readonly queueWaitMs: number;
+  readonly serviceMs: number;
+}
+
+export interface RequestTraceSnapshot {
+  readonly id: RequestId;
+  readonly sourceClientId: NodeId;
+  readonly createdAtMs: SimTimeMs;
+  readonly completedAtMs?: SimTimeMs;
+  readonly totalLatencyMs: number;
+  readonly outcome: TerminalOutcome | "in_flight";
+  readonly failureReason?: FailureReason;
+  readonly hops: ReadonlyArray<RequestTraceHopSnapshot>;
+}
+
 export interface SimulationSnapshot {
   readonly simTimeMs: SimTimeMs;
   readonly tickSeq: number;
@@ -544,6 +568,7 @@ export interface SimulationSnapshot {
   readonly edges: Readonly<Record<EdgeId, EdgeSnapshot>>;
   readonly activePackets: ReadonlyArray<VisualPacketDescriptor>;
   readonly recentEvents: ReadonlyArray<SimulationDomainEvent>;
+  readonly recentTraces?: ReadonlyArray<RequestTraceSnapshot>;
 }
 
 /**

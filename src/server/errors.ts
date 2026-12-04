@@ -48,8 +48,11 @@ export class ValidationError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = "Resource already exists or conflicts with existing state.") {
-    super(409, "CONFLICT", message);
+  constructor(
+    message = "Resource already exists or conflicts with existing state.",
+    details?: ReadonlyArray<string>,
+  ) {
+    super(409, "CONFLICT", message, details);
   }
 }
 

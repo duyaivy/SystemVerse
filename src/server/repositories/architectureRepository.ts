@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { ConflictError } from "@/server/errors";
 import { getPrismaClient } from "@/server/db";
 import type {
   ArchitectureDocument,
@@ -48,6 +49,7 @@ export interface ArchitectureUpdateData {
   readonly category?: string;
   readonly visibility?: ArchitectureVisibilityType;
   readonly changeSummary?: string;
+  readonly expectedVersion?: number;
   readonly document?: ArchitectureDocument;
   readonly checksum?: string;
 }
@@ -239,6 +241,16 @@ export class PrismaArchitectureRepository implements ArchitectureRepository {
       const existing = await tx.savedArchitecture.findUniqueOrThrow({
         where: { id: architectureId },
       });
+
+      if (
+        data.expectedVersion !== undefined &&
+        existing.currentVersion !== data.expectedVersion
+      ) {
+        throw new ConflictError(
+          `Version conflict: expected v${data.expectedVersion}, but server is at v${existing.currentVersion}.`,
+          [String(existing.currentVersion)],
+        );
+      }
 
       const nextVersionNumber = data.document
         ? existing.currentVersion + 1

@@ -100,3 +100,18 @@ This log records significant architectural and technical decisions, their contex
   - Isolate auth session checks to dynamic routes (`/signin`, `/settings`, `/api/v1/*`) instead of root/platform layouts so static curriculum routes remain statically generated.
   - Grade quizzes and evaluate achievements exclusively on the server; replay DES challenges deterministically in `ChallengeService` (`des_replay`) while tagging unverified client telemetry and guest migration challenge claims as `UNVERIFIED`.
 - **Consequences:** Strict defense against client score/achievement spoofing and IDOR, seamless Guest Mode offline fallback, and decoupled service/repository interfaces testable both with live PostgreSQL and deterministic integration repositories.
+
+---
+
+## ADR-010: Phase 08 Architecture Playground Schema v2, Bounded Command Model & Honest DES Compilation
+
+- **Status:** Accepted
+- **Date:** 2026-12-05
+- **Context:** Phase 08 upgrades `/playground` from a read-only preset preview into a full interactive 3D/2D architecture sandbox supporting 20 component/group types, command-based undo/redo, untrusted JSON import migrations, deterministic baseline comparison, optimistic concurrency autosave, and shared architecture duplication—without breaking Phase 07 `v1` documents or adding heavy charting/diagram dependencies.
+- **Decision:**
+  - Extend `ArchitectureDocumentSchema` (`src/lib/backendContracts.ts`) to `schemaVersion: 2` (retaining `schemaVersion: 1` union compatibility and legacy aliases `"database"` and `"message_queue"`), adding `groups` (`region`/`cluster`), rich node `config`, and edge QoS fields (`jitterMs`, `maxInFlight`, `packetLossRate`, `weight`, `enabled`, `protocol`).
+  - Implement a pure command-based editing model (`src/lib/playground/commands.ts`, capped at `MAX_HISTORY_DEPTH = 100`) and a pure schema migration/sanitization pipeline (`src/lib/playground/serialization.ts`) treating imported JSON as untrusted (`256 KB` cap, prototype-pollution key rejection, `v0 -> v1 -> v2` migration, `MAX_ARCHITECTURE_NODES`, `MAX_ARCHITECTURE_CONNECTIONS`, `MAX_TOTAL_SIM_RPS`).
+  - Map all 19 concrete node types honestly onto `SimulationEngine` (`src/lib/playground/compiler.ts`), documenting educational abstractions per component in `src/lib/playground/catalog.ts` (`assumptionsVi`/`assumptionsEn`) and exposing only validated parameters actually executed by the DES engine.
+  - Add bounded `recentTraces` (`RequestTraceSnapshot[]`) and a hop-count loop guard (`routing_loop_detected` at 32 hops) inside `src/engine/engine.ts` while preserving 100% framework purity in `src/engine/` and `src/workers/`.
+  - Add optimistic concurrency via optional `expectedVersion` (`409 CONFLICT`) on `PATCH /api/v1/architectures/[id]` and authenticated duplication via `POST /api/v1/shared/[token]/duplicate`.
+- **Consequences:** Zero breaking changes to Phase 07 persistence or Phases 01–06 curriculum labs, zero external charting/diagram bundle bloat, deterministic baseline-vs-modified comparisons, and full Vietnamese (`vi`) + English (`en`) parity.

@@ -13,6 +13,7 @@ export interface TopologyCameraControllerProps {
   readonly resetNonce: number;
   readonly bounds: SceneBounds;
   readonly reducedMotion: boolean;
+  readonly controlsEnabled?: boolean;
 }
 
 function computePresetGoal(
@@ -52,6 +53,7 @@ export function TopologyCameraController({
   resetNonce,
   bounds,
   reducedMotion,
+  controlsEnabled = true,
 }: TopologyCameraControllerProps): React.JSX.Element {
   const controlsRef = React.useRef<OrbitControlsInstance | null>(null);
   const { camera } = useThree();
@@ -106,6 +108,7 @@ export function TopologyCameraController({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={controlsEnabled}
       enableDamping={!reducedMotion}
       dampingFactor={0.08}
       enablePan

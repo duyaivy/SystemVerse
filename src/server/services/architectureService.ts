@@ -110,6 +110,7 @@ export class ArchitectureService {
       category: input.category,
       visibility: input.visibility,
       changeSummary: input.changeSummary,
+      expectedVersion: input.expectedVersion,
       document: input.document,
       checksum,
     });
@@ -255,6 +256,47 @@ export class ArchitectureService {
       );
     }
     return resolved;
+  }
+
+  async duplicateSharedArchitecture(
+    userId: string,
+    shareToken: string,
+  ): Promise<{
+    readonly architecture: SavedArchitectureDto;
+    readonly unlockedAchievements: ReadonlyArray<string>;
+  }> {
+    const shared = await this.repo.resolvePublicShareByToken(shareToken);
+    if (!shared) {
+      throw new NotFoundError(
+        "Shared architecture was not found, has been revoked, or is private.",
+      );
+    }
+    if (!shared.allowFork) {
+      throw new ForbiddenError(
+        "Duplicating this shared architecture is disabled by the author.",
+      );
+    }
+
+    const baseTitle = shared.title.trim();
+    const copySuffix = " (Copy)";
+    const title =
+      baseTitle.length + copySuffix.length <= 100
+        ? `${baseTitle}${copySuffix}`
+        : `${baseTitle.slice(0, 100 - copySuffix.length)}${copySuffix}`;
+
+    const clonedDoc = JSON.parse(
+      JSON.stringify(shared.document),
+    ) as ArchitectureDocument;
+
+    return this.createArchitecture(userId, {
+      title,
+      description: shared.description,
+      category: shared.category,
+      sourceLessonId: null,
+      visibility: "PRIVATE",
+      changeSummary: `Duplicated from shared link (${shared.shareToken.slice(0, 8)})`,
+      document: clonedDoc,
+    });
   }
 }
 

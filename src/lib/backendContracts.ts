@@ -1,10 +1,13 @@
 import { z } from "zod";
 import type { Locale } from "@/lib/i18n";
 
-export const ARCHITECTURE_DOCUMENT_SCHEMA_VERSION = 1 as const;
+export const ARCHITECTURE_DOCUMENT_SCHEMA_VERSION = 2 as const;
+export const SUPPORTED_ARCHITECTURE_SCHEMA_VERSIONS = [1, 2] as const;
 export const MAX_ARCHITECTURE_NODES = 64;
 export const MAX_ARCHITECTURE_CONNECTIONS = 160;
+export const MAX_ARCHITECTURE_GROUPS = 24;
 export const MAX_ARCHITECTURE_FAULTS = 32;
+export const MAX_TOTAL_SIM_RPS = 10_000;
 
 export const NodeKindSchema = z.enum([
   "client",
@@ -17,6 +20,55 @@ export const NodeKindSchema = z.enum([
   "worker",
   "external_service",
 ]);
+
+export const PlaygroundComponentKindSchema = z.enum([
+  "client",
+  "dns",
+  "cdn",
+  "reverse_proxy",
+  "load_balancer",
+  "api_gateway",
+  "app_server",
+  "microservice",
+  "sql_database",
+  "nosql_database",
+  "database_replica",
+  "cache",
+  "message_broker",
+  "worker",
+  "object_storage",
+  "search_service",
+  "rate_limiter",
+  "circuit_breaker",
+  "external_service",
+]);
+export type PlaygroundComponentKind = z.infer<typeof PlaygroundComponentKindSchema>;
+
+export const ArchitectureNodeKindSchema = z.enum([
+  "client",
+  "dns",
+  "cdn",
+  "reverse_proxy",
+  "load_balancer",
+  "api_gateway",
+  "app_server",
+  "microservice",
+  "sql_database",
+  "nosql_database",
+  "database_replica",
+  "cache",
+  "message_broker",
+  "worker",
+  "object_storage",
+  "search_service",
+  "rate_limiter",
+  "circuit_breaker",
+  "external_service",
+  // Legacy Phase 07 aliases retained for full v1 backward compatibility
+  "database",
+  "message_queue",
+]);
+export type ArchitectureNodeKind = z.infer<typeof ArchitectureNodeKindSchema>;
 
 export const ArchitectureVisibilitySchema = z.enum([
   "PRIVATE",
@@ -61,10 +113,107 @@ function hasForbiddenKeys(value: unknown, depth = 0): boolean {
   return false;
 }
 
+export const ArchitectureNodeConfigSchema = z
+  .object({
+    // Capacity & Latency
+    maxConcurrency: z.number().int().min(1).max(10_000).optional(),
+    maxQueueDepth: z.number().int().min(0).max(100_000).optional(),
+    processingLatencyMs: z.number().finite().min(0.5).max(30_000).optional(),
+    latencyDistribution: z
+      .enum(["constant", "uniform", "normal", "lognormal", "exponential"])
+      .optional(),
+    latencyJitterMs: z.number().finite().min(0).max(10_000).optional(),
+    timeoutMs: z.number().int().min(10).max(120_000).optional(),
+    weight: z.number().int().min(1).max(100).optional(),
+    replicas: z.number().int().min(1).max(100).optional(),
+    isTerminal: z.boolean().optional(),
+
+    // Client Traffic
+    arrivalKind: z.enum(["constant", "poisson", "burst", "step"]).optional(),
+    rps: z.number().finite().min(1).max(10_000).optional(),
+    burstRps: z.number().finite().min(1).max(15_000).optional(),
+    burstEveryMs: z.number().int().min(100).max(60_000).optional(),
+    burstDurationMs: z.number().int().min(50).max(30_000).optional(),
+    requestTimeoutMs: z.number().int().min(50).max(120_000).optional(),
+
+    // Routing / Health Check
+    strategy: z
+      .enum([
+        "round_robin",
+        "weighted_round_robin",
+        "random",
+        "least_connections",
+        "consistent_hash",
+      ])
+      .optional(),
+    healthCheckEnabled: z.boolean().optional(),
+    healthCheckIntervalMs: z.number().int().min(100).max(30_000).optional(),
+    unhealthyThreshold: z.number().int().min(1).max(20).optional(),
+    healthyThreshold: z.number().int().min(1).max(20).optional(),
+
+    // Cache / CDN / DNS
+    hitRate: z.number().finite().min(0).max(1).optional(),
+    hitLatencyMs: z.number().finite().min(0.5).max(5_000).optional(),
+    missLatencyMs: z.number().finite().min(1).max(30_000).optional(),
+    missTargetNodeId: SafeIdSchema.optional(),
+    capacity: z.number().int().min(1).max(100_000).optional(),
+    ttlMs: z.number().int().min(50).max(3_600_000).optional(),
+    evictionPolicy: z.enum(["lru", "lfu", "fifo"]).optional(),
+    writePolicy: z
+      .enum(["cache_aside", "read_through", "write_through", "write_back"])
+      .optional(),
+    singleflightEnabled: z.boolean().optional(),
+    penetrationFilterEnabled: z.boolean().optional(),
+    keySpaceSize: z.number().int().min(4).max(100_000).optional(),
+
+    // Databases / Replicas
+    writeRatio: z.number().finite().min(0).max(1).optional(),
+    writeLatencyMs: z.number().finite().min(1).max(30_000).optional(),
+    connectionPoolSize: z.number().int().min(1).max(10_000).optional(),
+    replicaLagMs: z.number().finite().min(0).max(60_000).optional(),
+
+    // Message Broker
+    partitionCount: z.number().int().min(1).max(128).optional(),
+    consumerCount: z.number().int().min(1).max(256).optional(),
+    deliverySemantics: z
+      .enum(["at_most_once", "at_least_once", "effectively_once_scoped"])
+      .optional(),
+    maxDeliveryAttempts: z.number().int().min(1).max(20).optional(),
+    dlqEnabled: z.boolean().optional(),
+
+    // Rate Limiter
+    rateLimitEnabled: z.boolean().optional(),
+    rateLimitStrategy: z
+      .enum(["fixed_window", "sliding_window", "token_bucket", "leaky_bucket"])
+      .optional(),
+    rateLimitLimit: z.number().int().min(1).max(100_000).optional(),
+    rateLimitWindowMs: z.number().int().min(100).max(60_000).optional(),
+    rateLimitCapacity: z.number().int().min(1).max(100_000).optional(),
+    rateLimitRefillPerSec: z.number().finite().min(1).max(100_000).optional(),
+
+    // Circuit Breaker & Resilience
+    circuitBreakerEnabled: z.boolean().optional(),
+    cbFailureThreshold: z.number().int().min(1).max(100).optional(),
+    cbOpenDurationMs: z.number().int().min(100).max(120_000).optional(),
+    cbHalfOpenSuccessThreshold: z.number().int().min(1).max(50).optional(),
+    retryEnabled: z.boolean().optional(),
+    retryMaxRetries: z.number().int().min(0).max(10).optional(),
+    retryBaseDelayMs: z.number().int().min(5).max(10_000).optional(),
+    retryBackoff: z.enum(["fixed", "exponential", "exponential_jitter"]).optional(),
+    idempotencyEnabled: z.boolean().optional(),
+    loadSheddingEnabled: z.boolean().optional(),
+    loadShedMaxQueueRatio: z.number().finite().min(0.1).max(1).optional(),
+
+    // External Service
+    failureProbability: z.number().finite().min(0).max(1).optional(),
+  })
+  .strict();
+export type ArchitectureNodeConfig = z.infer<typeof ArchitectureNodeConfigSchema>;
+
 export const ArchitectureNodeDocSchema = z
   .object({
     id: SafeIdSchema,
-    kind: NodeKindSchema,
+    kind: ArchitectureNodeKindSchema,
     label: z.string().trim().min(1).max(80),
     position: z
       .object({
@@ -74,19 +223,21 @@ export const ArchitectureNodeDocSchema = z
       })
       .strict()
       .optional(),
-    config: z
-      .object({
-        maxConcurrency: z.number().int().min(1).max(10_000).optional(),
-        maxQueueDepth: z.number().int().min(0).max(100_000).optional(),
-        timeoutMs: z.number().int().min(10).max(120_000).optional(),
-        replicas: z.number().int().min(1).max(100).optional(),
-        hitRate: z.number().min(0).max(1).optional(),
-        strategy: z.string().trim().max(48).optional(),
-      })
-      .strict()
-      .optional(),
+    config: ArchitectureNodeConfigSchema.optional(),
   })
   .strict();
+export type ArchitectureNodeDoc = z.infer<typeof ArchitectureNodeDocSchema>;
+
+export const ConnectionProtocolSchema = z.enum([
+  "http",
+  "grpc",
+  "tcp",
+  "amqp",
+  "sql",
+  "cache",
+  "dns",
+]);
+export type ConnectionProtocol = z.infer<typeof ConnectionProtocolSchema>;
 
 export const ArchitectureConnectionDocSchema = z
   .object({
@@ -94,10 +245,34 @@ export const ArchitectureConnectionDocSchema = z
     sourceId: SafeIdSchema,
     targetId: SafeIdSchema,
     baseLatencyMs: z.number().finite().min(0).max(60_000).optional(),
+    jitterMs: z.number().finite().min(0).max(10_000).optional(),
+    maxInFlight: z.number().int().min(1).max(100_000).optional(),
+    packetLossRate: z.number().finite().min(0).max(1).optional(),
+    weight: z.number().int().min(1).max(100).optional(),
+    enabled: z.boolean().optional(),
+    protocol: ConnectionProtocolSchema.optional(),
     bandwidthRps: z.number().finite().min(1).max(1_000_000).optional(),
     label: z.string().trim().max(64).optional(),
   })
   .strict();
+export type ArchitectureConnectionDoc = z.infer<
+  typeof ArchitectureConnectionDocSchema
+>;
+
+export const ArchitectureGroupDocSchema = z
+  .object({
+    id: SafeIdSchema,
+    kind: z.enum(["region", "cluster"]),
+    label: z.string().trim().min(1).max(80),
+    colorHex: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional(),
+    memberNodeIds: z.array(SafeIdSchema).max(MAX_ARCHITECTURE_NODES),
+    description: z.string().trim().max(240).optional(),
+  })
+  .strict();
+export type ArchitectureGroupDoc = z.infer<typeof ArchitectureGroupDocSchema>;
 
 export const ArchitectureFaultDocSchema = z
   .object({
@@ -118,12 +293,13 @@ export const ArchitectureFaultDocSchema = z
 
 export const ArchitectureDocumentSchema = z
   .object({
-    schemaVersion: z.literal(ARCHITECTURE_DOCUMENT_SCHEMA_VERSION).default(1),
+    schemaVersion: z.union([z.literal(1), z.literal(2)]).default(2),
     presetKey: z.string().trim().min(1).max(80).optional(),
     nodes: z.array(ArchitectureNodeDocSchema).min(1).max(MAX_ARCHITECTURE_NODES),
     connections: z
       .array(ArchitectureConnectionDocSchema)
       .max(MAX_ARCHITECTURE_CONNECTIONS),
+    groups: z.array(ArchitectureGroupDocSchema).max(MAX_ARCHITECTURE_GROUPS).optional(),
     faults: z.array(ArchitectureFaultDocSchema).max(MAX_ARCHITECTURE_FAULTS).optional(),
     simulationConfig: z
       .object({
@@ -192,6 +368,32 @@ export const ArchitectureDocumentSchema = z
           path: ["connections", i, "targetId"],
           message: `Connection "${conn.id}" references unknown targetId "${conn.targetId}".`,
         });
+      }
+    }
+
+    if (doc.groups) {
+      const groupIds = new Set<string>();
+      for (let i = 0; i < doc.groups.length; i += 1) {
+        const group = doc.groups[i];
+        if (!group) continue;
+        if (groupIds.has(group.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["groups", i, "id"],
+            message: `Duplicate group id "${group.id}".`,
+          });
+        }
+        groupIds.add(group.id);
+        for (let m = 0; m < group.memberNodeIds.length; m += 1) {
+          const memberId = group.memberNodeIds[m];
+          if (memberId && !nodeIds.has(memberId)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["groups", i, "memberNodeIds", m],
+              message: `Group "${group.id}" references unknown node "${memberId}".`,
+            });
+          }
+        }
       }
     }
   });

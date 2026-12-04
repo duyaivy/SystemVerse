@@ -43,6 +43,8 @@ import type {
   NodeSnapshot,
   RateLimiterAlgorithm,
   RequestId,
+  RequestTraceHopSnapshot,
+  RequestTraceSnapshot,
   RetryPolicyConfig,
   ScheduledFault,
   SimEvent,
@@ -108,6 +110,7 @@ const DEFAULT_MAX_QUEUE_DEPTH = 1000;
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_EVENT_HISTORY = 500;
 const DEFAULT_MAX_SNAPSHOT_PACKETS = 500;
+const DEFAULT_MAX_RECENT_TRACES = 50;
 
 function getEffectiveMaxConcurrency(def: NodeDefinition): number {
   if (def.maxConcurrency !== undefined) {
@@ -146,6 +149,9 @@ function getNodeHealthCheck(def: NodeDefinition): HealthCheckConfig | undefined 
 function getNodeStrategy(def: NodeDefinition) {
   if (def.kind === "load_balancer") return def.strategy;
   if (def.kind === "api_gateway") return def.strategy ?? "round_robin";
+  if ((def.kind === "app_server" || def.kind === "message_queue") && def.strategy) {
+    return def.strategy;
+  }
   return undefined;
 }
 
@@ -186,9 +192,11 @@ export class SimulationEngine {
   >();
   private readonly completedRequestIds = new Set<RequestId>();
   private readonly eventHistory: SimulationDomainEvent[] = [];
+  private readonly recentTraces: RequestTraceSnapshot[] = [];
   private readonly listeners = new Set<SimulationEventListener>();
   private readonly maxEventHistory: number;
   private readonly maxSnapshotPackets: number;
+  private readonly maxRecentTraces: number;
   private readonly defaultRequestTimeoutMs: number;
 
   constructor(config: SimulationConfig, customRegistry?: NodeRegistry) {
@@ -203,6 +211,7 @@ export class SimulationEngine {
     );
     this.maxEventHistory = config.maxEventHistory ?? DEFAULT_MAX_EVENT_HISTORY;
     this.maxSnapshotPackets = config.maxSnapshotPackets ?? DEFAULT_MAX_SNAPSHOT_PACKETS;
+    this.maxRecentTraces = config.maxRecentTraces ?? DEFAULT_MAX_RECENT_TRACES;
     this.defaultRequestTimeoutMs =
       config.defaultRequestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.speed =
@@ -285,6 +294,7 @@ export class SimulationEngine {
     this.requestRetryState.clear();
     this.completedRequestIds.clear();
     this.eventHistory.length = 0;
+    this.recentTraces.length = 0;
     this.tickSeq = 0;
     this.requestSeq = 1;
     this.domainEventSeq = 1;
@@ -401,6 +411,10 @@ export class SimulationEngine {
       }
     }
     return true;
+  }
+
+  public getRecentTraces(): ReadonlyArray<RequestTraceSnapshot> {
+    return [...this.recentTraces];
   }
 
   /**
@@ -544,6 +558,7 @@ export class SimulationEngine {
       edges: edgeSnapshots,
       activePackets,
       recentEvents: [...this.eventHistory],
+      recentTraces: [...this.recentTraces],
     };
   }
 
@@ -912,6 +927,11 @@ export class SimulationEngine {
       if (!this.tryRetryOrDlq(requestId, "node_crashed")) {
         this.finalizeRequest(requestId, "failed", "node_crashed");
       }
+      return;
+    }
+
+    if (req.hops.length >= 32) {
+      this.finalizeRequest(requestId, "failed", "routing_loop_detected");
       return;
     }
 
@@ -1486,6 +1506,41 @@ export class SimulationEngine {
 
     const totalLatencyMs = Math.max(0, this.clock.nowMs - req.createdAtMs);
     this.metrics.recordOutcome(this.clock.nowMs, outcome, totalLatencyMs);
+
+    if (this.maxRecentTraces > 0) {
+      const hopsSnapshot: RequestTraceHopSnapshot[] = req.hops.map((hop) => {
+        const queueWaitMs =
+          hop.startedProcessingAtMs !== undefined
+            ? Math.max(0, hop.startedProcessingAtMs - hop.enteredAtMs)
+            : 0;
+        const serviceMs =
+          hop.startedProcessingAtMs !== undefined && hop.exitedAtMs !== undefined
+            ? Math.max(0, hop.exitedAtMs - hop.startedProcessingAtMs)
+            : 0;
+        return {
+          nodeId: hop.nodeId,
+          enteredAtMs: hop.enteredAtMs,
+          startedProcessingAtMs: hop.startedProcessingAtMs,
+          exitedAtMs: hop.exitedAtMs,
+          queueWaitMs,
+          serviceMs,
+        };
+      });
+      const traceSnapshot: RequestTraceSnapshot = {
+        id: req.id,
+        sourceClientId: req.sourceClientId,
+        createdAtMs: req.createdAtMs,
+        completedAtMs: req.completedAtMs,
+        totalLatencyMs,
+        outcome,
+        failureReason: reason,
+        hops: hopsSnapshot,
+      };
+      if (this.recentTraces.length >= this.maxRecentTraces) {
+        this.recentTraces.shift();
+      }
+      this.recentTraces.push(traceSnapshot);
+    }
 
     const eventKind: DomainEventKind =
       outcome === "succeeded"

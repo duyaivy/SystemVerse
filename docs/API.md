@@ -93,7 +93,7 @@ All API error responses return JSON:
 | `GET` | `/api/v1/architectures` | Required | List caller's saved architectures |
 | `POST` | `/api/v1/architectures` | Required | Validate & save architecture + initial `ArchitectureVersion` v1 |
 | `GET` | `/api/v1/architectures/[id]` | Owner | Read saved architecture (`403` for non-owners) |
-| `PATCH` | `/api/v1/architectures/[id]` | Owner | Update metadata/visibility or append immutable version if `document` changes |
+| `PATCH` | `/api/v1/architectures/[id]` | Owner | Update metadata/visibility or append immutable version if `document` changes (supports optional `expectedVersion` returning `409 CONFLICT` on stale writes) |
 | `DELETE` | `/api/v1/architectures/[id]` | Owner | Delete architecture and cascade versions & shares |
 | `GET` | `/api/v1/architectures/[id]/versions` | Owner | List immutable version snapshots |
 | `POST` | `/api/v1/architectures/[id]/versions/[versionNumber]/restore` | Owner | Create a new version copying snapshot `versionNumber` |
@@ -102,6 +102,7 @@ All API error responses return JSON:
 | `PATCH` | `/api/v1/shares/[shareId]` | Owner | Update share visibility, `allowFork`, or revoke link |
 | `DELETE` | `/api/v1/shares/[shareId]` | Owner | Permanently delete share link |
 | `GET` | `/api/v1/shared/[token]` | Public | Resolve sanitized read-only shared architecture (`404` if private/revoked/expired) |
+| `POST` | `/api/v1/shared/[token]/duplicate` | Required | Fork a public/unlisted shared architecture into caller's private workspace (`403` if `allowFork: false`, `404` if unavailable) |
 
 ---
 

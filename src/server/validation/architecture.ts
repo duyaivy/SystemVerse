@@ -25,6 +25,7 @@ export const UpdateArchitectureSchema = z
     category: z.string().trim().min(2).max(48).optional(),
     visibility: ArchitectureVisibilitySchema.optional(),
     changeSummary: z.string().trim().max(240).optional(),
+    expectedVersion: z.number().int().positive().optional(),
     document: ArchitectureDocumentSchema.optional(),
   })
   .strict()

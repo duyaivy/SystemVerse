@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { PlaygroundViewClient } from "@/components/platform/PlatformViewsClient";
+import { ArchitecturePlaygroundClient } from "@/components/playground/ArchitecturePlaygroundClient";
 
 export const metadata: Metadata = {
   title: "Playground Kiến trúc",
   description:
-    "Thử nghiệm các cấu hình topology hệ thống mẫu trong không gian tương tác.",
+    "Không gian thiết kế, kiểm định và mô phỏng kiến trúc hệ thống phân tán tương tác 3D/2D.",
 };
 
 export default function PlaygroundPage(): React.JSX.Element {
-  return <PlaygroundViewClient />;
+  return <ArchitecturePlaygroundClient />;
 }

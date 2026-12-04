@@ -9,6 +9,7 @@ export interface NetworkEdgeProps {
   readonly edge: SceneEdgeViewModel;
   readonly resources?: SharedSceneResources;
   readonly reducedMotion?: boolean;
+  readonly onSelectEdge?: (edgeId: string) => void;
 }
 
 const CONDUIT_Y = 0.22;
@@ -20,6 +21,7 @@ const CONDUIT_Y = 0.22;
 export function NetworkEdge({
   edge,
   resources,
+  onSelectEdge,
 }: NetworkEdgeProps): React.JSX.Element {
   const isPartitionedOrDisabled = edge.isPartitioned || !edge.enabled;
 
@@ -48,26 +50,34 @@ export function NetworkEdge({
     return Math.atan2(dx, dz);
   }, [edge.from, edge.to]);
 
-  const color = isPartitionedOrDisabled
-    ? "#ef4444"
-    : edge.isDegraded
-      ? "#f59e0b"
-      : edge.isHighlighted
-        ? "#22d3ee"
-        : edge.inFlightCount > 0
-          ? "#38bdf8"
-          : "#334155";
+  const isSelectedOrTrace = Boolean(edge.isSelected || edge.isTraceHighlighted);
 
-  const lineWidth = edge.isHighlighted
-    ? 3.1
-    : isPartitionedOrDisabled || edge.isDegraded
-      ? 2.0
-      : edge.inFlightCount > 0
+  const color = edge.isTraceHighlighted
+    ? "#a855f7"
+    : edge.isSelected
+      ? "#38bdf8"
+      : isPartitionedOrDisabled
+        ? "#ef4444"
+        : edge.isDegraded
+          ? "#f59e0b"
+          : edge.isHighlighted
+            ? "#22d3ee"
+            : edge.inFlightCount > 0
+              ? "#38bdf8"
+              : "#334155";
+
+  const lineWidth = isSelectedOrTrace
+    ? 3.8
+    : edge.isHighlighted
+      ? 3.1
+      : isPartitionedOrDisabled || edge.isDegraded
         ? 2.0
-        : 1.35;
+        : edge.inFlightCount > 0
+          ? 2.0
+          : 1.35;
 
   const isDashed = isPartitionedOrDisabled || edge.isDegraded;
-  const opacity = edge.isHighlighted
+  const opacity = isSelectedOrTrace || edge.isHighlighted
     ? 0.96
     : isPartitionedOrDisabled
       ? 0.78
@@ -78,7 +88,14 @@ export function NetworkEdge({
           : 0.48;
 
   return (
-    <group>
+    <group
+      onClick={(e) => {
+        if (onSelectEdge) {
+          e.stopPropagation();
+          onSelectEdge(edge.id);
+        }
+      }}
+    >
       <Line
         points={points}
         color={color}

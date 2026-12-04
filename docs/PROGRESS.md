@@ -13,7 +13,43 @@
 | **06** | 32 Advanced Architecture Labs | **Complete** | 2026-11-30 | `lint` pass, `typecheck` pass, Vitest **152/152 pass (17/17 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **23/23 pass** |
 | **06B** | Full Vietnamese (`vi` Default) + Bilingual (`en` Switchable) Localization | **Complete** | 2026-12-04 | `lint` pass, `typecheck` pass, Vitest **168/168 pass (18/18 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **24/24 pass** |
 | **07** | Full-Stack Backend and Persistence (PostgreSQL, Prisma, Auth.js v5) | **Complete** | 2026-12-04 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **197/197 pass (22/22 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **29/29 pass** |
-| **08+** | 12 Real-World System Case Studies, Free-Form Topology Builder & Recharts Telemetry | Pending | — | Queued next pending user approval |
+| **08** | Interactive Architecture Playground (3D/2D Sandbox, Validation, Traces & Sharing) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **211/211 pass (26/26 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **30/30 pass** |
+| **09+** | 12 Real-World System Case Studies & Live Learning Auto-Sync | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 08 — Interactive Architecture Playground
+
+- **Date:** 2026-12-05
+- **Execution Mode & Model Routing Honesty:**
+  - **Lead Planner, Engine/Contracts & Integration Reviewer (Gemini 4 Neon):** Designed and implemented pure DES engine extensions (`src/engine/types.ts`, `src/engine/engine.ts`), Schema v2 & backend contracts (`src/lib/backendContracts.ts`, `src/server/*`, `POST /api/v1/shared/[token]/duplicate`), playground domain core (`src/lib/playground/*`), scene hooks (`src/scene/*`, `Playground3DCanvas.tsx`), Zustand workspace store (`src/stores/playgroundStore.ts`), workspace assembly (`ArchitecturePlaygroundClient.tsx`, `/playground/page.tsx`, `SharedArchitectureViewClient.tsx`), unit/integration/E2E tests, and documentation.
+  - **UI Panel Specialists (`playground-ui-specialist` subagents, `Model: flash`, 5 disjoint parallel workers):**
+    - `a9ba5bef` (`2D Canvas Specialist`): `src/components/playground/Playground2DCanvas.tsx`
+    - `9e784d99` (`Palette and Toolbar Specialist`): `src/components/playground/PlaygroundComponentPalette.tsx`, `src/components/playground/PlaygroundToolbar.tsx`
+    - `0f4c48c6` (`Node and Connection Inspectors Specialist`): `src/components/playground/PlaygroundNodeInspector.tsx`, `src/components/playground/PlaygroundConnectionInspector.tsx`
+    - `fcec2dce` (`Metrics Traces and Compare Specialist`): `src/components/playground/PlaygroundMetricsPanel.tsx`
+    - `c66fbeae` (`Events Validation and Persistence Specialist`): `src/components/playground/PlaygroundEventLog.tsx`, `src/components/playground/PlaygroundValidationPanel.tsx`, `src/components/playground/PlaygroundPersistenceDrawer.tsx`
+
+### Key Deliverables Completed
+
+- **Pure Engine Extensions (`src/engine/`):**
+  - Added `routing_loop_detected` failure reason + hop-count cycle safety guard (`>= 32` hops), optional `strategy` routing on `app_server` and `message_queue`, and FIFO-bounded `recentTraces` (`RequestTraceSnapshot[]` with per-hop `queueWaitMs` and `serviceMs`).
+- **Playground Domain Core (`src/lib/playground/`):**
+  - `catalog.ts`: 19 concrete component types (`client`, `dns`, `cdn`, `reverse_proxy`, `load_balancer`, `api_gateway`, `app_server`, `microservice`, `sql_database`, `nosql_database`, `database_replica`, `cache`, `message_broker`, `worker`, `object_storage`, `search_service`, `rate_limiter`, `circuit_breaker`, `external_service`) + `region` & `cluster` groups, each with validated config sections and honest simulation assumption notes.
+  - `commands.ts`: Bounded command-based editing history (`MAX_HISTORY_DEPTH = 100`) supporting add/remove/move/update/duplicate nodes, connect/disconnect/update connections, group CRUD, grid snapping (`GRID_SNAP_STEP = 5`), layered `AUTO_LAYOUT`, and document replacement.
+  - `validator.ts`: Separates blocking errors (`NO_TRAFFIC_SOURCE`, `INVALID_CONNECTION_INTO_CLIENT`, `UNSUPPORTED_COMBINATION`, `ROUTING_LOOP`, `MISSING_REQUIRED_CONFIG`, `INVALID_RESOURCE_VALUES`) from non-blocking educational suggestions (`UNREACHABLE_NODE`, `SINGLE_POINT_OF_FAILURE`, `DIRECT_CLIENT_TO_DATABASE`, `CACHE_WITHOUT_ORIGIN`, `BROKER_WITHOUT_WORKERS`, `UNPROTECTED_EXTERNAL_SERVICE`, `CAPACITY_SATURATION_RISK`, `SINGLE_REGION_DEPLOYMENT`).
+  - `compiler.ts`: Compiles all 19 node kinds + edge QoS + faults into `SimulationEngine`, provides deterministic `runDeterministicBenchmark` for Baseline vs Modified comparison, and `analyzeBottlenecksAndPropagation`.
+  - `serialization.ts` & `templates.ts`: Untrusted JSON parser (`256 KB` cap, prototype-pollution protection, `v0 -> v1 -> v2` schema migrations, graph & RPS resource ceilings) and 6 bilingual curated templates.
+- **Interactive 3D/2D/Text Workspace & Persistence (`src/components/playground/`, `src/stores/playgroundStore.ts`):**
+  - Full 3D (`Playground3DCanvas` with XZ drag-reposition, edge selection, trace path highlight, PNG capture) + 2D (`Playground2DCanvas` with pan/zoom, marquee multi-select, drag-wire port connections, SVG->PNG export) + Text views.
+  - Local guest draft persistence (`localStorage` hydrated in `useEffect`), authenticated cloud save/autosave with `expectedVersion` optimistic concurrency (`409` conflict resolution banner), version history/restore, share link management, and `/shared/[token]` read-only preview + **Duplicate to Playground** (`POST /api/v1/shared/[token]/duplicate`).
+- **Verification Results (2026-12-05):**
+  - `prisma validate`: **Passed** (with placeholder `DATABASE_URL`)
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — **26/26 test files, 211/211 tests passed** (adds `commands.test.ts` [4], `serialization.test.ts` [4], `validatorAndCompiler.test.ts` [4], `playground-persistence-auth.test.ts` [2])
+  - `pnpm build`: **Passed** — **246/246** static/SSG pages + dynamic routes (`/playground` static, `/shared/[token]`, `/api/v1/shared/[token]/duplicate`), **0** server env refs in `.next/static/chunks/`
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **30/30 Chromium E2E tests passed** (includes `tests/e2e/playground-editor.spec.ts`; 0 page/hydration errors)
 
 ---
 

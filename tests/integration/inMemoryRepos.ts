@@ -1,3 +1,4 @@
+import { ConflictError } from "@/server/errors";
 import type {
   AchievementDto,
   ArchitectureDocument,
@@ -343,6 +344,15 @@ export class InMemoryArchitectureRepository implements ArchitectureRepository {
   ): Promise<SavedArchitectureDto> {
     const rec = this.state.architectures.get(architectureId);
     if (!rec) throw new Error("Not found");
+    if (
+      data.expectedVersion !== undefined &&
+      rec.architecture.currentVersion !== data.expectedVersion
+    ) {
+      throw new ConflictError(
+        `Version conflict: expected v${data.expectedVersion}, but server is at v${rec.architecture.currentVersion}.`,
+        [String(rec.architecture.currentVersion)],
+      );
+    }
     const nowIso = new Date().toISOString();
     const nextVersion = data.document
       ? rec.architecture.currentVersion + 1

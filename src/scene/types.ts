@@ -45,6 +45,7 @@ export interface SceneNodeViewModel {
   readonly isSelected: boolean;
   readonly isHovered: boolean;
   readonly isConnectedToSelected: boolean;
+  readonly isTraceHighlighted?: boolean;
   readonly replicas?: number;
 }
 
@@ -59,6 +60,8 @@ export interface SceneEdgeViewModel {
   readonly packetLossRate: number;
   readonly latencyMultiplier: number;
   readonly isHighlighted: boolean;
+  readonly isSelected?: boolean;
+  readonly isTraceHighlighted?: boolean;
   readonly isDegraded: boolean;
   readonly isPartitioned: boolean;
 }
