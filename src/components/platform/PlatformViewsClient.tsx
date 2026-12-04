@@ -21,6 +21,14 @@ import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
 import { SettingsControlsClient } from "@/components/shared/SettingsControlsClient";
+import { AccountSettingsPanel } from "@/components/settings/AccountSettingsPanel";
+import { SavedArchitecturesPanel } from "@/components/playground/SavedArchitecturesPanel";
+import type {
+  AchievementDto,
+  AuthenticatedUserSummary,
+  AuthStatusSummary,
+  UserPreferencesDto,
+} from "@/lib/backendContracts";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -104,6 +112,8 @@ export function PlaygroundViewClient(): React.JSX.Element {
           )}
         />
       )}
+
+      <SavedArchitecturesPanel activeLab={defaultLab} />
     </div>
   );
 }
@@ -407,19 +417,48 @@ export function InterviewViewClient(): React.JSX.Element {
   );
 }
 
-export function SettingsViewClient(): React.JSX.Element {
+export interface SettingsViewClientProps {
+  readonly currentUser?: AuthenticatedUserSummary | null;
+  readonly authStatus?: AuthStatusSummary;
+  readonly initialPreferences?: UserPreferencesDto | null;
+  readonly initialAchievements?: ReadonlyArray<AchievementDto>;
+}
+
+const DEFAULT_AUTH_STATUS: AuthStatusSummary = {
+  databaseConfigured: false,
+  authSecretConfigured: false,
+  authReady: false,
+  providers: { github: false, google: false, devCredentials: false },
+};
+
+export function SettingsViewClient({
+  currentUser = null,
+  authStatus = DEFAULT_AUTH_STATUS,
+  initialPreferences = null,
+  initialAchievements = [],
+}: SettingsViewClientProps = {}): React.JSX.Element {
   const locale = useLocale();
 
   const subsystemStatuses = [
     {
       id: "auth",
       name: tBi(locale, "Xác thực (Auth.js v5)", "Authentication (Auth.js v5)"),
-      statusLabel: tBi(locale, "Chờ DB", "Pending DB"),
-      detail: tBi(
-        locale,
-        "Đăng nhập, cookie phiên và phân quyền vai trò người học sẽ được kích hoạt khi bật Auth + Database.",
-        "Sign-in, session cookies, and learner role enforcement are pending database/auth activation.",
-      ),
+      statusLabel: authStatus.authReady
+        ? currentUser
+          ? tBi(locale, "Đã đăng nhập", "Signed In")
+          : tBi(locale, "Sẵn sàng", "Ready")
+        : tBi(locale, "Chờ cấu hình", "Needs Env"),
+      detail: authStatus.authReady
+        ? tBi(
+            locale,
+            "Auth.js v5 đang hoạt động cùng GitHub/Google OAuth hoặc tài khoản local dev.",
+            "Auth.js v5 is active with OAuth or local dev credentials configured.",
+          )
+        : tBi(
+            locale,
+            "Thêm DATABASE_URL, AUTH_SECRET và OAuth credentials vào .env.local để kích hoạt đăng nhập.",
+            "Configure DATABASE_URL, AUTH_SECRET, and OAuth credentials in .env.local to enable sign-in.",
+          ),
       icon: Lock,
     },
     {
@@ -429,12 +468,20 @@ export function SettingsViewClient(): React.JSX.Element {
         "Lưu trữ Cơ sở dữ liệu (PostgreSQL + Prisma)",
         "Database Persistence (PostgreSQL + Prisma)",
       ),
-      statusLabel: tBi(locale, "Cục bộ", "Local Only"),
-      detail: tBi(
-        locale,
-        "Tiến độ 96 bài lab, tùy chọn giao diện và ngôn ngữ hiện được lưu cục bộ trong localStorage.",
-        "Progress across 96 labs, theme preferences, and language selection are currently stored locally in localStorage.",
-      ),
+      statusLabel: authStatus.databaseConfigured
+        ? tBi(locale, "Đã cấu hình", "Configured")
+        : tBi(locale, "Khách cục bộ", "Guest Local"),
+      detail: authStatus.databaseConfigured
+        ? tBi(
+            locale,
+            "Schema PostgreSQL & Prisma hỗ trợ lưu tiến độ, quiz chấm trên máy chủ, kiến trúc có phiên bản và đồng bộ Khách.",
+            "PostgreSQL & Prisma persist progress, server-graded quizzes, versioned architectures, and guest migration.",
+          )
+        : tBi(
+            locale,
+            "DATABASE_URL chưa được cấu hình — nền tảng vận hành mượt mà ở Chế độ Khách qua localStorage.",
+            "DATABASE_URL is not configured — the platform operates seamlessly in Guest Mode via localStorage.",
+          ),
       icon: Database,
     },
     {
@@ -447,8 +494,8 @@ export function SettingsViewClient(): React.JSX.Element {
       statusLabel: tBi(locale, "Hoạt động", "Active"),
       detail: tBi(
         locale,
-        "Vòng lặp DES tất định theo seed và hàng đợi gói tin chạy trực tiếp trong Web Worker.",
-        "Seeded DES tick loop and deterministic packet queues execute live inside a Web Worker.",
+        "Vòng lặp DES tất định theo seed và hàng đợi gói tin chạy trực tiếp trong Web Worker và tái lập xác minh trên máy chủ.",
+        "Seeded DES tick loop and deterministic packet queues execute live in a Web Worker and replay on the server.",
       ),
       icon: Cpu,
     },
@@ -478,27 +525,24 @@ export function SettingsViewClient(): React.JSX.Element {
         <p className="mt-0.5 text-xs text-muted-foreground">
           {tBi(
             locale,
-            "Quản lý giao diện, ngôn ngữ hiển thị, mật độ UI và kiểm tra trạng thái sẵn sàng của hệ thống.",
-            "Manage appearance, display language, UI density preferences, and review subsystem readiness.",
+            "Quản lý giao diện, ngôn ngữ hiển thị, đồng bộ tài khoản PostgreSQL và kiểm tra trạng thái sẵn sàng của hệ thống.",
+            "Manage appearance, display language, PostgreSQL account sync, and review subsystem readiness.",
           )}
         </p>
       </div>
 
-      <FeatureStatusBanner
-        status="fixture"
-        title={tBi(
-          locale,
-          "Cài đặt Lưu cục bộ trên Trình duyệt",
-          "Local Browser Settings Only",
-        )}
-        description={tBi(
-          locale,
-          "Thay đổi giao diện và ngôn ngữ áp dụng tức thì. Đồng bộ cài đặt theo tài khoản PostgreSQL sẽ có khi kích hoạt Auth.",
-          "Theme and language changes apply immediately. Account-backed settings persistence arrives with database auth.",
-        )}
+      <AccountSettingsPanel
+        currentUser={currentUser}
+        authStatus={authStatus}
+        initialPreferences={initialPreferences}
+        initialAchievements={initialAchievements}
       />
 
-      <SettingsControlsClient />
+      <SettingsControlsClient
+        isAuthenticated={Boolean(currentUser)}
+        initialReducedMotion={initialPreferences?.reducedMotion ?? false}
+        initialCompactDensity={initialPreferences?.compactDensity ?? false}
+      />
 
       {/* Honest System Status */}
       <Card>

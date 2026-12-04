@@ -6,9 +6,10 @@ SystemVerse is an interactive 3D educational platform for mastering Backend Engi
 
 ## Project Status
 
-- **Current Phase:** Phase 00 — Project Initialization & Architecture Specification (Complete; awaiting approval for Phase 01)
+- **Current Phase:** Phase 07 — Full-Stack Backend & Persistence (Complete; awaiting approval for Phase 08)
 - **Progress Log:** [`docs/PROGRESS.md`](./docs/PROGRESS.md)
 - **Latest Handoff:** [`docs/HANDOFF.md`](./docs/HANDOFF.md)
+- **API & Migration Docs:** [`docs/API.md`](./docs/API.md)
 
 ## Core Capabilities (Planned)
 
@@ -66,9 +67,10 @@ SystemVerse/
 - **Lesson & Lab Standard:** [`docs/LESSON_STANDARD.md`](./docs/LESSON_STANDARD.md)
 - **Simulation Model:** [`docs/SIMULATION_MODEL.md`](./docs/SIMULATION_MODEL.md)
 - **Testing Strategy:** [`docs/TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md)
+- **API & Persistence Reference:** [`docs/API.md`](./docs/API.md)
 - **Security Architecture:** [`docs/SECURITY.md`](./docs/SECURITY.md)
 - **Architecture Decisions (ADRs):** [`docs/DECISIONS.md`](./docs/DECISIONS.md)
 
-## Local Development (Available Starting Phase 01)
+## Local Development
 
-> The application scaffold (`package.json`, Next.js app, Prisma schema, and test runners) will be created in **Phase 01**. Prerequisites for local setup: Node.js `>= 22` (verified locally on `v24.18.0`), `pnpm >= 10` (verified locally on `11.24.0`), and PostgreSQL 16+ (or Docker).
+Prerequisites: Node.js `>= 22`, `pnpm >= 10`, and PostgreSQL 16+ (or Docker via `docker-compose.yml`). See [`docs/API.md`](./docs/API.md) for local database migrations, seed scripts, and OAuth / local-dev credential setup.

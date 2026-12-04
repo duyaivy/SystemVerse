@@ -6,8 +6,9 @@ SystemVerse runs deterministic simulations locally in the user's browser and per
 
 1. **Browser Simulation Isolation:** Simulations must never perform real network requests or execute untrusted user JavaScript/code. All topologies and parameters are declarative JSON data validated by Zod.
 2. **Secret & Server Boundary Isolation:** Database credentials, Auth.js secrets, and OAuth client secrets must exist exclusively on the server.
-3. **Authentication & Authorization (IDOR Prevention):** Every mutation or private read (`LabProgress`, `QuizAttempt`, `SavedExperiment`) must enforce `session.user.id` ownership on the server.
-4. **Input Validation & Injection Defense:** All API Route Handlers and Server Actions must parse inputs via strict Zod schemas with size/length bounds (e.g., max topology node count and JSON byte size on saved experiments).
+3. **Authentication & Authorization (IDOR Prevention):** Every mutation or private read (`LessonProgress`, `QuizAttempt`, `ChallengeAttempt`, `SavedArchitecture`, `SharedArchitecture`, `UserPreferences`, `UserAchievement`) must enforce `session.user.id` ownership on the server (`requireUser()`, plus explicit ownership assertions returning HTTP `403` on cross-user access).
+4. **Zero Client-Trusted Scores & Verification:** Quizzes are graded exclusively against `src/content/learning/` on the server, achievements are computed exclusively by `AchievementService`, and client-reported simulation telemetry or guest-migrated challenge claims are persisted as `UNVERIFIED` unless deterministically replayed via `ChallengeService` (`des_replay`).
+5. **Input Validation & Injection Defense:** All API Route Handlers and Server Actions must parse inputs via strict Zod schemas with byte-size payload bounds (`32 KB` default, `128 KB` architecture documents with `<= 64` nodes and `<= 160` connections, `256 KB` guest migration exports).
 
 ## 2. Secret Management Rules
 

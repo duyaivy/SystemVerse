@@ -1,0 +1,25 @@
+# Optional Local PostgreSQL 16 Container for SystemVerse Development
+# IMPORTANT: For local development and local integration testing ONLY.
+# Never use default development credentials in staging or production.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: systemverse_postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_password
+      POSTGRES_DB: systemverse
+    volumes:
+      - systemverse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d systemverse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  systemverse_pgdata:

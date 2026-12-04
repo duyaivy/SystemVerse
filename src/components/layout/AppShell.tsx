@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Menu, Search } from "lucide-react";
+import Link from "next/link";
+import { Menu, Search, User } from "lucide-react";
 import { CollapsibleSidebar } from "./CollapsibleSidebar";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { LocaleToggle } from "./LocaleToggle";
@@ -10,6 +11,7 @@ import { CommandPalette } from "./CommandPalette";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getUiDictionary } from "@/content/i18n/ui";
+import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
@@ -85,6 +87,17 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
                 ⌘K
               </kbd>
             </Button>
+
+            {/* Account / Sign In Link */}
+            <Link
+              href="/signin"
+              className="inline-flex h-7 items-center gap-1 rounded border border-border bg-surface-elevated/50 px-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <User className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">
+                {tBi(locale, "Tài khoản", "Account")}
+              </span>
+            </Link>
 
             {/* Locale Toggle */}
             <LocaleToggle />

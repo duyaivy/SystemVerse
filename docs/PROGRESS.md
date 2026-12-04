@@ -12,7 +12,40 @@
 | **05** | 32 Distributed Systems Labs | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **121/121 pass (16/16 files)**, `next build` pass (172/172 static/SSG pages), Playwright **23/23 pass** |
 | **06** | 32 Advanced Architecture Labs | **Complete** | 2026-11-30 | `lint` pass, `typecheck` pass, Vitest **152/152 pass (17/17 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **23/23 pass** |
 | **06B** | Full Vietnamese (`vi` Default) + Bilingual (`en` Switchable) Localization | **Complete** | 2026-12-04 | `lint` pass, `typecheck` pass, Vitest **168/168 pass (18/18 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **24/24 pass** |
-| **07+** | Database/Auth Persistence, 12 Case Studies & Recharts | Pending | — | Queued next pending user approval |
+| **07** | Full-Stack Backend and Persistence (PostgreSQL, Prisma, Auth.js v5) | **Complete** | 2026-12-04 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **197/197 pass (22/22 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **29/29 pass** |
+| **08+** | 12 Real-World System Case Studies, Free-Form Topology Builder & Recharts Telemetry | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 07 — Full-Stack Backend and Persistence
+
+- **Date:** 2026-12-04
+- **Architecture:** Modular monolith inside Next.js App Router (`prisma/`, `src/server/`, `src/app/api/`, `src/lib/backendContracts.ts`) backed by PostgreSQL + Prisma (`@prisma/client@^6.19.0`, `prisma@^6.19.0`) and Auth.js v5 (`next-auth@5.0.0-beta.30`, `@auth/prisma-adapter@^2.11.0`).
+
+### Key Deliverables Completed
+
+- **PostgreSQL Prisma Schema, Migration & Seed (`prisma/`, `docker-compose.yml`, `.env.example`):**
+  - 13 relational models (`User`, `Account`, `Session`, `VerificationToken`, `UserPreferences`, `LessonProgress`, `QuizAttempt`, `SavedArchitecture`, `ArchitectureVersion`, `ChallengeAttempt`, `Achievement`, `UserAchievement`, `SharedArchitecture`) with enums (`UserRole`, `ArchitectureVisibility`, `VerificationStatus`, `AttemptSource`), indexes, unique constraints, and `onDelete: Cascade` policies.
+  - Checked-in reproducible initial SQL migration (`prisma/migrations/20261204000000_init_phase07_backend/migration.sql`) and idempotent canonical bilingual achievement seed (`prisma/seed.ts`).
+  - Optional local PostgreSQL 16 Docker Compose configuration (`docker-compose.yml`) and documented environment template (`.env.example`).
+- **Authentication & Authorization (`src/server/auth.ts`, `src/server/env.ts`, `src/app/api/auth/[...nextauth]/route.ts`):**
+  - GitHub & Google OAuth providers, Guest Mode offline support, and strictly non-production `AUTH_DEV_CREDENTIALS_ENABLED` local fallback enforced via Zod `.superRefine()`.
+  - `getCurrentUser()`, `requireUser()`, and `getAuthStatus()` centralized authorization helpers; zero `cookies()`/`auth()` calls in root/platform layouts so static curriculum routes remain 100% prerendered.
+- **Layered Repositories, Domain Services & Server Actions (`src/server/`):**
+  - Validation modules (`src/server/validation/`), repositories (`src/server/repositories/`), domain services (`src/server/services/`), Server Actions (`src/server/actions/accountActions.ts`), HTTP byte-limit JSON parser (`src/server/http.ts`), error mapper (`src/server/errors.ts`), and bounded sliding-window rate limiter (`src/server/rateLimit.ts`).
+  - **Trust Invariants:** Quizzes graded exclusively server-side against `PUBLISHED_FUNDAMENTAL_LESSONS`; achievements computed exclusively by `AchievementService`; DES challenges deterministically replayed via `SimulationEngine` (`des_replay`) while browser/guest challenge claims persist strictly as `UNVERIFIED`; `ArchitectureService` enforces resource ownership (`403 Forbidden`), SHA-256 checksummed immutable versions, non-destructive version restore, and sanitized public `/shared/[token]` resolution.
+  - **Explicit Guest Migration (`GuestMigrationService` + `/api/v1/guest/migrate`):** Validates localStorage progress export, merges canonical steps/experiments idempotently, re-grades completed guest quizzes on the server, marks guest-claimed challenges `UNVERIFIED`, and merges preferences.
+- **Bilingual UI Integration (`vi` default + `en` parity):**
+  - `/signin` (`src/app/(platform)/signin/page.tsx`, `SignInClient.tsx`), `/settings` (`AccountSettingsPanel.tsx` with profile update, guest migration, achievements, sign out, and transactional account deletion), `/shared/[token]` (`SharedArchitectureViewClient.tsx`), `SavedArchitecturesPanel.tsx` in `/playground`, and compact Account link in `AppShell.tsx`.
+- **Documentation (`docs/API.md`, `docs/DECISIONS.md` ADR-009, `docs/SECURITY.md`, `README.md`):**
+  - Documented all API endpoints, Server Actions, security boundaries, local OAuth/Docker instructions, and Prisma migration workflow.
+- **Verification Results (2026-12-04):**
+  - `prisma validate` & `prisma generate`: **Passed**
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — **22/22 test files, 197/197 tests passed** (adds `prisma-schema.test.ts` [15], `backend-validation.test.ts` [4], `backend-auth-idor.test.ts` [3], `backend-services-crud.test.ts` [4], and expanded `env.test.ts` [11])
+  - `pnpm build`: **Passed** — **246/246** static/SSG pages + dynamic routes (`/signin`, `/settings`, `/shared/[token]`, `/api/*`), **0** server secret refs in `.next/static/chunks/`
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **29/29 Chromium E2E tests passed** (includes `tests/e2e/backend-auth.spec.ts` [5])
 
 ---
 

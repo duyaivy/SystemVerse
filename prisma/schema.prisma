@@ -1,0 +1,267 @@
+// Prisma schema for SystemVerse Phase 07+ Full-Stack Persistence & Auth.js v5
+// Version-controlled lesson content remains in src/content/learning/ rather than duplicating into DB.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LEARNER
+  ADMIN
+}
+
+enum ArchitectureVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+enum VerificationStatus {
+  VERIFIED_PASS
+  VERIFIED_FAIL
+  UNVERIFIED
+}
+
+enum AttemptSource {
+  LIVE
+  GUEST_MIGRATION
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(LEARNER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  preferences        UserPreferences?
+  lessonProgress     LessonProgress[]
+  quizAttempts       QuizAttempt[]
+  savedArchitectures SavedArchitecture[]
+  challengeAttempts  ChallengeAttempt[]
+  userAchievements   UserAchievement[]
+  sharedLinks        SharedArchitecture[]
+
+  @@index([createdAt])
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+model UserPreferences {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  locale          String   @default("vi")
+  theme           String   @default("dark")
+  reducedMotion   Boolean  @default(false)
+  compactDensity  Boolean  @default(false)
+  graphicsQuality String   @default("balanced")
+  schemaVersion   Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LessonProgress {
+  id                  String    @id @default(cuid())
+  userId              String
+  lessonId            String
+  lessonSchemaVersion Int       @default(1)
+  visited             Boolean   @default(false)
+  completedStepIds    String[]  @default([])
+  experimentedIds     String[]  @default([])
+  challengePassed     Boolean   @default(false)
+  challengeVerified   Boolean   @default(false)
+  bestQuizScore       Int?
+  quizTotalQuestions  Int       @default(0)
+  completedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId, updatedAt])
+  @@index([lessonId])
+}
+
+model QuizAttempt {
+  id                  String        @id @default(cuid())
+  userId              String
+  lessonId            String
+  lessonSchemaVersion Int           @default(1)
+  submittedAnswers    Json
+  gradedBreakdown     Json
+  score               Int
+  totalQuestions      Int
+  passed              Boolean
+  source              AttemptSource @default(LIVE)
+  createdAt           DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lessonId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model SavedArchitecture {
+  id             String                 @id @default(cuid())
+  userId         String
+  slug           String
+  title          String
+  description    String                 @default("")
+  category       String                 @default("custom")
+  sourceLessonId String?
+  visibility     ArchitectureVisibility @default(PRIVATE)
+  schemaVersion  Int                    @default(1)
+  currentVersion Int                    @default(1)
+  latestDocument Json
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions ArchitectureVersion[]
+  shares   SharedArchitecture[]
+
+  @@unique([userId, slug])
+  @@index([userId, updatedAt])
+  @@index([visibility, updatedAt])
+}
+
+model ArchitectureVersion {
+  id             String   @id @default(cuid())
+  architectureId String
+  versionNumber  Int
+  schemaVersion  Int      @default(1)
+  changeSummary  String   @default("")
+  document       Json
+  checksum       String
+  createdAt      DateTime @default(now())
+
+  architecture SavedArchitecture @relation(fields: [architectureId], references: [id], onDelete: Cascade)
+
+  @@unique([architectureId, versionNumber])
+  @@index([architectureId, createdAt])
+}
+
+model ChallengeAttempt {
+  id                 String             @id @default(cuid())
+  userId             String
+  lessonId           String
+  challengeKey       String
+  lessonSchemaVersion Int               @default(1)
+  submittedConfig    Json
+  reportedMetrics    Json?
+  verifiedMetrics    Json?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  clientClaimedPass  Boolean            @default(false)
+  serverVerifiedPass Boolean            @default(false)
+  verificationNotes  String?
+  source             AttemptSource      @default(LIVE)
+  createdAt          DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lessonId, createdAt])
+  @@index([userId, verificationStatus])
+}
+
+model Achievement {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  titleVi       String
+  titleEn       String
+  descriptionVi String
+  descriptionEn String
+  category      String
+  points        Int      @default(10)
+  schemaVersion Int      @default(1)
+  createdAt     DateTime @default(now())
+
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  awardedBy     String   @default("server")
+  evidence      Json?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId, unlockedAt])
+}
+
+model SharedArchitecture {
+  id             String                 @id @default(cuid())
+  architectureId String
+  ownerId        String
+  shareToken     String                 @unique
+  visibility     ArchitectureVisibility @default(UNLISTED)
+  allowFork      Boolean                @default(true)
+  pinnedVersion  Int?
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  viewCount      Int                    @default(0)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  architecture SavedArchitecture @relation(fields: [architectureId], references: [id], onDelete: Cascade)
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([architectureId])
+  @@index([ownerId])
+}

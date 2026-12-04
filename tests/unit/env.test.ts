@@ -61,4 +61,38 @@ describe("Server environment validation (validateEnvObject)", () => {
   it("throws ZodError when AUTH_SECRET is shorter than 16 characters", () => {
     expect(() => validateEnvObject({ AUTH_SECRET: "short-secret" })).toThrow(ZodError);
   });
+
+  it("throws ZodError when AUTH_DEV_CREDENTIALS_ENABLED is true in production", () => {
+    expect(() =>
+      validateEnvObject({
+        NODE_ENV: "production",
+        AUTH_DEV_CREDENTIALS_ENABLED: "true",
+      }),
+    ).toThrow(ZodError);
+  });
+
+  it("throws ZodError when OAuth provider ID is provided without secret", () => {
+    expect(() =>
+      validateEnvObject({
+        AUTH_GITHUB_ID: "only-client-id",
+      }),
+    ).toThrow(ZodError);
+
+    expect(() =>
+      validateEnvObject({
+        AUTH_GOOGLE_SECRET: "only-client-secret",
+      }),
+    ).toThrow(ZodError);
+  });
+
+  it("accepts complete OAuth provider pairs and local dev credentials outside production", () => {
+    const parsed = validateEnvObject({
+      NODE_ENV: "development",
+      AUTH_GITHUB_ID: "gh-id",
+      AUTH_GITHUB_SECRET: "gh-secret",
+      AUTH_DEV_CREDENTIALS_ENABLED: "true",
+    });
+    expect(parsed.AUTH_GITHUB_ID).toBe("gh-id");
+    expect(parsed.AUTH_DEV_CREDENTIALS_ENABLED).toBe("true");
+  });
 });

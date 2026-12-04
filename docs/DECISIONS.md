@@ -86,3 +86,17 @@ This log records significant architectural and technical decisions, their contex
 - **Context:** Multiple agent instruction files frequently drift and contradict each other over time.
 - **Decision:** Keep all project rules, architecture principles, and phase protocols exclusively in `AGENTS.md`. Keep `GEMINI.md` strictly as a pointer to `AGENTS.md` plus Gemini-specific model routing policy (Gemini 4 Neon for lead planning/review; Gemini 4 Hydrogen for specialist execution).
 - **Consequences:** Single source of truth for both humans and AI agents with zero rule duplication.
+
+---
+
+## ADR-009: Phase 07 Prisma v6 + Auth.js v5 + Server-Verified Challenge & Quiz Trust Model
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+- **Context:** Phase 07 introduces PostgreSQL persistence and Auth.js v5 authentication inside the existing Next.js 15 App Router monolith while preserving static/SSG prerendering for all 240 educational curriculum/lab routes and preventing client score/achievement tampering.
+- **Decision:**
+  - Pin `@prisma/client@^6.19.0`, `prisma@^6.19.0`, `next-auth@5.0.0-beta.30`, and `@auth/prisma-adapter@^2.11.0` for verified zero-friction compatibility with Next.js 15 and React 19.
+  - Keep curriculum content version-controlled in `src/content/learning/` and store only `lessonId`, `lessonSchemaVersion`, user progress, attempts, saved architecture JSON documents, and achievement unlocks in PostgreSQL.
+  - Isolate auth session checks to dynamic routes (`/signin`, `/settings`, `/api/v1/*`) instead of root/platform layouts so static curriculum routes remain statically generated.
+  - Grade quizzes and evaluate achievements exclusively on the server; replay DES challenges deterministically in `ChallengeService` (`des_replay`) while tagging unverified client telemetry and guest migration challenge claims as `UNVERIFIED`.
+- **Consequences:** Strict defense against client score/achievement spoofing and IDOR, seamless Guest Mode offline fallback, and decoupled service/repository interfaces testable both with live PostgreSQL and deterministic integration repositories.

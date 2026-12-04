@@ -29,6 +29,15 @@ export interface LearningProgressState {
   submitQuiz(lessonId: string, score: number, totalQuestions: number): void;
   resetLessonProgress(lessonId: string): void;
   resetAllProgress(): void;
+  exportGuestMigrationLessons(): ReadonlyArray<{
+    readonly lessonId: string;
+    readonly visited: boolean;
+    readonly completedStepIds: ReadonlyArray<string>;
+    readonly experimentedIds: ReadonlyArray<string>;
+    readonly challengePassed: boolean;
+    readonly quizSelectedAnswers: Readonly<Record<string, string>>;
+    readonly updatedAtIso: string;
+  }>;
 }
 
 function emptyEntry(lessonId: string): LessonProgressEntry {
@@ -195,5 +204,18 @@ export const useLearningProgressStore = create<LearningProgressState>((set, get)
   resetAllProgress: () => {
     saveToStorage({});
     set({ lessons: {} });
+  },
+
+  exportGuestMigrationLessons: () => {
+    const lessons = get().lessons;
+    return Object.values(lessons).map((entry) => ({
+      lessonId: entry.lessonId,
+      visited: entry.visited,
+      completedStepIds: [...entry.completedStepIds],
+      experimentedIds: [...entry.experimentedIds],
+      challengePassed: entry.challengePassed,
+      quizSelectedAnswers: { ...entry.quizSelectedAnswers },
+      updatedAtIso: entry.updatedAtIso,
+    }));
   },
 }));

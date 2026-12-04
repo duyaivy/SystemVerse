@@ -10,13 +10,36 @@ import { SUPPORTED_LOCALES, tBi } from "@/lib/i18n";
 import { useLocaleStore } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
-export function SettingsControlsClient(): React.JSX.Element {
+export interface SettingsControlsClientProps {
+  readonly isAuthenticated?: boolean;
+  readonly initialReducedMotion?: boolean;
+  readonly initialCompactDensity?: boolean;
+}
+
+export function SettingsControlsClient({
+  isAuthenticated = false,
+  initialReducedMotion = false,
+  initialCompactDensity = false,
+}: SettingsControlsClientProps = {}): React.JSX.Element {
   const locale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
-  const [reducedMotionPreview, setReducedMotionPreview] = React.useState(false);
-  const [compactDensityPreview, setCompactDensityPreview] = React.useState(false);
+  const [reducedMotionPreview, setReducedMotionPreview] = React.useState(
+    initialReducedMotion,
+  );
+  const [compactDensityPreview, setCompactDensityPreview] = React.useState(
+    initialCompactDensity,
+  );
+
+  const syncPreferences = (patch: Record<string, unknown>): void => {
+    if (!isAuthenticated) return;
+    void fetch("/api/v1/account", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferences: patch }),
+    }).catch(() => undefined);
+  };
 
   React.useEffect(() => {
     setMounted(true);
@@ -46,18 +69,24 @@ export function SettingsControlsClient(): React.JSX.Element {
             type="button"
             variant={currentTheme === "dark" ? "default" : "outline"}
             size="sm"
-            onClick={() => setTheme("dark")}
-            aria-pressed={currentTheme === "dark"}
-            disabled={!mounted}
-          >
-            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            {tBi(locale, "Chế độ Tối", "Dark Mode")}
-          </Button>
-          <Button
-            type="button"
-            variant={currentTheme === "light" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setTheme("light")}
+              onClick={() => {
+                setTheme("dark");
+                syncPreferences({ theme: "dark" });
+              }}
+              aria-pressed={currentTheme === "dark"}
+              disabled={!mounted}
+            >
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              {tBi(locale, "Chế độ Tối", "Dark Mode")}
+            </Button>
+            <Button
+              type="button"
+              variant={currentTheme === "light" ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setTheme("light");
+                syncPreferences({ theme: "light" });
+              }}
             aria-pressed={currentTheme === "light"}
             disabled={!mounted}
           >
@@ -119,7 +148,13 @@ export function SettingsControlsClient(): React.JSX.Element {
                 "Bật/tắt chế độ giảm chuyển động",
                 "Toggle reduced motion preview",
               )}
-              onClick={() => setReducedMotionPreview((prev) => !prev)}
+              onClick={() =>
+                setReducedMotionPreview((prev) => {
+                  const next = !prev;
+                  syncPreferences({ reducedMotion: next });
+                  return next;
+                })
+              }
               className={cn(
                 "inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 reducedMotionPreview
@@ -158,7 +193,13 @@ export function SettingsControlsClient(): React.JSX.Element {
                 "Bật/tắt mật độ telemetry thu gọn",
                 "Toggle compact telemetry density preview",
               )}
-              onClick={() => setCompactDensityPreview((prev) => !prev)}
+              onClick={() =>
+                setCompactDensityPreview((prev) => {
+                  const next = !prev;
+                  syncPreferences({ compactDensity: next });
+                  return next;
+                })
+              }
               className={cn(
                 "inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 compactDensityPreview
@@ -210,7 +251,10 @@ export function SettingsControlsClient(): React.JSX.Element {
               <button
                 key={item.code}
                 type="button"
-                onClick={() => setLocale(item.code)}
+                onClick={() => {
+                  setLocale(item.code);
+                  syncPreferences({ locale: item.code });
+                }}
                 aria-pressed={isActive}
                 className={cn(
                   "flex items-center justify-between rounded-md border p-3 text-left text-xs transition-colors cursor-pointer",
