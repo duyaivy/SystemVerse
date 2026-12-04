@@ -16,13 +16,16 @@ import type {
   LabFixture,
   TopologyNodeFixture,
 } from "@/content/fixtures/curriculum";
+import { getLocalizedLabBySlug } from "@/content/fixtures/curriculumVi";
 import type { LoadBalancingStrategy } from "@/engine/types";
+import { tBi } from "@/lib/i18n";
 import { SceneViewportShell } from "@/scene/SceneViewportShell";
 import type {
   CameraPreset,
   GraphicsQuality,
   ViewportMode,
 } from "@/scene/types";
+import { useLocale } from "@/stores/localeStore";
 import { useSimulationStore } from "@/stores/simulationStore";
 import { SimulationToolbar, type SimulationSpeed } from "./SimulationToolbar";
 import { ResizableLabLayout } from "./ResizableLabLayout";
@@ -44,7 +47,12 @@ export function LabWorkspaceClient({
   initialSelectedNodeId,
   className,
 }: LabWorkspaceClientProps): React.JSX.Element {
-  const isLiveLoadBalancerLab = lab.slug === "load-balancer-tail-latency";
+  const locale = useLocale();
+  const activeLab = React.useMemo(
+    () => getLocalizedLabBySlug(lab.slug, locale) ?? lab,
+    [lab, locale],
+  );
+  const isLiveLoadBalancerLab = activeLab.slug === "load-balancer-tail-latency";
 
   // Live simulation store (used when isLiveLoadBalancerLab === true)
   const storeSnapshot = useSimulationStore((s) => s.snapshot);
@@ -81,10 +89,18 @@ export function LabWorkspaceClient({
   const setGraphicsQualityStore = useSimulationStore((s) => s.setGraphicsQuality);
   const setReducedMotionStore = useSimulationStore((s) => s.setReducedMotion);
 
-  // Fixture fallback state for other preview labs
-  const [fixtureNodes, setFixtureNodes] = React.useState<readonly TopologyNodeFixture[]>(lab.nodes);
+  // Fixture fallback state for other preview labs (overrides survive locale switch)
+  const [fixtureStatusOverrides, setFixtureStatusOverrides] = React.useState<
+    Readonly<Record<string, TopologyNodeFixture["status"]>>
+  >({});
+  const fixtureNodes = React.useMemo<readonly TopologyNodeFixture[]>(() => {
+    return activeLab.nodes.map((node) => {
+      const override = fixtureStatusOverrides[node.id];
+      return override ? { ...node, status: override } : node;
+    });
+  }, [activeLab.nodes, fixtureStatusOverrides]);
   const [fixtureSelectedNodeId, setFixtureSelectedNodeId] = React.useState<string | null>(() => {
-    return initialSelectedNodeId ?? (lab.nodes[0]?.id ?? null);
+    return initialSelectedNodeId ?? (activeLab.nodes[0]?.id ?? null);
   });
   const [fixtureHoveredNodeId, setFixtureHoveredNodeId] = React.useState<string | null>(null);
   const [fixtureIsPlaying, setFixtureIsPlaying] = React.useState(false);
@@ -104,12 +120,18 @@ export function LabWorkspaceClient({
     if (!isLiveLoadBalancerLab) return;
     initLoadBalancerLab({
       selectedNodeId: initialSelectedNodeId ?? "api-2",
-      seed: lab.defaultSeed,
+      seed: activeLab.defaultSeed,
     });
     return () => {
       disposeStore();
     };
-  }, [isLiveLoadBalancerLab, initLoadBalancerLab, disposeStore, initialSelectedNodeId, lab.defaultSeed]);
+  }, [
+    isLiveLoadBalancerLab,
+    initLoadBalancerLab,
+    disposeStore,
+    initialSelectedNodeId,
+    activeLab.defaultSeed,
+  ]);
 
   // Fixture timer loop for non-live preview labs
   React.useEffect(() => {
@@ -154,9 +176,9 @@ export function LabWorkspaceClient({
     } else {
       setFixtureIsPlaying(false);
       setFixtureVirtualTimeMs(0);
-      setFixtureNodes(lab.nodes);
+      setFixtureStatusOverrides({});
     }
-  }, [isLiveLoadBalancerLab, resetStore, lab.nodes]);
+  }, [isLiveLoadBalancerLab, resetStore]);
 
   const handleSpeedChange = React.useCallback(
     (s: number): void => {
@@ -181,20 +203,22 @@ export function LabWorkspaceClient({
     [isLiveLoadBalancerLab, selectNodeStore],
   );
 
-  const handleToggleFixtureStatus = React.useCallback((nodeId: string): void => {
-    setFixtureNodes((prevNodes) =>
-      prevNodes.map((n) => {
-        if (n.id !== nodeId) return n;
+  const handleToggleFixtureStatus = React.useCallback(
+    (nodeId: string): void => {
+      setFixtureStatusOverrides((prev) => {
+        const baseNode = activeLab.nodes.find((n) => n.id === nodeId);
+        const currentStatus = prev[nodeId] ?? baseNode?.status ?? "healthy";
         const nextStatus: TopologyNodeFixture["status"] =
-          n.status === "healthy"
+          currentStatus === "healthy"
             ? "degraded"
-            : n.status === "degraded"
+            : currentStatus === "degraded"
               ? "failed"
               : "healthy";
-        return { ...n, status: nextStatus };
-      }),
-    );
-  }, []);
+        return { ...prev, [nodeId]: nextStatus };
+      });
+    },
+    [activeLab.nodes],
+  );
 
   // Spacebar toggles Play / Pause outside inputs
   React.useEffect(() => {
@@ -219,9 +243,9 @@ export function LabWorkspaceClient({
   }, [handleTogglePlay]);
 
   const selectedFixtureNode = React.useMemo(() => {
-    const baseNodes = isLiveLoadBalancerLab ? lab.nodes : fixtureNodes;
+    const baseNodes = isLiveLoadBalancerLab ? activeLab.nodes : fixtureNodes;
     return baseNodes.find((n) => n.id === effectiveSelectedNodeId) ?? null;
-  }, [isLiveLoadBalancerLab, lab.nodes, fixtureNodes, effectiveSelectedNodeId]);
+  }, [isLiveLoadBalancerLab, activeLab.nodes, fixtureNodes, effectiveSelectedNodeId]);
 
   const liveSelectedSnapshot =
     isLiveLoadBalancerLab && effectiveSelectedNodeId && storeSnapshot
@@ -236,13 +260,13 @@ export function LabWorkspaceClient({
   // Dynamically evaluate Load Balancing Objectives from live metrics when active
   const evaluatedObjectives = React.useMemo(() => {
     if (!isLiveLoadBalancerLab || !storeSnapshot) {
-      return lab.objectives;
+      return activeLab.objectives;
     }
     const m = storeSnapshot.metrics;
     const settled = m.successfulRequests + m.failedRequests + m.rejectedRequests + m.timeoutCount;
     const api2Queue = storeSnapshot.nodes["api-2"]?.queueDepth ?? 0;
 
-    return lab.objectives.map((obj) => {
+    return activeLab.objectives.map((obj) => {
       if (settled === 0) return obj;
       if (obj.id === "obj-1") {
         return { ...obj, met: m.p95LatencyMs > 0 && m.p95LatencyMs <= 80 };
@@ -255,7 +279,7 @@ export function LabWorkspaceClient({
       }
       return obj;
     });
-  }, [isLiveLoadBalancerLab, storeSnapshot, lab.objectives]);
+  }, [isLiveLoadBalancerLab, storeSnapshot, activeLab.objectives]);
 
   const recentRequestEvents = React.useMemo(() => {
     const source = storeEventLog.length > 0 ? storeEventLog : (storeSnapshot?.recentEvents ?? []);
@@ -285,13 +309,17 @@ export function LabWorkspaceClient({
       <SimulationToolbar
         isPlaying={effectiveIsPlaying}
         speed={effectiveSpeed}
-        seed={lab.defaultSeed}
+        seed={activeLab.defaultSeed}
         virtualTimeMs={effectiveVirtualTimeMs}
         onTogglePlay={handleTogglePlay}
         onStep={handleStep}
         onReset={handleReset}
         onSpeedChange={handleSpeedChange}
-        modeLabel={isLiveLoadBalancerLab ? "Live DES Worker + 3D" : "3D Preview Fixture"}
+        modeLabel={
+          isLiveLoadBalancerLab
+            ? tBi(locale, "DES Worker trực tiếp + 3D", "Live DES Worker + 3D")
+            : tBi(locale, "Dữ liệu mẫu 3D", "3D Preview Fixture")
+        }
       />
 
       {/* Live Load Balancing Controls & Real Telemetry Strip */}
@@ -305,7 +333,7 @@ export function LabWorkspaceClient({
                 className="flex items-center gap-1.5 text-[11px] font-medium text-foreground"
               >
                 <Gauge className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                <span>Traffic:</span>
+                <span>{tBi(locale, "Lưu lượng:", "Traffic:")}</span>
                 <span className="font-mono-tabular font-semibold text-accent">
                   {storeTargetRps} RPS
                 </span>
@@ -330,7 +358,9 @@ export function LabWorkspaceClient({
                     onClick={() => setTargetRpsStore(preset)}
                     className="h-6 px-1.5 font-mono-tabular text-[10px]"
                   >
-                    {preset === 900 ? "900 (Overload)" : `${preset}`}
+                    {preset === 900
+                      ? tBi(locale, "900 (Quá tải)", "900 (Overload)")
+                      : `${preset}`}
                   </Button>
                 ))}
               </div>
@@ -342,11 +372,15 @@ export function LabWorkspaceClient({
                 htmlFor="lb-strategy-select"
                 className="text-[11px] font-medium text-muted-foreground"
               >
-                Routing Algorithm:
+                {tBi(locale, "Thuật toán định tuyến:", "Routing Algorithm:")}
               </label>
               <select
                 id="lb-strategy-select"
-                aria-label="Load Balancing Algorithm"
+                aria-label={tBi(
+                  locale,
+                  "Thuật toán cân bằng tải",
+                  "Load Balancing Algorithm",
+                )}
                 value={storeStrategy}
                 onChange={(e) =>
                   setRoutingStrategyStore(e.target.value as LoadBalancingStrategy)
@@ -356,7 +390,9 @@ export function LabWorkspaceClient({
                 <option value="round_robin">Round Robin</option>
                 <option value="weighted_round_robin">Weighted Round Robin</option>
                 <option value="least_connections">Least Connections</option>
-                <option value="random">Random (Seeded)</option>
+                <option value="random">
+                  {tBi(locale, "Random (Theo Seed)", "Random (Seeded)")}
+                </option>
               </select>
             </div>
 
@@ -373,7 +409,11 @@ export function LabWorkspaceClient({
                     variant={isDown ? "danger" : "outline"}
                     onClick={() => toggleNodeFailureStore(serverId)}
                     className="h-6 gap-1 px-2 font-mono-tabular text-[10px]"
-                    title={isDown ? `Recover ${serverId}` : `Disable ${serverId}`}
+                    title={
+                      isDown
+                        ? tBi(locale, `Khôi phục ${serverId}`, `Recover ${serverId}`)
+                        : tBi(locale, `Vô hiệu hóa ${serverId}`, `Disable ${serverId}`)
+                    }
                   >
                     <Power className="h-2.5 w-2.5" aria-hidden="true" />
                     <span>{serverId}: {isDown ? "OFF" : "UP"}</span>
@@ -414,7 +454,9 @@ export function LabWorkspaceClient({
                 <div className="font-semibold text-foreground">{metrics.p99LatencyMs.toFixed(1)}ms</div>
               </div>
               <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
-                <span className="text-muted-foreground">Error Rate</span>
+                <span className="text-muted-foreground">
+                  {tBi(locale, "Tỷ lệ lỗi", "Error Rate")}
+                </span>
                 <div
                   className={cn(
                     "font-semibold",
@@ -425,7 +467,9 @@ export function LabWorkspaceClient({
                 </div>
               </div>
               <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
-                <span className="text-muted-foreground">Active / Q</span>
+                <span className="text-muted-foreground">
+                  {tBi(locale, "Xử lý / Q", "Active / Q")}
+                </span>
                 <div className="font-semibold text-accent">
                   {metrics.activeRequests} / {metrics.queueDepth}
                 </div>
@@ -437,7 +481,9 @@ export function LabWorkspaceClient({
                 </div>
               </div>
               <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
-                <span className="text-muted-foreground">Rej / Fail / TO</span>
+                <span className="text-muted-foreground">
+                  {tBi(locale, "Từ chối / Lỗi / TO", "Rej / Fail / TO")}
+                </span>
                 <div className="font-semibold text-warning">
                   {metrics.rejectedRequests}/{metrics.failedRequests}/{metrics.timeoutCount}
                 </div>
@@ -457,8 +503,8 @@ export function LabWorkspaceClient({
           <div className="h-full w-full p-2">
             <SceneViewportShell
               lab={{
-                ...lab,
-                nodes: isLiveLoadBalancerLab ? lab.nodes : fixtureNodes,
+                ...activeLab,
+                nodes: isLiveLoadBalancerLab ? activeLab.nodes : fixtureNodes,
               }}
               snapshot={isLiveLoadBalancerLab ? storeSnapshot : null}
               selectedNodeId={effectiveSelectedNodeId}
@@ -510,7 +556,11 @@ export function LabWorkspaceClient({
             {/* Tab Navigation Header */}
             <div
               role="tablist"
-              aria-label="Workspace Right Panel Tabs"
+              aria-label={tBi(
+                locale,
+                "Các tab bảng điều khiển bên phải",
+                "Workspace Right Panel Tabs",
+              )}
               className="flex items-center overflow-x-auto border-b border-border bg-surface-elevated/40 px-2 pt-2"
             >
               <button
@@ -528,7 +578,7 @@ export function LabWorkspaceClient({
                 )}
               >
                 <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Inspector</span>
+                <span>{tBi(locale, "Trình kiểm tra", "Inspector")}</span>
               </button>
 
               {isLiveLoadBalancerLab && (
@@ -547,7 +597,7 @@ export function LabWorkspaceClient({
                   )}
                 >
                   <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Requests</span>
+                  <span>{tBi(locale, "Yêu cầu", "Requests")}</span>
                 </button>
               )}
 
@@ -566,7 +616,7 @@ export function LabWorkspaceClient({
                 )}
               >
                 <Target className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Objectives</span>
+                <span>{tBi(locale, "Mục tiêu", "Objectives")}</span>
                 <span className="ml-1 rounded-full bg-surface-hover px-1.5 py-0.2 font-mono-tabular text-[10px] text-muted-foreground">
                   {evaluatedObjectives.length}
                 </span>
@@ -587,7 +637,7 @@ export function LabWorkspaceClient({
                 )}
               >
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Limitations</span>
+                <span>{tBi(locale, "Giới hạn", "Limitations")}</span>
               </button>
             </div>
 
@@ -632,7 +682,7 @@ export function LabWorkspaceClient({
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <h3 className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
-                      Request Lifecycle Trace
+                      {tBi(locale, "Nhật ký vòng đời Request", "Request Lifecycle Trace")}
                     </h3>
                     <div className="flex items-center gap-1">
                       <Button
@@ -642,7 +692,7 @@ export function LabWorkspaceClient({
                         onClick={() => setRequestFilter("all")}
                         className="h-6 px-2 text-[10px]"
                       >
-                        All
+                        {tBi(locale, "Tất cả", "All")}
                       </Button>
                       <Button
                         type="button"
@@ -651,14 +701,18 @@ export function LabWorkspaceClient({
                         onClick={() => setRequestFilter("errors")}
                         className="h-6 px-2 text-[10px]"
                       >
-                        Errors Only
+                        {tBi(locale, "Chỉ lỗi", "Errors Only")}
                       </Button>
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-1.5 font-mono-tabular text-[11px]">
                     {recentRequestEvents.length === 0 ? (
                       <div className="rounded border border-border bg-surface-elevated/40 p-3 text-muted-foreground">
-                        Press Play or Step +50ms to capture live simulated request lifecycle events.
+                        {tBi(
+                          locale,
+                          "Nhấn Chạy hoặc Bước +50ms để ghi lại các sự kiện vòng đời request từ mô phỏng trực tiếp.",
+                          "Press Play or Step +50ms to capture live simulated request lifecycle events.",
+                        )}
                       </div>
                     ) : (
                       recentRequestEvents.map((ev) => (
@@ -702,12 +756,20 @@ export function LabWorkspaceClient({
                 >
                   <div>
                     <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">
-                      Lab Verification Targets
+                      {tBi(locale, "Mục tiêu kiểm chứng Lab", "Lab Verification Targets")}
                     </h3>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {isLiveLoadBalancerLab
-                        ? "Evaluated live against simulated DES engine metrics."
-                        : "Requirements to clear this simulation experiment."}
+                        ? tBi(
+                            locale,
+                            "Đánh giá trực tiếp theo các chỉ số từ động cơ mô phỏng DES.",
+                            "Evaluated live against simulated DES engine metrics.",
+                          )
+                        : tBi(
+                            locale,
+                            "Các yêu cầu cần đạt để hoàn thành thí nghiệm mô phỏng này.",
+                            "Requirements to clear this simulation experiment.",
+                          )}
                     </p>
                   </div>
 
@@ -732,13 +794,15 @@ export function LabWorkspaceClient({
                           <p className="font-medium text-foreground">{obj.label}</p>
                           <div className="mt-1 flex items-center gap-2">
                             <span className="font-mono-tabular text-[10px] text-muted-foreground">
-                              Target: {obj.target}
+                              {tBi(locale, "Mục tiêu:", "Target:")} {obj.target}
                             </span>
                             <Badge
                               variant={obj.met ? "success" : "muted"}
                               className="text-[10px]"
                             >
-                              {obj.met ? "Passing" : "In Progress"}
+                              {obj.met
+                                ? tBi(locale, "Đạt", "Passing")
+                                : tBi(locale, "Đang thực hiện", "In Progress")}
                             </Badge>
                           </div>
                         </div>
@@ -758,16 +822,24 @@ export function LabWorkspaceClient({
                   <div className="flex items-center gap-1.5 text-warning">
                     <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                      Intellectual Honesty & Model Limitations
+                      {tBi(
+                        locale,
+                        "Tính trung thực & Giới hạn mô hình",
+                        "Intellectual Honesty & Model Limitations",
+                      )}
                     </h3>
                   </div>
 
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    SystemVerse simulations balance pedagogical clarity and mathematical realism. Every simplification is explicitly documented:
+                    {tBi(
+                      locale,
+                      "Các mô phỏng của SystemVerse cân bằng giữa tính trực quan sư phạm và độ chân thực toán học. Mọi đơn giản hóa đều được ghi chú rõ ràng:",
+                      "SystemVerse simulations balance pedagogical clarity and mathematical realism. Every simplification is explicitly documented:",
+                    )}
                   </p>
 
                   <ul className="space-y-2">
-                    {lab.limitations.map((lim, index) => (
+                    {activeLab.limitations.map((lim, index) => (
                       <li
                         key={`lim-${index}`}
                         className="rounded-md border border-border bg-surface-elevated/40 p-3 text-xs leading-relaxed text-foreground"

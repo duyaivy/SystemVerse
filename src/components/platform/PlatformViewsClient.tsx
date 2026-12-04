@@ -1,0 +1,545 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Box,
+  Clock,
+  Cpu,
+  Database,
+  Flame,
+  Layers,
+  Lock,
+  MessageSquareCode,
+  ShieldAlert,
+  Target,
+  Trophy,
+} from "lucide-react";
+import { LabWorkspaceClient } from "@/components/lab/LabWorkspaceClient";
+import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
+import { SettingsControlsClient } from "@/components/shared/SettingsControlsClient";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import type { ChaosScenarioFixture } from "@/content/fixtures/curriculum";
+import {
+  getChallenges,
+  getChaosScenarios,
+  getInterviewPrompts,
+  getLabs,
+} from "@/content/fixtures/curriculumVi";
+import { tBi, type Locale } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
+
+export function PlaygroundViewClient(): React.JSX.Element {
+  const locale = useLocale();
+  const labs = getLabs(locale);
+  const defaultLab = labs[0];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight">
+            {tBi(locale, "Playground Kiến trúc", "Architecture Playground")}
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {tBi(
+              locale,
+              "Môi trường sandbox tương tác được nạp sẵn topology chuẩn. Chuyển đổi giữa các preset hoặc kiểm tra giới hạn từng node.",
+              "Interactive sandbox preview loaded with a baseline topology. Switch between presets or inspect node limits.",
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Layers className="h-3 w-3" aria-hidden="true" />
+            {tBi(locale, "Mẫu sẵn:", "Presets:")}
+          </span>
+          {labs.map((preset) => (
+            <Link
+              key={preset.slug}
+              href={`/labs/${preset.slug}`}
+              className="inline-flex h-7 items-center gap-1 rounded border border-border bg-surface px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-elevated"
+            >
+              <span className="font-mono-tabular text-accent">{preset.trackCode}</span>
+              <span className="max-w-[140px] truncate">{preset.title}</span>
+              <ArrowRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <FeatureStatusBanner
+        status="preview"
+        title={tBi(locale, "Sandbox Preset Xem trước", "Sandbox Preset Preview")}
+        description={tBi(
+          locale,
+          "Trình chỉnh sửa topology tự do, kéo-thả kết nối node và xuất snapshot chia sẻ sẽ ra mắt ở Phase 08.",
+          "Free-form custom topology editing, drag-and-drop node wiring, and shareable snapshot exports arrive in Phase 08.",
+        )}
+      />
+
+      {defaultLab ? (
+        <LabWorkspaceClient
+          lab={defaultLab}
+          className="min-h-[560px] lg:h-[calc(100vh-15rem)]"
+        />
+      ) : (
+        <EmptyState
+          title={tBi(locale, "Không có topology mẫu", "No preset topology available")}
+          description={tBi(
+            locale,
+            "Không thể nạp dữ liệu lab mặc định cho chế độ xem trước Playground.",
+            "Unable to load a default lab fixture for the playground preview.",
+          )}
+        />
+      )}
+    </div>
+  );
+}
+
+export function ChallengesViewClient(): React.JSX.Element {
+  const locale = useLocale();
+  const challenges = getChallenges(locale);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {tBi(locale, "Thử thách Thiết kế Hệ thống", "System Design Challenges")}
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {tBi(
+            locale,
+            "Giữ vững SLA nghiêm ngặt về độ trễ, tỉ lệ lỗi và tính nhất quán dưới các đợt tăng tải đột biến và suy giảm node.",
+            "Hold strict latency, error-rate, and consistency SLAs under synthetic traffic bursts and node degradation.",
+          )}
+        </p>
+      </div>
+
+      <FeatureStatusBanner
+        status="planned"
+        title={tBi(
+          locale,
+          "Engine Chấm điểm SLA Tự động (Lộ trình mở rộng)",
+          "Automated SLA Grading Engine (Roadmap)",
+        )}
+        description={tBi(
+          locale,
+          "Hệ thống chấm điểm SLA đạt/không đạt tất định, bảng xếp hạng và phiên thi bấm giờ sẽ được bổ sung sau khi hoàn tất đồng bộ DB.",
+          "Deterministic pass/fail SLA grading, leaderboard scoring, and timed attempts arrive with database-backed evaluation.",
+        )}
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {challenges.map((challenge) => {
+          const isPreview = challenge.status === "preview";
+          return (
+            <Card key={challenge.id} className="flex flex-col justify-between">
+              <CardHeader className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <DifficultyBadge difficulty={challenge.difficulty} />
+                  {isPreview ? (
+                    <Badge variant="accent">
+                      {tBi(locale, "Xem trước", "Preview")}
+                    </Badge>
+                  ) : (
+                    <Badge variant="muted" className="gap-1">
+                      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                      {tBi(locale, "Đang phát triển", "Planned")}
+                    </Badge>
+                  )}
+                </div>
+                <CardTitle className="flex items-start gap-2 text-sm">
+                  <Trophy
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
+                    aria-hidden="true"
+                  />
+                  <span>{challenge.title}</span>
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="flex flex-1 flex-col justify-between gap-4">
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between border-b border-border pb-2">
+                    <span className="text-muted-foreground">
+                      {tBi(locale, "Lĩnh vực", "Domain")}
+                    </span>
+                    <span className="font-medium text-foreground">{challenge.category}</span>
+                  </div>
+                  <div className="rounded border border-border bg-background p-2.5">
+                    <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Target className="h-3 w-3 text-accent" aria-hidden="true" />
+                      {tBi(locale, "Mục tiêu SLA", "SLA Target")}
+                    </div>
+                    <div className="font-mono-tabular text-xs font-medium text-foreground">
+                      {challenge.slaTarget}
+                    </div>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/labs/${challenge.labSlug}`}
+                  className="inline-flex h-8 w-full items-center justify-between rounded-md border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-hover"
+                >
+                  <span>
+                    {isPreview
+                      ? tBi(locale, "Mở Topology Xem trước", "Open Preview Topology")
+                      : tBi(locale, "Kiểm tra Topology Nền", "Inspect Underlying Topology")}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                </Link>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function getSeverityBadge(
+  severity: ChaosScenarioFixture["severity"],
+  locale: Locale,
+): { readonly variant: "warning" | "danger"; readonly label: string } {
+  switch (severity) {
+    case "critical":
+      return {
+        variant: "danger",
+        label: tBi(locale, "Mức Nghiêm trọng", "Critical Severity"),
+      };
+    case "high":
+      return {
+        variant: "warning",
+        label: tBi(locale, "Mức Cao", "High Severity"),
+      };
+    case "medium":
+      return {
+        variant: "warning",
+        label: tBi(locale, "Mức Trung bình", "Medium Severity"),
+      };
+    default: {
+      const exhaustive: never = severity;
+      return { variant: "warning", label: exhaustive };
+    }
+  }
+}
+
+export function ChaosViewClient(): React.JSX.Element {
+  const locale = useLocale();
+  const scenarios = getChaosScenarios(locale);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {tBi(locale, "Kịch bản Chaos Engineering", "Chaos Engineering Scenarios")}
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {tBi(
+            locale,
+            "Các mẫu tiêm lỗi tất định được thiết kế để phơi bày lỗi dây chuyền và rủi ro split-brain.",
+            "Deterministic fault-injection templates designed to expose cascading failures and split-brain risks.",
+          )}
+        </p>
+      </div>
+
+      <FeatureStatusBanner
+        status="planned"
+        title={tBi(
+          locale,
+          "Trình chạy Lịch trình Lỗi Tất định (Chaos Runner)",
+          "Deterministic Fault-Schedule Runner",
+        )}
+        description={tBi(
+          locale,
+          "Tiêm lỗi theo dòng thời gian tự động và đo đạc thời gian phục hồi cho kịch bản độc lập sẽ ra mắt cùng bộ runner chuyên biệt.",
+          "Automated timeline fault injection and recovery metrics arrive with the dedicated scenario worker runner.",
+        )}
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {scenarios.map((scenario) => {
+          const severityMeta = getSeverityBadge(scenario.severity, locale);
+          return (
+            <Card key={scenario.id} className="flex flex-col justify-between">
+              <CardHeader className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant={severityMeta.variant}>{severityMeta.label}</Badge>
+                  <span className="font-mono-tabular rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {scenario.faultType}
+                  </span>
+                </div>
+                <CardTitle className="flex items-start gap-2 text-sm">
+                  <Flame
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  <span>{scenario.title}</span>
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="flex flex-1 flex-col justify-between gap-4">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {scenario.description}
+                </p>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <ShieldAlert className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+                    <span className="font-mono-tabular">
+                      {tBi(locale, "Mục tiêu:", "Target:")} {scenario.targetLabSlug}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/labs/${scenario.targetLabSlug}`}
+                    className="inline-flex h-8 w-full items-center justify-between rounded-md border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-hover"
+                  >
+                    <span>
+                      {tBi(locale, "Kiểm tra Topology Mục tiêu", "Inspect Target Topology")}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function InterviewViewClient(): React.JSX.Element {
+  const locale = useLocale();
+  const prompts = getInterviewPrompts(locale);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {tBi(locale, "Luyện Phỏng vấn System Design", "System Design Interview Prep")}
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {tBi(
+            locale,
+            "Thực hành ước lượng năng lực tải, phân tích điểm nghẽn và đánh đổi kịch bản lỗi qua các đề bài có cấu trúc.",
+            "Practice capacity estimation, bottleneck analysis, and failure-mode tradeoffs with structured prompts.",
+          )}
+        </p>
+      </div>
+
+      <FeatureStatusBanner
+        status="planned"
+        title={tBi(
+          locale,
+          "Bảng chấm điểm Kiến trúc & Sandbox Bấm giờ (Phase 08)",
+          "Interactive Architecture Rubric & Timed Sandbox (Phase 08)",
+        )}
+        description={tBi(
+          locale,
+          "Chấm điểm theo tiêu chí phỏng vấn, phiên whiteboard bấm giờ và trình dựng topology tự do sẽ ra mắt ở Phase 08.",
+          "Interactive rubric self-scoring, timed whiteboard sessions, and custom topology builders arrive in Phase 08.",
+        )}
+      />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {prompts.map((item) => (
+          <Card key={item.id} className="flex flex-col justify-between">
+            <CardHeader className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant="accent">{item.level}</Badge>
+                <span className="font-mono-tabular inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  {tBi(locale, `${item.durationMinutes} phút`, `${item.durationMinutes} min`)}
+                </span>
+              </div>
+              <CardTitle className="flex items-start gap-2 text-sm">
+                <MessageSquareCode
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <span>{item.title}</span>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="flex flex-1 flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <p className="text-xs leading-relaxed text-muted-foreground">{item.prompt}</p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {item.focusAreas.map((area) => (
+                    <span
+                      key={area}
+                      className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                    >
+                      {area}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <Link
+                href="/playground"
+                className="inline-flex h-8 w-full items-center justify-between rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground transition-opacity hover:opacity-90"
+              >
+                <span>
+                  {tBi(locale, "Thực hành trong Playground", "Practice in Playground")}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SettingsViewClient(): React.JSX.Element {
+  const locale = useLocale();
+
+  const subsystemStatuses = [
+    {
+      id: "auth",
+      name: tBi(locale, "Xác thực (Auth.js v5)", "Authentication (Auth.js v5)"),
+      statusLabel: tBi(locale, "Chờ DB", "Pending DB"),
+      detail: tBi(
+        locale,
+        "Đăng nhập, cookie phiên và phân quyền vai trò người học sẽ được kích hoạt khi bật Auth + Database.",
+        "Sign-in, session cookies, and learner role enforcement are pending database/auth activation.",
+      ),
+      icon: Lock,
+    },
+    {
+      id: "db",
+      name: tBi(
+        locale,
+        "Lưu trữ Cơ sở dữ liệu (PostgreSQL + Prisma)",
+        "Database Persistence (PostgreSQL + Prisma)",
+      ),
+      statusLabel: tBi(locale, "Cục bộ", "Local Only"),
+      detail: tBi(
+        locale,
+        "Tiến độ 96 bài lab, tùy chọn giao diện và ngôn ngữ hiện được lưu cục bộ trong localStorage.",
+        "Progress across 96 labs, theme preferences, and language selection are currently stored locally in localStorage.",
+      ),
+      icon: Database,
+    },
+    {
+      id: "des",
+      name: tBi(
+        locale,
+        "Engine Mô phỏng Sự kiện Rời rạc (Web Worker)",
+        "Discrete-Event Simulation Engine (Web Worker)",
+      ),
+      statusLabel: tBi(locale, "Hoạt động", "Active"),
+      detail: tBi(
+        locale,
+        "Vòng lặp DES tất định theo seed và hàng đợi gói tin chạy trực tiếp trong Web Worker.",
+        "Seeded DES tick loop and deterministic packet queues execute live inside a Web Worker.",
+      ),
+      icon: Cpu,
+    },
+    {
+      id: "r3f",
+      name: tBi(
+        locale,
+        "Trình dựng Topology 3D (R3F / Three.js)",
+        "3D Spatial Topology Renderer (R3F / Three.js)",
+      ),
+      statusLabel: tBi(locale, "Hoạt động", "Active"),
+      detail: tBi(
+        locale,
+        "Cảnh 3D isometric tương tác hiển thị trạng thái node và gói tin tách biệt hoàn toàn khỏi logic mô phỏng.",
+        "Interactive 3D isometric node/packet visualization renders immutable simulation snapshots.",
+      ),
+      icon: Box,
+    },
+  ] as const;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {tBi(locale, "Cài đặt Workspace", "Workspace Settings")}
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {tBi(
+            locale,
+            "Quản lý giao diện, ngôn ngữ hiển thị, mật độ UI và kiểm tra trạng thái sẵn sàng của hệ thống.",
+            "Manage appearance, display language, UI density preferences, and review subsystem readiness.",
+          )}
+        </p>
+      </div>
+
+      <FeatureStatusBanner
+        status="fixture"
+        title={tBi(
+          locale,
+          "Cài đặt Lưu cục bộ trên Trình duyệt",
+          "Local Browser Settings Only",
+        )}
+        description={tBi(
+          locale,
+          "Thay đổi giao diện và ngôn ngữ áp dụng tức thì. Đồng bộ cài đặt theo tài khoản PostgreSQL sẽ có khi kích hoạt Auth.",
+          "Theme and language changes apply immediately. Account-backed settings persistence arrives with database auth.",
+        )}
+      />
+
+      <SettingsControlsClient />
+
+      {/* Honest System Status */}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {tBi(locale, "Trạng thái Sẵn sàng Hệ thống Con", "Platform Subsystem Readiness")}
+          </CardTitle>
+          <CardDescription>
+            {tBi(
+              locale,
+              "Trạng thái minh bạch của các phân hệ cốt lõi trong SystemVerse.",
+              "Transparent status of core SystemVerse domains in the active runtime.",
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {subsystemStatuses.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between gap-2 rounded-md border border-border bg-background p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Icon
+                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-semibold text-foreground">{item.name}</span>
+                  </div>
+                  <Badge variant="muted" className="shrink-0">
+                    {item.statusLabel}
+                  </Badge>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">{item.detail}</p>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

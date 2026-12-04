@@ -1,6 +1,6 @@
 import * as React from "react";
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
 import { MetricsCard } from "@/components/shared/MetricsCard";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -8,9 +8,16 @@ import { SimulationToolbar } from "@/components/lab/SimulationToolbar";
 import { NodeInspectorPanel } from "@/components/lab/NodeInspectorPanel";
 import { SearchInterface } from "@/components/layout/SearchInterface";
 import type { TopologyNodeFixture } from "@/content/fixtures/curriculum";
+import { useLocaleStore } from "@/stores/localeStore";
+
+beforeEach(() => {
+  useLocaleStore.getState().setLocale("vi");
+});
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
+  useLocaleStore.getState().setLocale("vi");
 });
 
 const SAMPLE_NODE: TopologyNodeFixture = {
@@ -35,7 +42,22 @@ const SAMPLE_NODE: TopologyNodeFixture = {
 };
 
 describe("DifficultyBadge", () => {
-  it("renders Beginner, Intermediate, and Advanced labels", () => {
+  it("renders Vietnamese labels by default (Cơ bản, Trung cấp, Nâng cao)", () => {
+    const { rerender } = render(<DifficultyBadge difficulty="beginner" />);
+    expect(screen.getByText("Cơ bản")).toBeInTheDocument();
+
+    rerender(<DifficultyBadge difficulty="intermediate" />);
+    expect(screen.getByText("Trung cấp")).toBeInTheDocument();
+
+    rerender(<DifficultyBadge difficulty="advanced" />);
+    expect(screen.getByText("Nâng cao")).toBeInTheDocument();
+  });
+
+  it("switches to English labels when locale is set to 'en'", () => {
+    act(() => {
+      useLocaleStore.getState().setLocale("en");
+    });
+
     const { rerender } = render(<DifficultyBadge difficulty="beginner" />);
     expect(screen.getByText("Beginner")).toBeInTheDocument();
 
@@ -92,7 +114,7 @@ describe("EmptyState", () => {
 });
 
 describe("SimulationToolbar", () => {
-  it("renders virtual clock formatting, seed, and triggers play, step, reset, and speed callbacks", () => {
+  it("renders Vietnamese labels by default, virtual clock formatting, seed, and triggers callbacks", () => {
     const onTogglePlay = vi.fn();
     const onStep = vi.fn();
     const onReset = vi.fn();
@@ -115,11 +137,11 @@ describe("SimulationToolbar", () => {
     expect(screen.getByText("(0ms)")).toBeInTheDocument();
     expect(screen.getByText("#4201")).toBeInTheDocument();
 
-    const playButton = screen.getByRole("button", { name: "Play simulation" });
+    const playButton = screen.getByRole("button", { name: "Chạy mô phỏng" });
     const stepButton = screen.getByRole("button", {
-      name: "Step simulation forward 50 milliseconds",
+      name: "Tiến thêm 50 mili-giây",
     });
-    const resetButton = screen.getByRole("button", { name: "Reset simulation clock" });
+    const resetButton = screen.getByRole("button", { name: "Đặt lại đồng hồ mô phỏng" });
 
     expect(stepButton).toBeEnabled();
 
@@ -155,44 +177,103 @@ describe("SimulationToolbar", () => {
 
     expect(screen.getByText("T+1.25s")).toBeInTheDocument();
     expect(screen.getByText("(1250ms)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pause simulation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tạm dừng mô phỏng" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Tiến thêm 50 mili-giây" }),
+    ).toBeDisabled();
+  });
+
+  it("switches SimulationToolbar controls cleanly to English when locale is set to 'en'", () => {
+    const noop = vi.fn();
+    const { rerender } = render(
+      <SimulationToolbar
+        isPlaying={false}
+        speed={1}
+        seed={4201}
+        virtualTimeMs={0}
+        onTogglePlay={noop}
+        onStep={noop}
+        onReset={noop}
+        onSpeedChange={noop}
+      />,
+    );
+
+    act(() => {
+      useLocaleStore.getState().setLocale("en");
+    });
+
+    expect(screen.getByRole("button", { name: "Play simulation" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Step simulation forward 50 milliseconds" }),
-    ).toBeDisabled();
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset simulation clock" })).toBeInTheDocument();
+
+    rerender(
+      <SimulationToolbar
+        isPlaying={true}
+        speed={1}
+        seed={4201}
+        virtualTimeMs={500}
+        onTogglePlay={noop}
+        onStep={noop}
+        onReset={noop}
+        onSpeedChange={noop}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Pause simulation" })).toBeInTheDocument();
   });
 });
 
 describe("NodeInspectorPanel", () => {
-  it("renders empty state when node is null", () => {
+  it("renders Vietnamese empty state by default when node is null and switches to English", () => {
     render(<NodeInspectorPanel node={null} />);
+
+    expect(screen.getByText("Chưa chọn Node")).toBeInTheDocument();
+
+    act(() => {
+      useLocaleStore.getState().setLocale("en");
+    });
 
     expect(screen.getByText("No Node Selected")).toBeInTheDocument();
   });
 
-  it("renders node telemetry, config, and calls onToggleNodeStatus", () => {
+  it("renders Vietnamese node telemetry by default, calls onToggleNodeStatus, and switches to English", () => {
     const onToggleNodeStatus = vi.fn();
     render(
       <NodeInspectorPanel node={SAMPLE_NODE} onToggleNodeStatus={onToggleNodeStatus} />,
     );
 
-    expect(screen.getByRole("complementary", { name: "Inspector for API Node B (GC Pause)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("complementary", { name: "Trình kiểm tra cho API Node B (GC Pause)" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("API Node B (GC Pause)")).toBeInTheDocument();
     expect(screen.getByText(/ID: api-2/)).toBeInTheDocument();
-    expect(screen.getByText("Degraded")).toBeInTheDocument();
+    expect(screen.getByText("Suy giảm")).toBeInTheDocument();
     expect(screen.getByText("214")).toBeInTheDocument();
     expect(screen.getByText("91%")).toBeInTheDocument();
-    expect(screen.getByText("(saturated)")).toBeInTheDocument();
+    expect(screen.getByText("(bão hòa)")).toBeInTheDocument();
     expect(screen.getByText("128")).toBeInTheDocument();
     expect(screen.getByText("500ms")).toBeInTheDocument();
 
-    const toggleButton = screen.getByRole("button", { name: /Toggle Status \(degraded\)/ });
+    const toggleButton = screen.getByRole("button", { name: /Đổi trạng thái \(degraded\)/ });
     fireEvent.click(toggleButton);
     expect(onToggleNodeStatus).toHaveBeenCalledWith("api-2");
+
+    act(() => {
+      useLocaleStore.getState().setLocale("en");
+    });
+
+    expect(
+      screen.getByRole("complementary", { name: "Inspector for API Node B (GC Pause)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Degraded")).toBeInTheDocument();
+    expect(screen.getByText("(saturated)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Toggle Status \(degraded\)/ })).toBeInTheDocument();
   });
 });
 
 describe("SearchInterface", () => {
-  it("calls onQueryChange when typing and clearing, and calls onDifficultyChange for difficulty filters", () => {
+  it("renders Vietnamese labels by default, triggers callbacks, and switches cleanly to English", () => {
     const onQueryChange = vi.fn();
     const onDifficultyChange = vi.fn();
 
@@ -206,8 +287,8 @@ describe("SearchInterface", () => {
       />,
     );
 
-    expect(screen.getByText("4 results")).toBeInTheDocument();
-    const searchInput = screen.getByRole("textbox", { name: "Search" });
+    expect(screen.getByText("4 kết quả")).toBeInTheDocument();
+    const searchInput = screen.getByRole("textbox", { name: "Tìm kiếm" });
     fireEvent.change(searchInput, { target: { value: "raft" } });
     expect(onQueryChange).toHaveBeenCalledWith("raft");
 
@@ -221,18 +302,40 @@ describe("SearchInterface", () => {
       />,
     );
 
-    expect(screen.getByText("1 result")).toBeInTheDocument();
-    const clearButton = screen.getByRole("button", { name: "Clear search query" });
+    expect(screen.getByText("1 kết quả")).toBeInTheDocument();
+    const clearButton = screen.getByRole("button", { name: "Xóa từ khóa tìm kiếm" });
     fireEvent.click(clearButton);
     expect(onQueryChange).toHaveBeenCalledWith("");
 
-    fireEvent.click(screen.getByRole("button", { name: "Beginner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cơ bản" }));
     expect(onDifficultyChange).toHaveBeenCalledWith("beginner");
 
-    fireEvent.click(screen.getByRole("button", { name: "Medium" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trung cấp" }));
     expect(onDifficultyChange).toHaveBeenCalledWith("intermediate");
 
-    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nâng cao" }));
     expect(onDifficultyChange).toHaveBeenCalledWith("advanced");
+
+    act(() => {
+      useLocaleStore.getState().setLocale("en");
+    });
+
+    expect(screen.getByText("1 result")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Search" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear search query" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Beginner" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Medium" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Advanced" })).toBeInTheDocument();
+
+    rerender(
+      <SearchInterface
+        query=""
+        onQueryChange={onQueryChange}
+        difficultyFilter="all"
+        onDifficultyChange={onDifficultyChange}
+        resultCount={4}
+      />,
+    );
+    expect(screen.getByText("4 results")).toBeInTheDocument();
   });
 });

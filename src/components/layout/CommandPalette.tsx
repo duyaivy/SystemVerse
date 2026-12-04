@@ -12,30 +12,26 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { TRACKS, LESSONS, LABS } from "@/content/fixtures/curriculum";
-import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { getLabs, getLessons, getTracks } from "@/content/fixtures/curriculumVi";
+import { getUiDictionary } from "@/content/i18n/ui";
+import { getFundamentalTracks } from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
+
+type CommandCategory = "Navigation" | "Tracks" | "Lessons" | "Labs";
 
 interface CommandItem {
   readonly id: string;
   readonly title: string;
-  readonly category: "Navigation" | "Tracks" | "Lessons" | "Labs";
+  readonly searchText: string;
+  readonly category: CommandCategory;
+  readonly categoryLabel: string;
   readonly href: string;
   readonly badge?: string;
   readonly subtitle?: string;
 }
-
-const STATIC_ROUTES: readonly CommandItem[] = [
-  { id: "nav-dash", title: "Dashboard", category: "Navigation", href: "/dashboard", badge: "Core" },
-  { id: "nav-learn", title: "Learn Curriculum", category: "Navigation", href: "/learn", badge: "Core" },
-  { id: "nav-labs", title: "Interactive Labs", category: "Navigation", href: "/labs", badge: "Simulation" },
-  { id: "nav-playground", title: "Architecture Playground", category: "Navigation", href: "/playground", badge: "Sandbox" },
-  { id: "nav-challenges", title: "Engineering Challenges", category: "Navigation", href: "/challenges", badge: "Practice" },
-  { id: "nav-chaos", title: "Chaos Engineering Lab", category: "Navigation", href: "/chaos", badge: "Practice" },
-  { id: "nav-interview", title: "Interview Prep Simulator", category: "Navigation", href: "/interview", badge: "Practice" },
-  { id: "nav-settings", title: "Platform Settings", category: "Navigation", href: "/settings", badge: "System" },
-];
 
 export interface CommandPaletteProps {
   readonly open?: boolean;
@@ -47,6 +43,8 @@ export function CommandPalette({
   onOpenChange: setControlledOpen,
 }: CommandPaletteProps): React.JSX.Element | null {
   const router = useRouter();
+  const locale = useLocale();
+  const ui = getUiDictionary(locale);
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [selectedIndex, setSelectedIndex] = React.useState(0);
@@ -94,82 +92,204 @@ export function CommandPalette({
     }
   }, [isOpen]);
 
-  // Build searchable items
+  const categoryLabels = React.useMemo<Record<CommandCategory, string>>(
+    () => ({
+      Navigation: tBi(locale, "Điều hướng", "Navigation"),
+      Tracks: tBi(locale, "Lộ trình", "Tracks"),
+      Lessons: tBi(locale, "Bài học", "Lessons"),
+      Labs: tBi(locale, "Phòng Lab", "Labs"),
+    }),
+    [locale],
+  );
+
+  const staticRoutes = React.useMemo<readonly CommandItem[]>(
+    () => [
+      {
+        id: "nav-dash",
+        title: tBi(locale, "Tổng quan", "Dashboard"),
+        searchText: "Tổng quan Dashboard Điều hướng Navigation",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/dashboard",
+        badge: ui.nav.groups.core,
+      },
+      {
+        id: "nav-learn",
+        title: tBi(locale, "Lộ trình học tập", "Learn Curriculum"),
+        searchText: "Lộ trình học tập Learn Curriculum Học tập",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/learn",
+        badge: ui.nav.groups.core,
+      },
+      {
+        id: "nav-labs",
+        title: tBi(locale, "Phòng Lab tương tác", "Interactive Labs"),
+        searchText: "Phòng Lab tương tác Interactive Labs Simulation Mô phỏng",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/labs",
+        badge: tBi(locale, "Mô phỏng", "Simulation"),
+      },
+      {
+        id: "nav-playground",
+        title: "Architecture Playground",
+        searchText: "Architecture Playground Sandbox Thử nghiệm",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/playground",
+        badge: tBi(locale, "Thử nghiệm", "Sandbox"),
+      },
+      {
+        id: "nav-challenges",
+        title: tBi(locale, "Thử thách kỹ thuật", "Engineering Challenges"),
+        searchText: "Thử thách kỹ thuật Engineering Challenges Practice Thực hành",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/challenges",
+        badge: ui.nav.groups.practice,
+      },
+      {
+        id: "nav-chaos",
+        title: "Chaos Engineering Lab",
+        searchText: "Chaos Engineering Lab Chaos Lab Practice Thực hành",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/chaos",
+        badge: ui.nav.groups.practice,
+      },
+      {
+        id: "nav-interview",
+        title: tBi(locale, "Mô phỏng phỏng vấn", "Interview Prep Simulator"),
+        searchText: "Mô phỏng phỏng vấn Interview Prep Simulator Phỏng vấn",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/interview",
+        badge: ui.nav.groups.practice,
+      },
+      {
+        id: "nav-settings",
+        title: tBi(locale, "Cài đặt nền tảng", "Platform Settings"),
+        searchText: "Cài đặt nền tảng Platform Settings System Hệ thống",
+        category: "Navigation",
+        categoryLabel: categoryLabels.Navigation,
+        href: "/settings",
+        badge: ui.nav.groups.system,
+      },
+    ],
+    [categoryLabels.Navigation, locale, ui],
+  );
+
+  // Build searchable items with bilingual searchText (VI + EN)
   const allItems = React.useMemo<readonly CommandItem[]>(() => {
-    const fundamentalTrackItems: CommandItem[] = FUNDAMENTAL_TRACKS.map((t) => ({
-      id: `f-track-${t.id}`,
-      title: `Track ${t.code}: ${t.title}`,
-      category: "Tracks",
-      href: `/learn/${t.slug}`,
-      badge: `${t.targetLessons} Labs`,
-      subtitle: t.description,
-    }));
+    const fTracksVi = getFundamentalTracks("vi");
+    const fTracksEn = getFundamentalTracks("en");
+    const fundamentalTrackItems: CommandItem[] = fTracksVi.map((tVi, idx) => {
+      const tEn = fTracksEn[idx] ?? tVi;
+      const active = locale === "vi" ? tVi : tEn;
+      return {
+        id: `f-track-${active.id}`,
+        title: `${tBi(locale, "Lộ trình", "Track")} ${active.code}: ${active.title}`,
+        searchText: `${active.code} ${tVi.title} ${tEn.title} ${tVi.description} ${tEn.description} Lộ trình Tracks`,
+        category: "Tracks",
+        categoryLabel: categoryLabels.Tracks,
+        href: `/learn/${active.slug}`,
+        badge: `${active.targetLessons} Labs`,
+        subtitle: active.description,
+      };
+    });
 
     const fundamentalLessonItems: CommandItem[] = FUNDAMENTAL_LESSON_NAV_INDEX.map((l) => ({
       id: `f-lesson-${l.id}`,
-      title: `#${String(l.number).padStart(2, "0")} ${l.title}`,
+      title: `#${String(l.number).padStart(2, "0")} ${locale === "vi" ? l.titleVi : l.title}`,
+      searchText: `#${String(l.number).padStart(2, "0")} ${l.titleVi} ${l.title} ${l.trackSlug} Bài học Lessons`,
       category: "Lessons",
+      categoryLabel: categoryLabels.Lessons,
       href: `/learn/${l.trackSlug}/${l.slug}`,
-      badge: `${l.estimatedMinutes}m`,
+      badge: `${l.estimatedMinutes}${tBi(locale, "p", "m")}`,
       subtitle: l.trackSlug,
     }));
 
-    const trackItems: CommandItem[] = TRACKS.map((t) => ({
-      id: `track-${t.id}`,
-      title: `${t.code}: ${t.title}`,
-      category: "Tracks",
-      href: `/learn/${t.slug}`,
-      badge: `${t.targetLabCount} Labs`,
-      subtitle: t.description,
-    }));
+    const tracksVi = getTracks("vi");
+    const tracksEn = getTracks("en");
+    const trackItems: CommandItem[] = tracksVi.map((tVi, idx) => {
+      const tEn = tracksEn[idx] ?? tVi;
+      const active = locale === "vi" ? tVi : tEn;
+      return {
+        id: `track-${active.id}`,
+        title: `${active.code}: ${active.title}`,
+        searchText: `${active.code} ${tVi.title} ${tEn.title} ${tVi.description} ${tEn.description} Lộ trình Tracks`,
+        category: "Tracks",
+        categoryLabel: categoryLabels.Tracks,
+        href: `/learn/${active.slug}`,
+        badge: `${active.targetLabCount} Labs`,
+        subtitle: active.description,
+      };
+    });
 
-    const lessonItems: CommandItem[] = LESSONS.map((l) => ({
-      id: `lesson-${l.slug}`,
-      title: l.title,
-      category: "Lessons",
-      href: `/learn/${l.trackSlug}/${l.slug}`,
-      badge: `${l.estimatedMinutes}m`,
-      subtitle: l.summary,
-    }));
+    const lessonsVi = getLessons("vi");
+    const lessonsEn = getLessons("en");
+    const lessonItems: CommandItem[] = lessonsVi.map((lVi, idx) => {
+      const lEn = lessonsEn[idx] ?? lVi;
+      const active = locale === "vi" ? lVi : lEn;
+      return {
+        id: `lesson-${active.slug}`,
+        title: active.title,
+        searchText: `${lVi.title} ${lEn.title} ${lVi.summary} ${lEn.summary} ${active.trackSlug} Bài học Lessons`,
+        category: "Lessons",
+        categoryLabel: categoryLabels.Lessons,
+        href: `/learn/${active.trackSlug}/${active.slug}`,
+        badge: `${active.estimatedMinutes}${tBi(locale, "p", "m")}`,
+        subtitle: active.summary,
+      };
+    });
 
-    const labItems: CommandItem[] = LABS.map((lb) => ({
-      id: `lab-${lb.slug}`,
-      title: lb.title,
-      category: "Labs",
-      href: `/labs/${lb.slug}`,
-      badge: lb.trackCode,
-      subtitle: lb.summary,
-    }));
+    const labsVi = getLabs("vi");
+    const labsEn = getLabs("en");
+    const labItems: CommandItem[] = labsVi.map((lbVi, idx) => {
+      const lbEn = labsEn[idx] ?? lbVi;
+      const active = locale === "vi" ? lbVi : lbEn;
+      return {
+        id: `lab-${active.slug}`,
+        title: active.title,
+        searchText: `${lbVi.title} ${lbEn.title} ${lbVi.summary} ${lbEn.summary} ${active.trackCode} Phòng Lab Labs`,
+        category: "Labs",
+        categoryLabel: categoryLabels.Labs,
+        href: `/labs/${active.slug}`,
+        badge: active.trackCode,
+        subtitle: active.summary,
+      };
+    });
 
     return [
-      ...STATIC_ROUTES,
+      ...staticRoutes,
       ...fundamentalTrackItems,
       ...fundamentalLessonItems,
       ...trackItems,
       ...lessonItems,
       ...labItems,
     ];
-  }, []);
+  }, [categoryLabels.Labs, categoryLabels.Lessons, categoryLabels.Tracks, locale, staticRoutes]);
 
   // Filter items
   const filteredItems = React.useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) {
-      // Default initial view: show static routes plus first few tracks
-      return STATIC_ROUTES;
+      return staticRoutes;
     }
 
     return allItems
       .filter((item) => {
         return (
           item.title.toLowerCase().includes(trimmed) ||
-          item.category.toLowerCase().includes(trimmed) ||
+          item.searchText.toLowerCase().includes(trimmed) ||
+          item.categoryLabel.toLowerCase().includes(trimmed) ||
           (item.subtitle && item.subtitle.toLowerCase().includes(trimmed)) ||
           (item.badge && item.badge.toLowerCase().includes(trimmed))
         );
       })
-      .slice(0, 24); // Limit results for performance and clean UI
-  }, [allItems, query]);
+      .slice(0, 24);
+  }, [allItems, query, staticRoutes]);
 
   // Reset selected index when filtered list changes
   React.useEffect(() => {
@@ -230,7 +350,7 @@ export function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Command Palette"
+      aria-label={tBi(locale, "Bảng lệnh", "Command Palette")}
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 px-4"
     >
       {/* Backdrop */}
@@ -251,7 +371,11 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search commands, curriculum, labs, lessons..."
+            placeholder={tBi(
+              locale,
+              "Tìm lệnh, lộ trình, phòng lab, bài học...",
+              "Search commands, curriculum, labs, lessons...",
+            )}
             className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             aria-autocomplete="list"
             aria-controls="command-palette-results"
@@ -261,7 +385,7 @@ export function CommandPalette({
               type="button"
               onClick={() => setQuery("")}
               className="text-muted-foreground hover:text-foreground text-xs p-1"
-              aria-label="Clear query"
+              aria-label={tBi(locale, "Xóa từ khóa", "Clear query")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -281,7 +405,16 @@ export function CommandPalette({
         >
           {filteredItems.length === 0 ? (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              No results found for &ldquo;<span className="text-foreground">{query}</span>&rdquo;
+              {locale === "vi" ? (
+                <>
+                  Không tìm thấy kết quả cho &ldquo;<span className="text-foreground">{query}</span>
+                  &rdquo;
+                </>
+              ) : (
+                <>
+                  No results found for &ldquo;<span className="text-foreground">{query}</span>&rdquo;
+                </>
+              )}
             </div>
           ) : (
             filteredItems.map((item, index) => {
@@ -313,6 +446,9 @@ export function CommandPalette({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden sm:inline text-[10px] text-muted-foreground">
+                      {item.categoryLabel}
+                    </span>
                     {item.badge && (
                       <Badge variant="muted" className="text-[10px] font-mono-tabular">
                         {item.badge}
@@ -331,10 +467,10 @@ export function CommandPalette({
         {/* Footer shortcuts */}
         <div className="flex items-center justify-between border-t border-border px-3 py-1.5 bg-surface-elevated/40 text-[10px] text-muted-foreground font-mono-tabular">
           <div className="flex items-center gap-2">
-            <span>↑↓ to navigate</span>
-            <span>↵ to select</span>
+            <span>{tBi(locale, "↑↓ để di chuyển", "↑↓ to navigate")}</span>
+            <span>{tBi(locale, "↵ để chọn", "↵ to select")}</span>
           </div>
-          <span>SystemVerse Search</span>
+          <span>{tBi(locale, "Tìm kiếm SystemVerse", "SystemVerse Search")}</span>
         </div>
       </div>
     </div>

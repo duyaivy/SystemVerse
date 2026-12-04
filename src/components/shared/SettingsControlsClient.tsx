@@ -6,10 +6,13 @@ import { Globe, MonitorCog, Moon, Sparkles, Sun } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SUPPORTED_LOCALES } from "@/lib/i18n";
+import { SUPPORTED_LOCALES, tBi } from "@/lib/i18n";
+import { useLocaleStore } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export function SettingsControlsClient(): React.JSX.Element {
+  const locale = useLocaleStore((s) => s.locale);
+  const setLocale = useLocaleStore((s) => s.setLocale);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   const [reducedMotionPreview, setReducedMotionPreview] = React.useState(false);
@@ -28,11 +31,14 @@ export function SettingsControlsClient(): React.JSX.Element {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sun className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>Theme &amp; Appearance</span>
+            <span>{tBi(locale, "Giao diện & Chủ đề", "Theme & Appearance")}</span>
           </CardTitle>
           <CardDescription>
-            Switch between Dark (default engineering console) and Light mode. Stored locally in your
-            browser.
+            {tBi(
+              locale,
+              "Chuyển đổi giữa Chế độ Tối (mặc định cho bảng điều khiển kỹ thuật) và Chế độ Sáng. Lưu cục bộ trên trình duyệt của bạn.",
+              "Switch between Dark (default engineering console) and Light mode. Stored locally in your browser.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
@@ -45,7 +51,7 @@ export function SettingsControlsClient(): React.JSX.Element {
             disabled={!mounted}
           >
             <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            Dark Mode
+            {tBi(locale, "Chế độ Tối", "Dark Mode")}
           </Button>
           <Button
             type="button"
@@ -56,10 +62,15 @@ export function SettingsControlsClient(): React.JSX.Element {
             disabled={!mounted}
           >
             <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-            Light Mode
+            {tBi(locale, "Chế độ Sáng", "Light Mode")}
           </Button>
           <span className="font-mono-tabular ml-auto text-[11px] text-muted-foreground">
-            Active: {mounted ? (currentTheme ?? "dark") : "initializing..."}
+            {tBi(locale, "Đang dùng:", "Active:")}{" "}
+            {mounted
+              ? currentTheme === "light"
+                ? tBi(locale, "Chế độ Sáng", "light")
+                : tBi(locale, "Chế độ Tối", "dark")
+              : tBi(locale, "đang khởi tạo...", "initializing...")}
           </span>
         </CardContent>
       </Card>
@@ -69,26 +80,45 @@ export function SettingsControlsClient(): React.JSX.Element {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MonitorCog className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>Workspace Preferences (Local Preview)</span>
+            <span>
+              {tBi(
+                locale,
+                "Tùy chọn không gian làm việc (Xem trước cục bộ)",
+                "Workspace Preferences (Local Preview)",
+              )}
+            </span>
           </CardTitle>
           <CardDescription>
-            Preview UI preferences locally. Persistence to PostgreSQL user profiles arrives in Phase
-            02.
+            {tBi(
+              locale,
+              "Xem trước các tùy chọn giao diện cục bộ. Đồng bộ hồ sơ người dùng với PostgreSQL đang được phát triển theo lộ trình.",
+              "Preview UI preferences locally. Persistence to PostgreSQL user profiles is part of the platform roadmap.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-background p-3">
             <div>
-              <div className="text-xs font-medium text-foreground">Reduced Motion Preference</div>
+              <div className="text-xs font-medium text-foreground">
+                {tBi(locale, "Giảm chuyển động (Reduced Motion)", "Reduced Motion Preference")}
+              </div>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Minimize transition animations and packet pulse effects in simulation views.
+                {tBi(
+                  locale,
+                  "Giảm thiểu hiệu ứng chuyển cảnh và xung gói tin trong chế độ mô phỏng.",
+                  "Minimize transition animations and packet pulse effects in simulation views.",
+                )}
               </p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={reducedMotionPreview}
-              aria-label="Toggle reduced motion preview"
+              aria-label={tBi(
+                locale,
+                "Bật/tắt chế độ giảm chuyển động",
+                "Toggle reduced motion preview",
+              )}
               onClick={() => setReducedMotionPreview((prev) => !prev)}
               className={cn(
                 "inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -108,16 +138,26 @@ export function SettingsControlsClient(): React.JSX.Element {
 
           <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-background p-3">
             <div>
-              <div className="text-xs font-medium text-foreground">Compact Telemetry Density</div>
+              <div className="text-xs font-medium text-foreground">
+                {tBi(locale, "Mật độ Telemetry thu gọn", "Compact Telemetry Density")}
+              </div>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Prefer tighter inspector spacing and denser tabular metric rows.
+                {tBi(
+                  locale,
+                  "Ưu tiên khoảng cách bảng kiểm tra gọn hơn và các hàng chỉ số dày đặc hơn.",
+                  "Prefer tighter inspector spacing and denser tabular metric rows.",
+                )}
               </p>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={compactDensityPreview}
-              aria-label="Toggle compact telemetry density preview"
+              aria-label={tBi(
+                locale,
+                "Bật/tắt mật độ telemetry thu gọn",
+                "Toggle compact telemetry density preview",
+              )}
               onClick={() => setCompactDensityPreview((prev) => !prev)}
               className={cn(
                 "inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -138,8 +178,11 @@ export function SettingsControlsClient(): React.JSX.Element {
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
             <span>
-              Phase 01 Note: Toggles above update local session state only; database profile sync
-              will be added in Phase 02.
+              {tBi(
+                locale,
+                "Lưu ý: Các nút gạt trên chỉ cập nhật trạng thái phiên cục bộ trên trình duyệt.",
+                "Note: Toggles above update local session state only.",
+              )}
             </span>
           </div>
         </CardContent>
@@ -150,37 +193,40 @@ export function SettingsControlsClient(): React.JSX.Element {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Globe className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>Language &amp; Localization</span>
+            <span>{tBi(locale, "Ngôn ngữ & Bản địa hóa", "Language & Localization")}</span>
           </CardTitle>
           <CardDescription>
-            English (en) is active. Curriculum and UI schemas are architected for Vietnamese (vi)
-            in Phase 10.
+            {tBi(
+              locale,
+              "Mặc định Tiếng Việt (vi) và cho phép chuyển đổi trực tiếp sang English (en) trên toàn bộ giao diện và bài học.",
+              "Vietnamese (vi) is default with live switching to English (en) across the UI and curriculum.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {SUPPORTED_LOCALES.map((locale) => {
-            const isActive = locale.status === "active";
+          {SUPPORTED_LOCALES.map((item) => {
+            const isActive = locale === item.code;
             return (
               <button
-                key={locale.code}
+                key={item.code}
                 type="button"
-                disabled={!isActive}
+                onClick={() => setLocale(item.code)}
                 aria-pressed={isActive}
                 className={cn(
-                  "flex items-center justify-between rounded-md border p-3 text-left text-xs transition-colors",
+                  "flex items-center justify-between rounded-md border p-3 text-left text-xs transition-colors cursor-pointer",
                   isActive
                     ? "border-accent bg-accent-muted/20 text-foreground"
-                    : "cursor-not-allowed border-border bg-background/60 text-muted-foreground opacity-70",
+                    : "border-border bg-background/60 text-muted-foreground hover:border-border-strong hover:text-foreground",
                 )}
               >
                 <div>
-                  <div className="font-medium">{locale.label}</div>
+                  <div className="font-medium">{item.label}</div>
                   <div className="font-mono-tabular text-[10px] text-muted-foreground">
-                    locale: {locale.code}
+                    locale: {item.code}
                   </div>
                 </div>
                 <Badge variant={isActive ? "success" : "muted"}>
-                  {isActive ? "Active" : "Phase 10"}
+                  {isActive ? tBi(locale, "Đang dùng", "Active") : tBi(locale, "Sẵn sàng", "Available")}
                 </Badge>
               </button>
             );

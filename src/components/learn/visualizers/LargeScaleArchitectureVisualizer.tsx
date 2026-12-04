@@ -31,6 +31,8 @@ import {
   type TenancyDataModel,
 } from "@/engine";
 import type { StepScenarioKey } from "@/content/schemas/lesson";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -62,6 +64,7 @@ function CdnEdgeCachingPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<CdnEdgeCacheModel | null>(null);
   if (!modelRef.current) modelRef.current = new CdnEdgeCacheModel();
 
@@ -85,10 +88,18 @@ function CdnEdgeCachingPanel({
         <div className="flex items-center gap-2">
           <Globe2 className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Global CDN &amp; Edge PoP Topology Simulator
+            {tBi(
+              locale,
+              "Mô phỏng Topo CDN Toàn cầu & Edge PoP",
+              "Global CDN & Edge PoP Topology Simulator",
+            )}
           </span>
           <Badge variant="muted" className="font-mono-tabular text-[10px]">
-            Clock t={snap.nowSec}s · TTL={snap.ttlSec}s · Origin v{snap.originVersion}
+            {tBi(
+              locale,
+              `Đồng hồ t=${snap.nowSec}s · TTL=${snap.ttlSec}s · Origin v${snap.originVersion}`,
+              `Clock t=${snap.nowSec}s · TTL=${snap.ttlSec}s · Origin v${snap.originVersion}`,
+            )}
           </Badge>
         </div>
 
@@ -104,7 +115,11 @@ function CdnEdgeCachingPanel({
             }}
           >
             <Shield className="h-3 w-3" />
-            Origin Shield: {snap.originShieldEnabled ? "ON" : "OFF"}
+            {tBi(
+              locale,
+              `Origin Shield: ${snap.originShieldEnabled ? "BẬT" : "TẮT"}`,
+              `Origin Shield: ${snap.originShieldEnabled ? "ON" : "OFF"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -116,7 +131,11 @@ function CdnEdgeCachingPanel({
               sync();
             }}
           >
-            Toggle TTL ({snap.ttlSec === 60 ? "20s" : "60s"})
+            {tBi(
+              locale,
+              `Đổi TTL (${snap.ttlSec === 60 ? "20s" : "60s"})`,
+              `Toggle TTL (${snap.ttlSec === 60 ? "20s" : "60s"})`,
+            )}
           </Button>
           <Button
             type="button"
@@ -141,7 +160,11 @@ function CdnEdgeCachingPanel({
               sync();
             }}
           >
-            Deploy Origin v{snap.originVersion + 1}
+            {tBi(
+              locale,
+              `Triển khai Origin v${snap.originVersion + 1}`,
+              `Deploy Origin v${snap.originVersion + 1}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -154,7 +177,7 @@ function CdnEdgeCachingPanel({
             }}
           >
             <Trash2 className="h-3 w-3" />
-            Purge {selectedAsset}
+            {tBi(locale, `Xóa cache ${selectedAsset}`, `Purge ${selectedAsset}`)}
           </Button>
           <Button
             type="button"
@@ -166,7 +189,7 @@ function CdnEdgeCachingPanel({
               sync();
             }}
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -174,31 +197,41 @@ function CdnEdgeCachingPanel({
       {/* Metrics summary strip */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Edge Hit Ratio</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Tỷ lệ Hit tại Edge", "Edge Hit Ratio")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-foreground">
             {hitRatioPct}% ({snap.totalHits}/{totalRequests})
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Origin Requests</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Request về Origin", "Origin Requests")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-warning">
             {snap.originRequests}
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Shield Hits</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Lượt Hit tại Shield", "Shield Hits")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-success">
             {snap.shieldHits}
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Last Outcome</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Kết quả gần nhất", "Last Outcome")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-foreground">
             {snap.lastOutcome ?? "—"}
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Last Latency</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Độ trễ gần nhất", "Last Latency")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-accent">
             {snap.lastLatencyMs} ms
           </div>
@@ -207,7 +240,9 @@ function CdnEdgeCachingPanel({
 
       {/* Asset Selector */}
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="text-muted-foreground font-medium">Target Asset Key:</span>
+        <span className="text-muted-foreground font-medium">
+          {tBi(locale, "Asset Key mục tiêu:", "Target Asset Key:")}
+        </span>
         {["/hero.webp", "/app.v1.js"].map((asset) => (
           <button
             key={asset}
@@ -249,7 +284,11 @@ function CdnEdgeCachingPanel({
                   variant={isFresh ? "success" : isExpired ? "warning" : "muted"}
                   className="text-[10px]"
                 >
-                  {isFresh ? `HIT v${entry!.version}` : isExpired ? "EXPIRED" : "COLD"}
+                  {isFresh
+                    ? `HIT v${entry!.version}`
+                    : isExpired
+                      ? tBi(locale, "HẾT HẠN", "EXPIRED")
+                      : tBi(locale, "LẠNH (COLD)", "COLD")}
                 </Badge>
               </div>
 
@@ -258,11 +297,21 @@ function CdnEdgeCachingPanel({
                   <>
                     <div>{selectedAsset} · origin v{entry.version}</div>
                     <div>
-                      expiresAt={entry.expiresAtSec}s ({Math.max(0, entry.expiresAtSec - snap.nowSec)}s left)
+                      {tBi(
+                        locale,
+                        `hết hạn=${entry.expiresAtSec}s (còn ${Math.max(0, entry.expiresAtSec - snap.nowSec)}s)`,
+                        `expiresAt=${entry.expiresAtSec}s (${Math.max(0, entry.expiresAtSec - snap.nowSec)}s left)`,
+                      )}
                     </div>
                   </>
                 ) : (
-                  <div>No cached copy of {selectedAsset}</div>
+                  <div>
+                    {tBi(
+                      locale,
+                      `Chưa có bản sao cache của ${selectedAsset}`,
+                      `No cached copy of ${selectedAsset}`,
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -280,7 +329,7 @@ function CdnEdgeCachingPanel({
                     sync();
                   }}
                 >
-                  Fetch from {pop.regionId}
+                  {tBi(locale, `Tải từ ${pop.regionId}`, `Fetch from ${pop.regionId}`)}
                 </Button>
               </div>
             </div>
@@ -290,9 +339,21 @@ function CdnEdgeCachingPanel({
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: Edge Hit & Origin Shield Verified"
-        pendingTitle="Challenge: Verify Edge Cache Hit + Origin Shield Collapse"
-        description="1) Request an asset twice in any region to trigger an Edge Cache HIT. 2) Enable Origin Shield, warm one region (or purge first), then request from a second cold region to record at least 1 Shield HIT."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã xác minh Edge Hit & Origin Shield",
+          "Challenge Complete: Edge Hit & Origin Shield Verified",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Xác minh Edge Cache Hit + Cơ chế gom request của Origin Shield",
+          "Challenge: Verify Edge Cache Hit + Origin Shield Collapse",
+        )}
+        description={tBi(
+          locale,
+          "1) Yêu cầu một asset hai lần ở bất kỳ vùng nào để kích hoạt Edge Cache HIT. 2) Bật Origin Shield, làm nóng một vùng (hoặc purge trước), sau đó gửi request từ một vùng lạnh thứ hai để ghi nhận ít nhất 1 Shield HIT.",
+          "1) Request an asset twice in any region to trigger an Edge Cache HIT. 2) Enable Origin Shield, warm one region (or purge first), then request from a second cold region to record at least 1 Shield HIT.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -311,6 +372,7 @@ function ObjectStorageMultipartPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<ObjectStorageModel | null>(null);
   if (!modelRef.current) modelRef.current = new ObjectStorageModel();
 
@@ -334,7 +396,11 @@ function ObjectStorageMultipartPanel({
         <div className="flex items-center gap-2">
           <HardDriveUpload className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Object Storage &amp; Multipart Upload Engine ({snap.bucketName})
+            {tBi(
+              locale,
+              `S3 / Object Storage & Cơ chế Multipart Upload (${snap.bucketName})`,
+              `S3 / Object Storage & Multipart Upload Engine (${snap.bucketName})`,
+            )}
           </span>
         </div>
 
@@ -349,7 +415,7 @@ function ObjectStorageMultipartPanel({
               sync();
             }}
           >
-            Initiate 4-Part Upload
+            {tBi(locale, "Khởi tạo Upload 4 phần", "Initiate 4-Part Upload")}
           </Button>
           <Button
             type="button"
@@ -374,15 +440,31 @@ function ObjectStorageMultipartPanel({
               sync();
             }}
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
 
       {/* Architectural distinction callout */}
       <div className="rounded border border-info/30 bg-info-muted/10 px-3 py-2 text-[11px] text-foreground">
-        <span className="font-semibold">Flat Namespace != POSIX Filesystem: </span>
-        Keys such as <code className="font-mono-tabular">backups/dump-4gb.tar.zst</code> are flat string keys — not OS directories. Objects are immutable per version: partial in-place byte overwrites (<code className="font-mono-tabular">pwrite</code>) and atomic directory <code className="font-mono-tabular">rename()</code> syscalls do not exist.
+        <span className="font-semibold">
+          {tBi(
+            locale,
+            "Namespace phẳng != Hệ thống tệp POSIX: ",
+            "Flat Namespace != POSIX Filesystem: ",
+          )}
+        </span>
+        {tBi(locale, "Các key như ", "Keys such as ")}
+        <code className="font-mono-tabular">backups/dump-4gb.tar.zst</code>
+        {tBi(
+          locale,
+          " là chuỗi key phẳng — không phải thư mục OS. Object là bất biến theo từng phiên bản: không có syscall ghi đè từng byte tại chỗ (",
+          " are flat string keys — not OS directories. Objects are immutable per version: partial in-place byte overwrites (",
+        )}
+        <code className="font-mono-tabular">pwrite</code>
+        {tBi(locale, ") hay đổi tên thư mục nguyên tử (", ") and atomic directory ")}
+        <code className="font-mono-tabular">rename()</code>
+        {tBi(locale, ").", ") syscalls do not exist.")}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -390,11 +472,15 @@ function ObjectStorageMultipartPanel({
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Staging Multipart Parts (Invisible to GET)
+              {tBi(
+                locale,
+                "Các phần Multipart đang chờ (Ẩn với GET)",
+                "Staging Multipart Parts (Invisible to GET)",
+              )}
             </span>
             <input
               type="text"
-              aria-label="Object key"
+              aria-label={tBi(locale, "Tên key Object", "Object key")}
               value={uploadKey}
               onChange={(e) => setUploadKey(e.target.value)}
               className="h-6 w-48 rounded border border-border bg-surface px-2 font-mono-tabular text-[11px] text-foreground"
@@ -403,7 +489,11 @@ function ObjectStorageMultipartPanel({
 
           {snap.parts.length === 0 ? (
             <p className="py-4 text-center text-[11px] text-muted-foreground">
-              Click <strong>Initiate 4-Part Upload</strong> to split a large payload into independently retryable chunks.
+              {tBi(
+                locale,
+                "Nhấn Khởi tạo Upload 4 phần để chia payload lớn thành các phần có thể thử lại độc lập.",
+                "Click Initiate 4-Part Upload to split a large payload into independently retryable chunks.",
+              )}
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -414,7 +504,11 @@ function ObjectStorageMultipartPanel({
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-mono-tabular text-xs font-semibold text-foreground">
-                      Part #{part.partNumber} ({part.sizeMb} MB)
+                      {tBi(
+                        locale,
+                        `Phần #${part.partNumber} (${part.sizeMb} MB)`,
+                        `Part #${part.partNumber} (${part.sizeMb} MB)`,
+                      )}
                     </span>
                     <Badge
                       variant={
@@ -426,7 +520,11 @@ function ObjectStorageMultipartPanel({
                       }
                       className="text-[10px]"
                     >
-                      {part.status}
+                      {part.status === "uploaded"
+                        ? tBi(locale, "đã tải lên", "uploaded")
+                        : part.status === "failed"
+                          ? tBi(locale, "thất bại", "failed")
+                          : tBi(locale, "đang chờ", "pending")}
                     </Badge>
                     {part.etag && (
                       <span className="font-mono-tabular text-[10px] text-muted-foreground">
@@ -445,7 +543,7 @@ function ObjectStorageMultipartPanel({
                         sync();
                       }}
                     >
-                      Upload
+                      {tBi(locale, "Tải lên", "Upload")}
                     </Button>
                     <Button
                       type="button"
@@ -457,7 +555,7 @@ function ObjectStorageMultipartPanel({
                         sync();
                       }}
                     >
-                      Drop
+                      {tBi(locale, "Làm rớt", "Drop")}
                     </Button>
                   </div>
                 </div>
@@ -469,8 +567,16 @@ function ObjectStorageMultipartPanel({
         {/* Committed Bucket Objects */}
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Committed Readable Objects ({snap.objects.length})</span>
-            <span>Read-After-Write Consistent</span>
+            <span>
+              {tBi(
+                locale,
+                `Object đã commit có thể đọc (${snap.objects.length})`,
+                `Committed Readable Objects (${snap.objects.length})`,
+              )}
+            </span>
+            <span>
+              {tBi(locale, "Nhất quán Đọc-sau-Ghi", "Read-After-Write Consistent")}
+            </span>
           </div>
           <div className="space-y-1.5">
             {snap.objects.map((obj) => (
@@ -487,7 +593,7 @@ function ObjectStorageMultipartPanel({
                   </div>
                 </div>
                 <Badge variant="muted" className="text-[10px]">
-                  Flat Key
+                  {tBi(locale, "Key phẳng", "Flat Key")}
                 </Badge>
               </div>
             ))}
@@ -497,9 +603,21 @@ function ObjectStorageMultipartPanel({
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: Fault-Tolerant Multipart Commit Observed"
-        pendingTitle="Challenge: Recover from a Dropped Part & Atomically Commit"
-        description="Initiate a multipart upload, simulate a network Drop on one part, retry uploading ONLY that failed part, then upload remaining parts and execute CompleteMultipartUpload."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã quan sát Commit Multipart chịu lỗi",
+          "Challenge Complete: Fault-Tolerant Multipart Commit Observed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Khôi phục từ một phần bị rớt & Commit nguyên tử",
+          "Challenge: Recover from a Dropped Part & Atomically Commit",
+        )}
+        description={tBi(
+          locale,
+          "Khởi tạo multipart upload, mô phỏng Làm rớt mạng trên một phần, thử tải lại CHỈ phần bị lỗi đó, sau đó tải nốt các phần còn lại và thực thi CompleteMultipartUpload.",
+          "Initiate a multipart upload, simulate a network Drop on one part, retry uploading ONLY that failed part, then upload remaining parts and execute CompleteMultipartUpload.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -518,6 +636,7 @@ function InvertedIndexSearchPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<InvertedIndexSearchModel | null>(null);
   if (!modelRef.current) modelRef.current = new InvertedIndexSearchModel();
 
@@ -555,10 +674,18 @@ function InvertedIndexSearchPanel({
         <div className="flex items-center gap-2">
           <FileSearch className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Inverted Index &amp; Sharded Scatter-Gather Search
+            {tBi(
+              locale,
+              "Chỉ mục đảo (Inverted Index) & Tìm kiếm Scatter-Gather phân mảnh",
+              "Inverted Index & Sharded Scatter-Gather Search",
+            )}
           </span>
           <Badge variant="muted" className="font-mono-tabular text-[10px]">
-            {snap.docs.length} docs · {snap.postingEntries.length} indexed terms · 2 shards
+            {tBi(
+              locale,
+              `${snap.docs.length} tài liệu · ${snap.postingEntries.length} từ khóa · 2 shard`,
+              `${snap.docs.length} docs · ${snap.postingEntries.length} indexed terms · 2 shards`,
+            )}
           </Badge>
         </div>
 
@@ -575,7 +702,7 @@ function InvertedIndexSearchPanel({
             setSawOr(false);
           }}
         >
-          Reset Corpus
+          {tBi(locale, "Đặt lại kho tài liệu", "Reset Corpus")}
         </Button>
       </div>
 
@@ -583,12 +710,16 @@ function InvertedIndexSearchPanel({
       <div className="grid gap-2.5 md:grid-cols-2">
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="text-[11px] font-semibold text-foreground">
-            1. Write Pipeline: Tokenize &amp; Index Document
+            {tBi(
+              locale,
+              "1. Luồng ghi: Tách từ (Tokenize) & Đánh chỉ mục tài liệu",
+              "1. Write Pipeline: Tokenize & Index Document",
+            )}
           </div>
           <div className="flex gap-1.5">
             <input
               type="text"
-              aria-label="Document title to index"
+              aria-label={tBi(locale, "Tiêu đề tài liệu cần đánh chỉ mục", "Document title to index")}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               className="h-7 flex-1 rounded border border-border bg-surface px-2 text-xs text-foreground"
@@ -606,11 +737,13 @@ function InvertedIndexSearchPanel({
                 checkChallenge(true, sawAnd, sawOr);
               }}
             >
-              Index Doc
+              {tBi(locale, "Đánh chỉ mục", "Index Doc")}
             </Button>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[10px]">
-            <span className="text-muted-foreground">Corpus ({snap.docs.length}):</span>
+            <span className="text-muted-foreground">
+              {tBi(locale, `Kho tài liệu (${snap.docs.length}):`, `Corpus (${snap.docs.length}):`)}
+            </span>
             {snap.docs.map((d) => (
               <Badge key={d.docId} variant="muted" className="font-mono-tabular text-[10px]">
                 {d.docId} ({d.shard})
@@ -622,7 +755,11 @@ function InvertedIndexSearchPanel({
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-foreground">
-              2. Read Pipeline: Scatter-Gather TF-IDF Query
+              {tBi(
+                locale,
+                "2. Luồng đọc: Truy vấn TF-IDF Scatter-Gather",
+                "2. Read Pipeline: Scatter-Gather TF-IDF Query",
+              )}
             </span>
             <div className="flex items-center gap-1">
               {(["AND", "OR"] as const).map((op) => (
@@ -648,7 +785,7 @@ function InvertedIndexSearchPanel({
           <div className="flex gap-1.5">
             <input
               type="text"
-              aria-label="Search query"
+              aria-label={tBi(locale, "Truy vấn tìm kiếm", "Search query")}
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               className="h-7 flex-1 rounded border border-border bg-surface px-2 text-xs text-foreground"
@@ -661,7 +798,7 @@ function InvertedIndexSearchPanel({
               onClick={() => runSearch(queryText, operator)}
             >
               <Search className="h-3 w-3" />
-              Search
+              {tBi(locale, "Tìm kiếm", "Search")}
             </Button>
           </div>
           <div className="flex flex-wrap gap-1 text-[10px]">
@@ -686,14 +823,24 @@ function InvertedIndexSearchPanel({
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Coordinator Ranked Hits ({snap.lastHits.length})</span>
+            <span>
+              {tBi(
+                locale,
+                `Kết quả xếp hạng từ Coordinator (${snap.lastHits.length})`,
+                `Coordinator Ranked Hits (${snap.lastHits.length})`,
+              )}
+            </span>
             <span className="font-mono-tabular">
               tokens=[{snap.lastQueryTokens.join(", ")}]
             </span>
           </div>
           {snap.lastHits.length === 0 ? (
             <p className="py-3 text-[11px] text-muted-foreground">
-              Run a search above to intersect shard posting lists and rank by TF-IDF score.
+              {tBi(
+                locale,
+                "Chạy tìm kiếm phía trên để giao các danh sách posting từ các shard và xếp hạng theo điểm TF-IDF.",
+                "Run a search above to intersect shard posting lists and rank by TF-IDF score.",
+              )}
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -707,7 +854,7 @@ function InvertedIndexSearchPanel({
                       #{idx + 1} {hit.title}
                     </div>
                     <div className="font-mono-tabular text-[10px] text-muted-foreground">
-                      {hit.docId} · {hit.shard} · matched: [{hit.matchedTerms.join(", ")}]
+                      {hit.docId} · {hit.shard} · {tBi(locale, "khớp:", "matched:")} [{hit.matchedTerms.join(", ")}]
                     </div>
                   </div>
                   <Badge variant="success" className="font-mono-tabular text-[10px]">
@@ -721,7 +868,11 @@ function InvertedIndexSearchPanel({
 
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-1.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Inverted Index Posting Lists (Term → Docs)
+            {tBi(
+              locale,
+              "Danh sách Posting của Inverted Index (Từ khóa → Tài liệu)",
+              "Inverted Index Posting Lists (Term → Docs)",
+            )}
           </div>
           <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
             {snap.postingEntries.map((entry) => {
@@ -751,9 +902,21 @@ function InvertedIndexSearchPanel({
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: Write Tokenization + AND/OR Scatter-Gather Verified"
-        pendingTitle="Challenge: Index a New Document & Compare AND vs OR Recall"
-        description="Index a document into the corpus, then execute both an AND query and an OR query to compare posting-list intersection precision vs union recall."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã xác minh Tách từ khi ghi + Scatter-Gather AND/OR",
+          "Challenge Complete: Write Tokenization + AND/OR Scatter-Gather Verified",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Đánh chỉ mục một tài liệu mới & So sánh độ phủ AND vs OR",
+          "Challenge: Index a New Document & Compare AND vs OR Recall",
+        )}
+        description={tBi(
+          locale,
+          "Đánh chỉ mục một tài liệu mới vào kho dữ liệu, sau đó thực thi cả truy vấn AND lẫn truy vấn OR để so sánh độ chính xác phép giao (intersection) với độ phủ phép hợp (union) trên posting list.",
+          "Index a document into the corpus, then execute both an AND query and an OR query to compare posting-list intersection precision vs union recall.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -772,6 +935,7 @@ function WebCrawlerPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<WebCrawlerModel | null>(null);
   if (!modelRef.current) modelRef.current = new WebCrawlerModel();
 
@@ -824,14 +988,22 @@ function WebCrawlerPanel({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface overflow-hidden">
       <SharedSimulationControls
-        title="Web Crawler URL Frontier & Politeness Scheduler"
-        timeLabel={`Crawled ${snap.crawledCount}/${snap.maxCrawlBudget}`}
+        title={tBi(
+          locale,
+          "Hàng đợi URL Frontier & Bộ lập lịch lịch sự (Politeness) cho Web Crawler",
+          "Web Crawler URL Frontier & Politeness Scheduler",
+        )}
+        timeLabel={tBi(
+          locale,
+          `Đã thu thập ${snap.crawledCount}/${snap.maxCrawlBudget}`,
+          `Crawled ${snap.crawledCount}/${snap.maxCrawlBudget}`,
+        )}
         playing={playing}
         speed={speed}
         healthBadge={
           snap.skippedTraps > 0
-            ? { label: "Trap Guard Active", tone: "healthy" }
-            : { label: "Frontier Queued", tone: "degraded" }
+            ? { label: tBi(locale, "Đã kích hoạt Chặn Bẫy", "Trap Guard Active"), tone: "healthy" }
+            : { label: tBi(locale, "Frontier đang chờ", "Frontier Queued"), tone: "degraded" }
         }
         onTogglePlay={() => setPlaying((p) => !p)}
         onStep={step}
@@ -847,31 +1019,41 @@ function WebCrawlerPanel({
         {/* Metrics strip */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-            <div className="text-[10px] text-muted-foreground">Pages Crawled</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Trang đã thu thập", "Pages Crawled")}
+            </div>
             <div className="font-mono-tabular text-sm font-semibold text-success">
               {snap.crawledCount} / {snap.maxCrawlBudget}
             </div>
           </div>
           <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-            <div className="text-[10px] text-muted-foreground">Politeness Deferred</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Hoãn do Politeness", "Politeness Deferred")}
+            </div>
             <div className="font-mono-tabular text-sm font-semibold text-warning">
               {snap.deferredPoliteness}
             </div>
           </div>
           <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-            <div className="text-[10px] text-muted-foreground">Dedup Skipped</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Bỏ qua trùng lặp", "Dedup Skipped")}
+            </div>
             <div className="font-mono-tabular text-sm font-semibold text-foreground">
               {snap.skippedDuplicates}
             </div>
           </div>
           <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-            <div className="text-[10px] text-muted-foreground">robots.txt Blocked</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Bị robots.txt chặn", "robots.txt Blocked")}
+            </div>
             <div className="font-mono-tabular text-sm font-semibold text-warning">
               {snap.skippedRobots}
             </div>
           </div>
           <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-            <div className="text-[10px] text-muted-foreground">Traps Dropped</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Bẫy vô hạn đã loại", "Traps Dropped")}
+            </div>
             <div className="font-mono-tabular text-sm font-semibold text-danger">
               {snap.skippedTraps}
             </div>
@@ -882,7 +1064,7 @@ function WebCrawlerPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             type="text"
-            aria-label="URL to enqueue"
+            aria-label={tBi(locale, "URL cần đưa vào hàng đợi", "URL to enqueue")}
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
             className="h-7 min-w-[240px] flex-1 rounded border border-border bg-background px-2 font-mono-tabular text-xs text-foreground"
@@ -898,7 +1080,7 @@ function WebCrawlerPanel({
             }}
           >
             <RefreshCw className="h-3 w-3" />
-            Enqueue URL
+            {tBi(locale, "Đưa URL vào hàng đợi", "Enqueue URL")}
           </Button>
           <Button
             type="button"
@@ -913,19 +1095,35 @@ function WebCrawlerPanel({
               sync();
             }}
           >
-            Inject Infinite Trap URL
+            {tBi(locale, "Chèn URL bẫy vô hạn", "Inject Infinite Trap URL")}
           </Button>
         </div>
 
         {/* Frontier Queue Preview */}
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Active URL Frontier Queue ({snap.frontierLength} remaining)</span>
-            <span>Politeness cooldown: 2 steps / host</span>
+            <span>
+              {tBi(
+                locale,
+                `Hàng đợi URL Frontier đang hoạt động (còn ${snap.frontierLength})`,
+                `Active URL Frontier Queue (${snap.frontierLength} remaining)`,
+              )}
+            </span>
+            <span>
+              {tBi(
+                locale,
+                "Thời gian nghỉ Politeness: 2 bước / host",
+                "Politeness cooldown: 2 steps / host",
+              )}
+            </span>
           </div>
           {snap.frontierPreview.length === 0 ? (
             <p className="text-[11px] text-muted-foreground">
-              Frontier empty. Reset or enqueue additional URLs.
+              {tBi(
+                locale,
+                "Frontier đang trống. Đặt lại hoặc thêm URL mới.",
+                "Frontier empty. Reset or enqueue additional URLs.",
+              )}
             </p>
           ) : (
             <div className="space-y-1">
@@ -953,9 +1151,21 @@ function WebCrawlerPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Challenge Complete: Politeness, Dedup, robots.txt & Trap Guard Verified"
-          pendingTitle="Challenge: Step Through the Frontier to Observe All 4 Crawler Guards"
-          description="Press Play or Step until the frontier exercises per-host politeness deferral, robots.txt disallow filtering, seen-URL deduplication, and crawler-trap rejection."
+          passedTitle={tBi(
+            locale,
+            "Hoàn thành thử thách: Đã xác minh Politeness, Khử trùng, robots.txt & Chặn Bẫy",
+            "Challenge Complete: Politeness, Dedup, robots.txt & Trap Guard Verified",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Chạy từng bước Frontier để quan sát đủ 4 lớp bảo vệ của Crawler",
+            "Challenge: Step Through the Frontier to Observe All 4 Crawler Guards",
+          )}
+          description={tBi(
+            locale,
+            "Nhấn Chạy hoặc Bước cho tới khi frontier đi qua đủ: hoãn theo politeness mỗi host, lọc chặn bởi robots.txt, khử trùng URL đã thấy, và loại bỏ URL bẫy vô hạn.",
+            "Press Play or Step until the frontier exercises per-host politeness deferral, robots.txt disallow filtering, seen-URL deduplication, and crawler-trap rejection.",
+          )}
         />
 
         <SimulationEventLogPanel logs={snap.logs} />
@@ -975,6 +1185,7 @@ function RealtimeStreamingPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<RealtimeStreamingModel | null>(null);
   if (!modelRef.current) modelRef.current = new RealtimeStreamingModel();
 
@@ -1010,16 +1221,26 @@ function RealtimeStreamingPanel({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface overflow-hidden">
       <SharedSimulationControls
-        title="Partitioned Event Stream & Consumer Group Lag"
-        timeLabel={`Total Lag ${snap.totalLag}`}
+        title={tBi(
+          locale,
+          "Luồng sự kiện phân mảnh (Partitioned Stream) & Độ trễ Consumer Group",
+          "Partitioned Event Stream & Consumer Group Lag",
+        )}
+        timeLabel={tBi(locale, `Tổng Lag ${snap.totalLag}`, `Total Lag ${snap.totalLag}`)}
         playing={playing}
         speed={speed}
         healthBadge={
           snap.totalLag >= 4
-            ? { label: `Lag Alert (${snap.totalLag})`, tone: "critical" }
+            ? {
+                label: tBi(locale, `Cảnh báo Lag (${snap.totalLag})`, `Lag Alert (${snap.totalLag})`),
+                tone: "critical",
+              }
             : snap.totalLag > 0
-              ? { label: `Draining (${snap.totalLag})`, tone: "degraded" }
-              : { label: "Caught Up", tone: "healthy" }
+              ? {
+                  label: tBi(locale, `Đang xả (${snap.totalLag})`, `Draining (${snap.totalLag})`),
+                  tone: "degraded",
+                }
+              : { label: tBi(locale, "Đã bắt kịp", "Caught Up"), tone: "healthy" }
         }
         onTogglePlay={() => setPlaying((p) => !p)}
         onStep={step}
@@ -1036,7 +1257,9 @@ function RealtimeStreamingPanel({
         {/* Controls strip */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Consumers:</span>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {tBi(locale, "Số Consumer:", "Consumers:")}
+            </span>
             {([1, 2, 3] as const).map((cnt) => (
               <Button
                 key={cnt}
@@ -1049,7 +1272,7 @@ function RealtimeStreamingPanel({
                   sync();
                 }}
               >
-                {cnt} Consumer{cnt > 1 ? "s" : ""}
+                {tBi(locale, `${cnt} Consumer`, `${cnt} Consumer${cnt > 1 ? "s" : ""}`)}
               </Button>
             ))}
           </div>
@@ -1066,7 +1289,7 @@ function RealtimeStreamingPanel({
               }}
             >
               <Activity className="h-3 w-3" />
-              Produce Multi-Key Burst
+              {tBi(locale, "Phát burst đa khóa", "Produce Multi-Key Burst")}
             </Button>
             <Button
               type="button"
@@ -1078,7 +1301,7 @@ function RealtimeStreamingPanel({
                 sync();
               }}
             >
-              Produce Keyed (acct-101)
+              {tBi(locale, "Phát theo khóa (acct-101)", "Produce Keyed (acct-101)")}
             </Button>
             <Button
               type="button"
@@ -1090,7 +1313,9 @@ function RealtimeStreamingPanel({
                 sync();
               }}
             >
-              {snap.slowPartitionIdx === 0 ? "Unstall Partition-0" : "Stall Consumer on P0"}
+              {snap.slowPartitionIdx === 0
+                ? tBi(locale, "Gỡ nghẽn Partition-0", "Unstall Partition-0")
+                : tBi(locale, "Làm nghẽn Consumer trên P0", "Stall Consumer on P0")}
             </Button>
           </div>
         </div>
@@ -1108,7 +1333,7 @@ function RealtimeStreamingPanel({
                     Partition-{p.partitionId}
                   </div>
                   <div className="font-mono-tabular text-[10px] text-muted-foreground">
-                    Owner: {p.assignedConsumerId}
+                    {tBi(locale, "Phụ trách:", "Owner:")} {p.assignedConsumerId}
                   </div>
                 </div>
                 <Badge
@@ -1126,7 +1351,9 @@ function RealtimeStreamingPanel({
 
               <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
                 {p.records.length === 0 ? (
-                  <p className="py-2 text-center text-[10px] text-muted-foreground">Empty</p>
+                  <p className="py-2 text-center text-[10px] text-muted-foreground">
+                    {tBi(locale, "Trống", "Empty")}
+                  </p>
                 ) : (
                   p.records.map((rec) => {
                     const consumed = rec.offset < p.committedOffset;
@@ -1155,9 +1382,21 @@ function RealtimeStreamingPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Challenge Complete: Consumer Rebalance & Partition Lag Verified"
-          pendingTitle="Challenge: Trigger Consumer Group Rebalance & Observe Consumer Lag"
-          description="1) Rebalance the Consumer Group size (1, 2, or 3 consumers). 2) Produce a burst (or stall P0) so lag reaches >= 2 and inspect how per-key order holds only inside each partition."
+          passedTitle={tBi(
+            locale,
+            "Hoàn thành thử thách: Đã xác minh Rebalance Consumer & Lag theo Partition",
+            "Challenge Complete: Consumer Rebalance & Partition Lag Verified",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Kích hoạt Rebalance Consumer Group & Quan sát Consumer Lag",
+            "Challenge: Trigger Consumer Group Rebalance & Observe Consumer Lag",
+          )}
+          description={tBi(
+            locale,
+            "1) Thay đổi kích thước Consumer Group (1, 2 hoặc 3 consumer) để kích hoạt rebalance. 2) Phát một burst (hoặc làm nghẽn P0) để tổng lag >= 2 và kiểm tra thứ tự theo khóa chỉ được đảm bảo bên trong từng partition.",
+            "1) Rebalance the Consumer Group size (1, 2, or 3 consumers). 2) Produce a burst (or stall P0) so lag reaches >= 2 and inspect how per-key order holds only inside each partition.",
+          )}
         />
 
         <SimulationEventLogPanel logs={snap.logs} />
@@ -1177,6 +1416,7 @@ function MultiRegionPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<MultiRegionArchitectureModel | null>(null);
   if (!modelRef.current) modelRef.current = new MultiRegionArchitectureModel();
 
@@ -1196,10 +1436,18 @@ function MultiRegionPanel({
         <div className="flex items-center gap-2">
           <Globe2 className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Multi-Region Replication, Geo-Routing &amp; Failover Map
+            {tBi(
+              locale,
+              "Bản đồ Nhân bản Đa vùng, Định tuyến Geo & Chuyển đổi dự phòng (Failover)",
+              "Multi-Region Replication, Geo-Routing & Failover Map",
+            )}
           </span>
           <Badge variant="muted" className="font-mono-tabular text-[10px]">
-            Latest v{snap.latestVersion} · Primary: {snap.primaryRegion}
+            {tBi(
+              locale,
+              `Mới nhất v${snap.latestVersion} · Chính: ${snap.primaryRegion}`,
+              `Latest v${snap.latestVersion} · Primary: ${snap.primaryRegion}`,
+            )}
           </Badge>
         </div>
 
@@ -1229,7 +1477,7 @@ function MultiRegionPanel({
               sync();
             }}
           >
-            Sync Async Replication
+            {tBi(locale, "Đồng bộ hóa nhân bản bất đồng bộ", "Sync Async Replication")}
           </Button>
           <Button
             type="button"
@@ -1241,7 +1489,7 @@ function MultiRegionPanel({
               sync();
             }}
           >
-            Toggle Primary Outage
+            {tBi(locale, "Bật/Tắt sập vùng chính", "Toggle Primary Outage")}
           </Button>
           <Button
             type="button"
@@ -1253,7 +1501,7 @@ function MultiRegionPanel({
               sync();
             }}
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1278,7 +1526,7 @@ function MultiRegionPanel({
                 </div>
               </div>
               <Badge variant={reg.healthy ? "success" : "danger"} className="text-[10px]">
-                {reg.healthy ? `v${reg.dataVersion}` : "OUTAGE"}
+                {reg.healthy ? `v${reg.dataVersion}` : tBi(locale, "SẬP KẾT NỐI", "OUTAGE")}
               </Badge>
             </div>
 
@@ -1306,7 +1554,7 @@ function MultiRegionPanel({
                   sync();
                 }}
               >
-                Write
+                {tBi(locale, "Ghi (Write)", "Write")}
               </Button>
               {snap.topology === "active_passive" &&
                 reg.regionId !== snap.primaryRegion &&
@@ -1321,7 +1569,7 @@ function MultiRegionPanel({
                       sync();
                     }}
                   >
-                    Promote Failover
+                    {tBi(locale, "Thăng cấp Failover", "Promote Failover")}
                   </Button>
                 )}
             </div>
@@ -1331,9 +1579,21 @@ function MultiRegionPanel({
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: Write-Write Conflict & Regional Failover Observed"
-        pendingTitle="Challenge: Compare Active-Active Conflicts vs Active-Passive Failover"
-        description="1) In Active-Active mode, send concurrent Writes from US-East and EU-West before syncing to trigger a Write-Write Conflict. 2) Switch to Active-Passive, toggle Primary Outage, and Promote EU-West Failover."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã quan sát Xung đột Ghi-Ghi & Failover Đa vùng",
+          "Challenge Complete: Write-Write Conflict & Regional Failover Observed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: So sánh Xung đột Active-Active vs Failover Active-Passive",
+          "Challenge: Compare Active-Active Conflicts vs Active-Passive Failover",
+        )}
+        description={tBi(
+          locale,
+          "1) Ở chế độ Active-Active, gửi lệnh Ghi đồng thời từ US-East và EU-West trước khi đồng bộ để tạo Xung đột Ghi-Ghi. 2) Chuyển sang Active-Passive, bật Sập vùng chính và Thăng cấp Failover cho EU-West.",
+          "1) In Active-Active mode, send concurrent Writes from US-East and EU-West before syncing to trigger a Write-Write Conflict. 2) Switch to Active-Passive, toggle Primary Outage, and Promote EU-West Failover.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -1345,6 +1605,50 @@ function MultiRegionPanel({
 // 7. Disaster Recovery, RPO & RTO Panel (Lesson 95)
 // ============================================================================
 
+function getLocalizedDrTierCopy(
+  tierId: DrTierId,
+  locale: "vi" | "en",
+): { readonly label: string; readonly summary: string } {
+  switch (tierId) {
+    case "backup_restore":
+      return {
+        label: "Backup & Restore",
+        summary: tBi(
+          locale,
+          "Snapshot định kỳ sang object storage liên vùng; khởi tạo lạnh khi có sự cố.",
+          "Periodic snapshots to cross-region object storage; cold spin-up after outage.",
+        ),
+      };
+    case "pilot_light":
+      return {
+        label: "Pilot Light",
+        summary: tBi(
+          locale,
+          "DB lõi nhân bản liên tục; lớp compute phi trạng thái chỉ scale lên khi có thảm họa.",
+          "Core DB replicates continuously; stateless compute scales up only during disaster.",
+        ),
+      };
+    case "warm_standby":
+      return {
+        label: "Warm Standby",
+        summary: tBi(
+          locale,
+          "Bản ứng dụng thu nhỏ chạy sẵn + replica liên tục sẵn sàng scale và chuyển DNS nhanh.",
+          "Scaled-down live app + continuous replica ready to scale up & flip DNS fast.",
+        ),
+      };
+    case "active_active":
+      return {
+        label: tBi(locale, "Đa điểm Active-Active", "Multi-Site Active-Active"),
+        summary: tBi(
+          locale,
+          "Mọi vùng đều chủ động phục vụ tải production đồng bộ / gần đồng bộ.",
+          "All regions actively serve production load synchronously/near-sync.",
+        ),
+      };
+  }
+}
+
 function DisasterRecoveryPanel({
   challengePassed,
   onChallengePassed,
@@ -1352,6 +1656,7 @@ function DisasterRecoveryPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<DisasterRecoveryModel | null>(null);
   if (!modelRef.current) modelRef.current = new DisasterRecoveryModel();
 
@@ -1380,7 +1685,11 @@ function DisasterRecoveryPanel({
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Disaster Recovery Tier Planner (RPO Time Loss vs RTO Downtime vs Cost)
+            {tBi(
+              locale,
+              "Bộ hoạch định Cấp độ Phục hồi Thảm họa (RPO Mất dữ liệu vs RTO Thời gian ngừng vs Chi phí)",
+              "Disaster Recovery Tier Planner (RPO Time Loss vs RTO Downtime vs Cost)",
+            )}
           </span>
         </div>
 
@@ -1395,7 +1704,7 @@ function DisasterRecoveryPanel({
               sync(true);
             }}
           >
-            Simulate Region Disaster Drill
+            {tBi(locale, "Diễn tập thảm họa sập vùng", "Simulate Region Disaster Drill")}
           </Button>
           <Button
             type="button"
@@ -1408,18 +1717,44 @@ function DisasterRecoveryPanel({
               setSnap(modelRef.current!.getSnapshot());
             }}
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
 
       {/* Business SLO Target Presets */}
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="font-medium text-muted-foreground">Business SLO Target:</span>
+        <span className="font-medium text-muted-foreground">
+          {tBi(locale, "Mục tiêu SLO nghiệp vụ:", "Business SLO Target:")}
+        </span>
         {[
-          { label: "Strict FinTech (RPO<=1m, RTO<=10m)", rpo: 1, rto: 10 },
-          { label: "Standard SaaS (RPO<=5m, RTO<=15m)", rpo: 5, rto: 15 },
-          { label: "Archive App (RPO<=60m, RTO<=240m)", rpo: 60, rto: 240 },
+          {
+            label: tBi(
+              locale,
+              "FinTech nghiêm ngặt (RPO<=1m, RTO<=10m)",
+              "Strict FinTech (RPO<=1m, RTO<=10m)",
+            ),
+            rpo: 1,
+            rto: 10,
+          },
+          {
+            label: tBi(
+              locale,
+              "SaaS tiêu chuẩn (RPO<=5m, RTO<=15m)",
+              "Standard SaaS (RPO<=5m, RTO<=15m)",
+            ),
+            rpo: 5,
+            rto: 15,
+          },
+          {
+            label: tBi(
+              locale,
+              "Ứng dụng lưu trữ (RPO<=60m, RTO<=240m)",
+              "Archive App (RPO<=60m, RTO<=240m)",
+            ),
+            rpo: 60,
+            rto: 240,
+          },
         ].map((preset) => (
           <button
             key={preset.label}
@@ -1444,6 +1779,7 @@ function DisasterRecoveryPanel({
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {(Object.keys(DR_TIERS) as DrTierId[]).map((tierId) => {
           const tier = DR_TIERS[tierId];
+          const localized = getLocalizedDrTierCopy(tierId, locale);
           const selected = snap.selectedTier === tierId;
           return (
             <button
@@ -1461,15 +1797,15 @@ function DisasterRecoveryPanel({
               )}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground">{tier.label}</span>
+                <span className="text-xs font-semibold text-foreground">{localized.label}</span>
                 <Badge variant="muted" className="font-mono-tabular text-[10px]">
-                  {tier.relativeCostX}x Cost
+                  {tBi(locale, `Chi phí ${tier.relativeCostX}x`, `${tier.relativeCostX}x Cost`)}
                 </Badge>
               </div>
               <div className="font-mono-tabular text-[10px] text-accent">
                 RPO={tier.typicalRpoMin}m · RTO={tier.typicalRtoMin}m
               </div>
-              <p className="text-[10px] text-muted-foreground">{tier.summary}</p>
+              <p className="text-[10px] text-muted-foreground">{localized.summary}</p>
             </button>
           );
         })}
@@ -1478,36 +1814,54 @@ function DisasterRecoveryPanel({
       {/* Last Drill Assessment */}
       <div className="grid gap-2 sm:grid-cols-3">
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Observed RPO (Data Loss Time)</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "RPO quan sát (Thời gian mất dữ liệu)", "Observed RPO (Data Loss Time)")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-foreground">
-            {snap.spec.typicalRpoMin} min{" "}
+            {snap.spec.typicalRpoMin} {tBi(locale, "phút", "min")}{" "}
             <span className={snap.meetsRpo ? "text-success" : "text-danger"}>
-              (Target &lt;= {snap.targetRpoMin}m)
+              {tBi(locale, `(Mục tiêu <= ${snap.targetRpoMin}m)`, `(Target <= ${snap.targetRpoMin}m)`)}
             </span>
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Observed RTO (Restore Time)</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "RTO quan sát (Thời gian khôi phục)", "Observed RTO (Restore Time)")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-foreground">
-            {snap.spec.typicalRtoMin} min{" "}
+            {snap.spec.typicalRtoMin} {tBi(locale, "phút", "min")}{" "}
             <span className={snap.meetsRto ? "text-success" : "text-danger"}>
-              (Target &lt;= {snap.targetRtoMin}m)
+              {tBi(locale, `(Mục tiêu <= ${snap.targetRtoMin}m)`, `(Target <= ${snap.targetRtoMin}m)`)}
             </span>
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 px-2.5 py-1.5">
-          <div className="text-[10px] text-muted-foreground">Infra Budget Multiplier</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Hệ số ngân sách hạ tầng", "Infra Budget Multiplier")}
+          </div>
           <div className="font-mono-tabular text-sm font-semibold text-warning">
-            {snap.spec.relativeCostX}x baseline
+            {tBi(locale, `${snap.spec.relativeCostX}x mức nền`, `${snap.spec.relativeCostX}x baseline`)}
           </div>
         </div>
       </div>
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: SLA Breach vs Right-Sized DR Recovery Verified"
-        pendingTitle="Challenge: Witness an SLA Breach, Then Meet Both RPO & RTO Targets"
-        description="1) Keep Standard SaaS (RPO<=5m, RTO<=15m) and run a Disaster Drill on Backup & Restore to observe the SLA breach. 2) Upgrade to Warm Standby or Active-Active and run another Disaster Drill."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã xác minh Vi phạm SLA vs Chọn cấp độ DR phù hợp",
+          "Challenge Complete: SLA Breach vs Right-Sized DR Recovery Verified",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Chứng kiến vi phạm SLA, sau đó đạt cả hai mục tiêu RPO & RTO",
+          "Challenge: Witness an SLA Breach, Then Meet Both RPO & RTO Targets",
+        )}
+        description={tBi(
+          locale,
+          "1) Giữ mức SaaS tiêu chuẩn (RPO<=5m, RTO<=15m) và chạy Diễn tập thảm họa trên Backup & Restore để quan sát vi phạm SLA. 2) Nâng cấp lên Warm Standby hoặc Active-Active rồi chạy lại diễn tập.",
+          "1) Keep Standard SaaS (RPO<=5m, RTO<=15m) and run a Disaster Drill on Backup & Restore to observe the SLA breach. 2) Upgrade to Warm Standby or Active-Active and run another Disaster Drill.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -1526,6 +1880,7 @@ function MultiTenancyPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<MultiTenancyIsolationModel | null>(null);
   if (!modelRef.current) modelRef.current = new MultiTenancyIsolationModel();
 
@@ -1550,7 +1905,11 @@ function MultiTenancyPanel({
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Multi-Tenant Data Isolation, Authorization &amp; Noisy-Neighbor Simulator
+            {tBi(
+              locale,
+              "Mô phỏng Cô lập Dữ liệu Đa người thuê (Multi-Tenant), Phân quyền & Noisy-Neighbor",
+              "Multi-Tenant Data Isolation, Authorization & Noisy-Neighbor Simulator",
+            )}
           </span>
         </div>
 
@@ -1564,7 +1923,7 @@ function MultiTenancyPanel({
             setSnap(modelRef.current!.getSnapshot());
           }}
         >
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
@@ -1572,14 +1931,21 @@ function MultiTenancyPanel({
       <div className="grid gap-2 md:grid-cols-2">
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="text-[11px] font-semibold text-foreground">
-            1. Data Isolation Architecture &amp; Authorization Boundary
+            {tBi(
+              locale,
+              "1. Kiến trúc cô lập dữ liệu & Ranh giới phân quyền",
+              "1. Data Isolation Architecture & Authorization Boundary",
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                { id: "pool_rls", label: "Pool (Shared Tables)" },
-                { id: "bridge_schema", label: "Bridge (Schema/Tenant)" },
-                { id: "silo_db", label: "Silo (Dedicated DB)" },
+                { id: "pool_rls", label: tBi(locale, "Pool (Dùng chung bảng)", "Pool (Shared Tables)") },
+                {
+                  id: "bridge_schema",
+                  label: tBi(locale, "Bridge (Schema theo Tenant)", "Bridge (Schema/Tenant)"),
+                },
+                { id: "silo_db", label: tBi(locale, "Silo (DB riêng biệt)", "Silo (Dedicated DB)") },
               ] as ReadonlyArray<{ id: TenancyDataModel; label: string }>
             ).map((opt) => (
               <Button
@@ -1610,7 +1976,11 @@ function MultiTenancyPanel({
                 sync();
               }}
             >
-              DB Row-Level Security (RLS): {snap.rlsBoundaryEnabled ? "ON" : "OFF"}
+              {tBi(
+                locale,
+                `Bảo mật cấp dòng DB (RLS): ${snap.rlsBoundaryEnabled ? "BẬT" : "TẮT"}`,
+                `DB Row-Level Security (RLS): ${snap.rlsBoundaryEnabled ? "ON" : "OFF"}`,
+              )}
             </Button>
             <Button
               type="button"
@@ -1622,14 +1992,18 @@ function MultiTenancyPanel({
                 sync();
               }}
             >
-              Test Cross-Tenant BOLA Read
+              {tBi(locale, "Kiểm tra đọc chéo Tenant (BOLA)", "Test Cross-Tenant BOLA Read")}
             </Button>
           </div>
         </div>
 
         <div className="rounded border border-border bg-background/70 p-2.5 space-y-2">
           <div className="text-[11px] font-semibold text-foreground">
-            2. Compute / Connection Pool Contention (Noisy Neighbor)
+            {tBi(
+              locale,
+              "2. Tranh chấp Compute / Connection Pool (Noisy Neighbor)",
+              "2. Compute / Connection Pool Contention (Noisy Neighbor)",
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Button
@@ -1642,7 +2016,7 @@ function MultiTenancyPanel({
                 sync();
               }}
             >
-              Tenant A: 40 RPS (Normal)
+              {tBi(locale, "Tenant A: 40 RPS (Bình thường)", "Tenant A: 40 RPS (Normal)")}
             </Button>
             <Button
               type="button"
@@ -1654,7 +2028,11 @@ function MultiTenancyPanel({
                 sync();
               }}
             >
-              Tenant A: 250 RPS (Noisy Spike!)
+              {tBi(
+                locale,
+                "Tenant A: 250 RPS (Tăng đột biến!)",
+                "Tenant A: 250 RPS (Noisy Spike!)",
+              )}
             </Button>
             <Button
               type="button"
@@ -1668,7 +2046,11 @@ function MultiTenancyPanel({
                 sync();
               }}
             >
-              Per-Tenant Quota + Bulkhead: {snap.noisyNeighborMitigated ? "ON" : "OFF"}
+              {tBi(
+                locale,
+                `Quota theo Tenant + Bulkhead: ${snap.noisyNeighborMitigated ? "BẬT" : "TẮT"}`,
+                `Per-Tenant Quota + Bulkhead: ${snap.noisyNeighborMitigated ? "ON" : "OFF"}`,
+              )}
             </Button>
           </div>
 
@@ -1689,7 +2071,9 @@ function MultiTenancyPanel({
               </div>
             </div>
             <div className="rounded border border-border bg-surface px-2 py-1">
-              <div className="text-[10px] text-muted-foreground">Tenant B Err</div>
+              <div className="text-[10px] text-muted-foreground">
+                {tBi(locale, "Lỗi Tenant B", "Tenant B Err")}
+              </div>
               <div
                 className={cn(
                   "font-semibold",
@@ -1705,9 +2089,21 @@ function MultiTenancyPanel({
 
       <VisualizerChallengeBanner
         passed={challengePassed}
-        passedTitle="Challenge Complete: Cross-Tenant Authorization & Noisy-Neighbor Isolation Verified"
-        pendingTitle="Challenge: Reproduce BOLA Leak + Noisy-Neighbor Degradation, Then Isolate Both"
-        description="1) Test Cross-Tenant BOLA Read with RLS OFF to catch a data leak, and trigger Tenant A 250 RPS with Bulkhead OFF to degrade Tenant B. 2) Enable RLS + Per-Tenant Quota/Bulkhead (or Silo DB) while Tenant A stays at 250 RPS and verify Tenant B recovers cleanly."
+        passedTitle={tBi(
+          locale,
+          "Hoàn thành thử thách: Đã xác minh phân quyền chéo Tenant & cô lập Noisy-Neighbor",
+          "Challenge Complete: Cross-Tenant Authorization & Noisy-Neighbor Isolation Verified",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Tái hiện rò rỉ BOLA + Suy giảm Noisy-Neighbor, sau đó cô lập cả hai",
+          "Challenge: Reproduce BOLA Leak + Noisy-Neighbor Degradation, Then Isolate Both",
+        )}
+        description={tBi(
+          locale,
+          "1) Nhấn 'Kiểm tra đọc chéo Tenant (BOLA)' khi RLS TẮT để phát hiện rò rỉ dữ liệu, và kích hoạt Tenant A: 250 RPS khi Bulkhead TẮT làm suy giảm Tenant B. 2) Bật RLS + Quota theo Tenant + Bulkhead (hoặc Silo DB) trong khi Tenant A vẫn ở 250 RPS và xác minh Tenant B phục hồi hoàn toàn.",
+          "1) Test Cross-Tenant BOLA Read with RLS OFF to catch a data leak, and trigger Tenant A 250 RPS with Bulkhead OFF to degrade Tenant B. 2) Enable RLS + Per-Tenant Quota/Bulkhead (or Silo DB) while Tenant A stays at 250 RPS and verify Tenant B recovers cleanly.",
+        )}
       />
 
       <SimulationEventLogPanel logs={snap.logs} />
@@ -1720,6 +2116,7 @@ export function LargeScaleArchitectureVisualizer({
   challengePassed,
   onChallengePassed,
 }: LargeScaleArchitectureVisualizerProps): React.JSX.Element {
+  const locale = useLocale();
   switch (scenarioKey) {
     case "cdn-edge-caching":
       return (
@@ -1781,7 +2178,13 @@ export function LargeScaleArchitectureVisualizer({
       return (
         <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-xs text-muted-foreground">
           <Database className="h-4 w-4 text-accent" />
-          Large-scale architecture visualizer scenario <code className="font-mono-tabular">{scenarioKey}</code> is not registered yet.
+          {tBi(
+            locale,
+            "Chưa đăng ký scenario kiến trúc quy mô lớn ",
+            "Large-scale architecture visualizer scenario ",
+          )}
+          <code className="font-mono-tabular">{scenarioKey}</code>
+          {tBi(locale, ".", " is not registered yet.")}
         </div>
       );
   }

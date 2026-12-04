@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { getUiDictionary } from "@/content/i18n/ui";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -28,36 +31,10 @@ export interface NavItem {
 }
 
 export interface NavGroup {
+  readonly key: string;
   readonly title: string;
   readonly items: readonly NavItem[];
 }
-
-const NAVIGATION_GROUPS: readonly NavGroup[] = [
-  {
-    title: "Core",
-    items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { label: "Learn", href: "/learn", icon: BookOpen },
-      { label: "Labs", href: "/labs", icon: Cpu },
-      { label: "Playground", href: "/playground", icon: Layers, badge: "P01" },
-    ],
-  },
-  {
-    title: "Practice",
-    items: [
-      { label: "Challenges", href: "/challenges", icon: Cpu },
-      { label: "Chaos Lab", href: "/chaos", icon: Flame },
-      { label: "Interview", href: "/interview", icon: UserCheck },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { label: "Settings", href: "/settings", icon: Settings },
-      { label: "Landing", href: "/", icon: Globe },
-    ],
-  },
-];
 
 export interface CollapsibleSidebarProps {
   readonly collapsed?: boolean;
@@ -75,7 +52,42 @@ export function CollapsibleSidebar({
   className,
 }: CollapsibleSidebarProps): React.JSX.Element {
   const pathname = usePathname();
+  const locale = useLocale();
+  const ui = getUiDictionary(locale);
   const [internalCollapsed, setInternalCollapsed] = React.useState(false);
+
+  const navigationGroups = React.useMemo<readonly NavGroup[]>(
+    () => [
+      {
+        key: "core",
+        title: ui.nav.groups.core,
+        items: [
+          { label: ui.nav.items.dashboard, href: "/dashboard", icon: LayoutDashboard },
+          { label: ui.nav.items.learn, href: "/learn", icon: BookOpen },
+          { label: ui.nav.items.labs, href: "/labs", icon: Cpu },
+          { label: ui.nav.items.playground, href: "/playground", icon: Layers, badge: "P01" },
+        ],
+      },
+      {
+        key: "practice",
+        title: ui.nav.groups.practice,
+        items: [
+          { label: ui.nav.items.challenges, href: "/challenges", icon: Cpu },
+          { label: ui.nav.items.chaos, href: "/chaos", icon: Flame },
+          { label: ui.nav.items.interview, href: "/interview", icon: UserCheck },
+        ],
+      },
+      {
+        key: "system",
+        title: ui.nav.groups.system,
+        items: [
+          { label: ui.nav.items.settings, href: "/settings", icon: Settings },
+          { label: ui.nav.items.landing, href: "/", icon: Globe },
+        ],
+      },
+    ],
+    [ui],
+  );
 
   const isCollapsed =
     controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
@@ -114,7 +126,7 @@ export function CollapsibleSidebar({
 
       {/* Sidebar Container */}
       <aside
-        aria-label="Main Navigation"
+        aria-label={ui.appShell.mainNavigation}
         className={cn(
           "fixed top-0 bottom-0 left-0 z-40 flex flex-col border-r border-border bg-surface transition-[width,transform] duration-200 ease-in-out",
           // Mobile state
@@ -140,8 +152,8 @@ export function CollapsibleSidebar({
                 <span className="font-semibold text-xs tracking-tight text-foreground truncate">
                   SystemVerse
                 </span>
-                <span className="font-mono-tabular text-[9px] text-muted-foreground uppercase tracking-wider truncate">
-                  v0.1.0 · SimEngine
+                <span className="font-mono-tabular text-[9px] text-muted-foreground tracking-wider truncate">
+                  {tBi(locale, "Nền tảng Hệ thống 3D", "3D Systems Platform")}
                 </span>
               </div>
             )}
@@ -152,7 +164,7 @@ export function CollapsibleSidebar({
             size="icon"
             onClick={toggleCollapsed}
             aria-expanded={!isCollapsed}
-            aria-label="Toggle sidebar"
+            aria-label={ui.appShell.toggleSidebar}
             className="hidden md:inline-flex h-7 w-7 text-muted-foreground hover:text-foreground"
           >
             {isCollapsed ? (
@@ -167,7 +179,7 @@ export function CollapsibleSidebar({
             variant="ghost"
             size="icon"
             onClick={closeMobile}
-            aria-label="Close navigation"
+            aria-label={ui.appShell.closeNavigation}
             className="md:hidden h-7 w-7 text-muted-foreground hover:text-foreground"
           >
             <PanelLeftClose className="h-4 w-4" />
@@ -176,8 +188,8 @@ export function CollapsibleSidebar({
 
         {/* Navigation Groups */}
         <div className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
-          {NAVIGATION_GROUPS.map((group) => (
-            <div key={group.title} className="space-y-1">
+          {navigationGroups.map((group) => (
+            <div key={group.key} className="space-y-1">
               {!isCollapsed && (
                 <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                   {group.title}
@@ -240,16 +252,20 @@ export function CollapsibleSidebar({
           {!isCollapsed ? (
             <div className="flex items-center justify-between px-2 py-1 text-[10px] text-muted-foreground font-mono-tabular">
               <span>DES Engine</span>
-              <span className="flex items-center gap-1 text-warning">
-                <span className="h-1.5 w-1.5 rounded-full bg-warning" />
-                Phase 03
+              <span className="flex items-center gap-1 text-success">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                {tBi(locale, "Sẵn sàng", "Ready")}
               </span>
             </div>
           ) : (
             <div className="flex justify-center py-1">
               <span
-                className="h-2 w-2 rounded-full bg-warning"
-                title="DES Engine: Scheduled for Phase 03 (Phase 01 Fixture Mode)"
+                className="h-2 w-2 rounded-full bg-success"
+                title={tBi(
+                  locale,
+                  "DES Engine: Mô phỏng tất định sẵn sàng",
+                  "DES Engine: Deterministic Simulation Ready",
+                )}
               />
             </div>
           )}

@@ -5,6 +5,9 @@ import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { DifficultyLevel } from "@/content/fixtures/curriculum";
+import { getUiDictionary } from "@/content/i18n/ui";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface SearchInterfaceProps {
@@ -22,16 +25,36 @@ export function SearchInterface({
   onQueryChange,
   difficultyFilter = "all",
   onDifficultyChange,
-  placeholder = "Search topics, concepts, or labs...",
+  placeholder,
   resultCount,
   className,
 }: SearchInterfaceProps): React.JSX.Element {
+  const locale = useLocale();
+  const ui = getUiDictionary(locale);
   const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const resolvedPlaceholder =
+    placeholder ??
+    tBi(
+      locale,
+      "Tìm chủ đề, khái niệm hoặc phòng lab...",
+      "Search topics, concepts, or labs...",
+    );
 
   const clearQuery = (): void => {
     onQueryChange("");
     inputRef.current?.focus();
   };
+
+  const difficultyOptions: ReadonlyArray<{
+    readonly id: DifficultyLevel | "all";
+    readonly label: string;
+  }> = [
+    { id: "all", label: tBi(locale, "Tất cả", "All") },
+    { id: "beginner", label: ui.difficulty.beginner },
+    { id: "intermediate", label: tBi(locale, "Trung cấp", "Medium") },
+    { id: "advanced", label: ui.difficulty.advanced },
+  ];
 
   return (
     <div className={cn("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between", className)}>
@@ -42,16 +65,16 @@ export function SearchInterface({
           type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           className="pl-8 pr-8 h-8 text-xs bg-surface"
-          aria-label="Search"
+          aria-label={tBi(locale, "Tìm kiếm", "Search")}
         />
         {query && (
           <Button
             variant="ghost"
             size="icon"
             onClick={clearQuery}
-            aria-label="Clear search query"
+            aria-label={tBi(locale, "Xóa từ khóa tìm kiếm", "Clear search query")}
             className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground hover:text-foreground"
           >
             <X className="h-3 w-3" />
@@ -62,14 +85,7 @@ export function SearchInterface({
       <div className="flex items-center gap-2">
         {onDifficultyChange && (
           <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-0.5">
-            {(
-              [
-                { id: "all", label: "All" },
-                { id: "beginner", label: "Beginner" },
-                { id: "intermediate", label: "Medium" },
-                { id: "advanced", label: "Advanced" },
-              ] as const
-            ).map((option) => (
+            {difficultyOptions.map((option) => (
               <button
                 key={option.id}
                 type="button"
@@ -89,7 +105,9 @@ export function SearchInterface({
 
         {resultCount !== undefined && (
           <span className="font-mono-tabular text-[11px] text-muted-foreground shrink-0 px-1">
-            {resultCount} {resultCount === 1 ? "result" : "results"}
+            {locale === "vi"
+              ? `${resultCount} kết quả`
+              : `${resultCount} ${resultCount === 1 ? "result" : "results"}`}
           </span>
         )}
       </div>

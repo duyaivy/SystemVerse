@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
-import { LabWorkspaceClient } from "@/components/lab/LabWorkspaceClient";
 import { LessonPlayerClient } from "@/components/learn/LessonPlayerClient";
-import { LABS, getLabBySlug } from "@/content/fixtures/curriculum";
+import { FlagshipLabHeaderClient } from "@/components/platform/FlagshipLabHeaderClient";
+import { LABS } from "@/content/fixtures/curriculum";
+import { getLocalizedLabBySlug } from "@/content/fixtures/curriculumVi";
 import { getGlossaryTermsByIds } from "@/content/glossary";
 import {
   PUBLISHED_FUNDAMENTAL_LESSONS,
@@ -29,7 +27,7 @@ export async function generateMetadata({
   readonly params: Promise<{ readonly slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const lab = getLabBySlug(slug);
+  const lab = getLocalizedLabBySlug(slug, "vi");
   if (lab) {
     return {
       title: `${lab.title} (${lab.trackCode})`,
@@ -37,7 +35,7 @@ export async function generateMetadata({
     };
   }
 
-  const fLesson = getFundamentalLessonBySlug(slug);
+  const fLesson = getFundamentalLessonBySlug(slug, "vi");
   if (fLesson) {
     return {
       title: `#${fLesson.number} ${fLesson.title}`,
@@ -46,7 +44,7 @@ export async function generateMetadata({
   }
 
   return {
-    title: "Lab Not Found",
+    title: "Không tìm thấy Phòng Lab",
   };
 }
 
@@ -56,61 +54,47 @@ export default async function LabWorkspacePage({
   readonly params: Promise<{ readonly slug: string }>;
 }): Promise<React.JSX.Element> {
   const { slug } = await params;
-  const lab = getLabBySlug(slug);
+  const labVi = getLocalizedLabBySlug(slug, "vi");
+  const labEn = getLocalizedLabBySlug(slug, "en");
 
-  if (lab) {
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <Link
-              href="/labs"
-              className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to Labs
-            </Link>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-tabular rounded border border-accent/30 bg-accent-muted px-1.5 py-0.5 text-[11px] font-semibold text-accent">
-                {lab.trackCode}
-              </span>
-              <DifficultyBadge difficulty={lab.difficulty} />
-              <h1 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                {lab.title}
-              </h1>
-            </div>
-            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-              {lab.summary}
-            </p>
-          </div>
-        </div>
-
-        <LabWorkspaceClient
-          lab={lab}
-          className="min-h-[560px] lg:h-[calc(100vh-13rem)]"
-        />
-      </div>
-    );
+  if (labVi && labEn) {
+    return <FlagshipLabHeaderClient labVi={labVi} labEn={labEn} />;
   }
 
-  const fLesson = getFundamentalLessonBySlug(slug);
-  const fTrack = fLesson ? getFundamentalTrackBySlug(fLesson.trackSlug) : undefined;
-  if (!fLesson || !fTrack) {
+  const fLessonVi = getFundamentalLessonBySlug(slug, "vi");
+  const fLessonEn = getFundamentalLessonBySlug(slug, "en");
+  const fTrackVi = fLessonVi
+    ? getFundamentalTrackBySlug(fLessonVi.trackSlug, "vi")
+    : undefined;
+  const fTrackEn = fLessonEn
+    ? getFundamentalTrackBySlug(fLessonEn.trackSlug, "en")
+    : undefined;
+
+  if (!fLessonVi || !fLessonEn || !fTrackVi || !fTrackEn) {
     notFound();
   }
 
-  const prerequisites = getPrerequisiteLessons(fLesson);
-  const { prev, next } = getAdjacentFundamentalLessons(fLesson);
-  const glossaryTerms = getGlossaryTermsByIds(fLesson.glossaryTermIds);
+  const prereqVi = getPrerequisiteLessons(fLessonVi, "vi");
+  const prereqEn = getPrerequisiteLessons(fLessonEn, "en");
+  const adjVi = getAdjacentFundamentalLessons(fLessonVi, "vi");
+  const adjEn = getAdjacentFundamentalLessons(fLessonEn, "en");
+  const glossaryVi = getGlossaryTermsByIds(fLessonVi.glossaryTermIds, "vi");
+  const glossaryEn = getGlossaryTermsByIds(fLessonEn.glossaryTermIds, "en");
 
   return (
     <LessonPlayerClient
-      track={fTrack}
-      lesson={fLesson}
-      prerequisites={prerequisites}
-      prevLesson={prev}
-      nextLesson={next}
-      glossaryTerms={glossaryTerms}
+      trackVi={fTrackVi}
+      trackEn={fTrackEn}
+      lessonVi={fLessonVi}
+      lessonEn={fLessonEn}
+      prerequisitesVi={prereqVi}
+      prerequisitesEn={prereqEn}
+      prevLessonVi={adjVi.prev}
+      prevLessonEn={adjEn.prev}
+      nextLessonVi={adjVi.next}
+      nextLessonEn={adjEn.next}
+      glossaryTermsVi={glossaryVi}
+      glossaryTermsEn={glossaryEn}
     />
   );
 }

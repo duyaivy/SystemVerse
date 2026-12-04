@@ -11,9 +11,17 @@ describe("Server environment validation (validateEnvObject)", () => {
 
     expect(parsed.NODE_ENV).toBe("development");
     expect(parsed.NEXT_PUBLIC_APP_URL).toBe("http://localhost:3000");
-    expect(parsed.NEXT_PUBLIC_DEFAULT_LOCALE).toBe("en");
+    expect(parsed.NEXT_PUBLIC_DEFAULT_LOCALE).toBe("vi");
     expect(parsed.DATABASE_URL).toBeUndefined();
     expect(parsed.AUTH_SECRET).toBeUndefined();
+  });
+
+  it("accepts explicit en and vi values for NEXT_PUBLIC_DEFAULT_LOCALE", () => {
+    const parsedEn = validateEnvObject({ NEXT_PUBLIC_DEFAULT_LOCALE: "en" });
+    const parsedVi = validateEnvObject({ NEXT_PUBLIC_DEFAULT_LOCALE: "vi" });
+
+    expect(parsedEn.NEXT_PUBLIC_DEFAULT_LOCALE).toBe("en");
+    expect(parsedVi.NEXT_PUBLIC_DEFAULT_LOCALE).toBe("vi");
   });
 
   it("accepts production configuration and vi locale", () => {

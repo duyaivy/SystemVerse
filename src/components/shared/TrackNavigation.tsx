@@ -1,7 +1,12 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { Progress } from "@/components/ui/progress";
-import { TRACKS, type TrackFixture } from "@/content/fixtures/curriculum";
+import type { TrackFixture } from "@/content/fixtures/curriculum";
+import { getTracks } from "@/content/fixtures/curriculumVi";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface TrackNavigationProps {
@@ -14,12 +19,19 @@ export interface TrackNavigationProps {
 export function TrackNavigation({
   activeTrackSlug,
   orientation = "vertical",
-  tracks = TRACKS,
+  tracks,
   className,
 }: TrackNavigationProps): React.JSX.Element {
+  const locale = useLocale();
+  const localizedTracks = React.useMemo(() => {
+    const byLocale = getTracks(locale);
+    const source = tracks ?? byLocale;
+    return source.map((t) => byLocale.find((loc) => loc.slug === t.slug) ?? t);
+  }, [tracks, locale]);
+
   return (
     <nav
-      aria-label="Learning Tracks"
+      aria-label={tBi(locale, "Lộ trình học tập", "Learning Tracks")}
       className={cn(
         orientation === "horizontal"
           ? "flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none"
@@ -27,7 +39,7 @@ export function TrackNavigation({
         className,
       )}
     >
-      {tracks.map((track) => {
+      {localizedTracks.map((track) => {
         const isActive = track.slug === activeTrackSlug;
         return (
           <Link
@@ -46,7 +58,8 @@ export function TrackNavigation({
                 {track.code}
               </span>
               <span className="font-mono-tabular text-[11px] text-muted-foreground">
-                {track.previewLessonsCount}/{track.targetLabCount} Labs
+                {track.previewLessonsCount} {tBi(locale, "xem trước", "preview")} ·{" "}
+                {track.targetLabCount} {tBi(locale, "bài lab dự kiến", "Labs")}
               </span>
             </div>
 
@@ -57,7 +70,7 @@ export function TrackNavigation({
             <div className="flex items-center gap-2 pt-1">
               <Progress
                 value={track.progressPct}
-                label={`${track.title} progress`}
+                label={tBi(locale, `Tiến độ ${track.title}`, `${track.title} progress`)}
                 className="h-1 flex-1"
               />
               <span className="font-mono-tabular text-[10px] text-muted-foreground w-7 text-right">

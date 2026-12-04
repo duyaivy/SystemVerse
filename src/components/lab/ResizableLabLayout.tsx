@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { tBi } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/stores/localeStore";
 
 export interface ResizableLabLayoutProps {
   readonly leftPane: React.ReactNode;
@@ -20,6 +22,7 @@ export function ResizableLabLayout({
   maxLeftPercent = 80,
   className,
 }: ResizableLabLayoutProps): React.JSX.Element {
+  const locale = useLocale();
   const [leftPercent, setLeftPercent] = React.useState<number>(defaultLeftPercent);
   const [isDragging, setIsDragging] = React.useState<boolean>(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -96,7 +99,11 @@ export function ResizableLabLayout({
         aria-valuenow={Math.round(leftPercent)}
         aria-valuemin={minLeftPercent}
         aria-valuemax={maxLeftPercent}
-        aria-label="Resize workspace panels"
+        aria-label={tBi(
+          locale,
+          "Thay đổi kích thước bảng điều khiển",
+          "Resize workspace panels",
+        )}
         tabIndex={0}
         onPointerDown={handlePointerDown}
         onKeyDown={handleKeyDown}

@@ -6,7 +6,12 @@ import {
   type LessonDifficulty,
 } from "@/content/schemas/lesson";
 import { GLOSSARY_MAP } from "@/content/glossary";
-import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { getFundamentalTracks } from "@/content/learning/tracks";
+import {
+  ALL_LESSON_VI_OVERLAYS,
+  applyLessonViOverlay,
+} from "@/content/learning/vi";
+import type { Locale } from "@/lib/i18n";
 import { TRACK_01_LESSONS } from "@/content/learning/tracks/track01";
 import { TRACK_02_LESSONS } from "@/content/learning/tracks/track02";
 import { TRACK_03_LESSONS } from "@/content/learning/tracks/track03";
@@ -47,63 +52,85 @@ export const PUBLISHED_FUNDAMENTAL_LESSONS: ReadonlyArray<LessonDefinition> =
     (a, b) => a.number - b.number,
   );
 
+export const PUBLISHED_FUNDAMENTAL_LESSONS_VI: ReadonlyArray<LessonDefinition> =
+  PUBLISHED_FUNDAMENTAL_LESSONS.map((lesson) =>
+    LessonDefinitionSchema.parse(
+      applyLessonViOverlay(lesson, ALL_LESSON_VI_OVERLAYS[lesson.id]),
+    ),
+  );
+
+export function getPublishedFundamentalLessons(
+  locale: Locale = "en",
+): ReadonlyArray<LessonDefinition> {
+  return locale === "vi"
+    ? PUBLISHED_FUNDAMENTAL_LESSONS_VI
+    : PUBLISHED_FUNDAMENTAL_LESSONS;
+}
+
 export function getFundamentalTrackBySlug(
   slug: string,
+  locale: Locale = "en",
 ): CurriculumTrack | undefined {
-  return FUNDAMENTAL_TRACKS.find((t) => t.slug === slug);
+  return getFundamentalTracks(locale).find((t) => t.slug === slug);
 }
 
 export function getFundamentalTrackById(
   id: string,
+  locale: Locale = "en",
 ): CurriculumTrack | undefined {
-  return FUNDAMENTAL_TRACKS.find((t) => t.id === id);
+  return getFundamentalTracks(locale).find((t) => t.id === id);
 }
 
 export function getFundamentalLessonsByTrackSlug(
   trackSlug: string,
+  locale: Locale = "en",
 ): ReadonlyArray<LessonDefinition> {
-  return PUBLISHED_FUNDAMENTAL_LESSONS.filter((l) => l.trackSlug === trackSlug).sort(
-    (a, b) => a.order - b.order,
-  );
+  return getPublishedFundamentalLessons(locale)
+    .filter((l) => l.trackSlug === trackSlug)
+    .sort((a, b) => a.order - b.order);
 }
 
 export function getFundamentalLessonBySlugs(
   trackSlug: string,
   lessonSlug: string,
+  locale: Locale = "en",
 ): LessonDefinition | undefined {
-  return PUBLISHED_FUNDAMENTAL_LESSONS.find(
+  return getPublishedFundamentalLessons(locale).find(
     (l) => l.trackSlug === trackSlug && l.slug === lessonSlug,
   );
 }
 
 export function getFundamentalLessonById(
   id: string,
+  locale: Locale = "en",
 ): LessonDefinition | undefined {
-  return PUBLISHED_FUNDAMENTAL_LESSONS.find((l) => l.id === id);
+  return getPublishedFundamentalLessons(locale).find((l) => l.id === id);
 }
 
 export function getFundamentalLessonBySlug(
   slug: string,
+  locale: Locale = "en",
 ): LessonDefinition | undefined {
-  return PUBLISHED_FUNDAMENTAL_LESSONS.find((l) => l.slug === slug);
+  return getPublishedFundamentalLessons(locale).find((l) => l.slug === slug);
 }
 
-export function getAdjacentFundamentalLessons(lesson: LessonDefinition): {
+export function getAdjacentFundamentalLessons(
+  lesson: LessonDefinition,
+  locale: Locale = "en",
+): {
   readonly prev?: LessonDefinition;
   readonly next?: LessonDefinition;
   readonly trackPrev?: LessonDefinition;
   readonly trackNext?: LessonDefinition;
 } {
-  const globalIdx = PUBLISHED_FUNDAMENTAL_LESSONS.findIndex((l) => l.id === lesson.id);
-  const trackList = getFundamentalLessonsByTrackSlug(lesson.trackSlug);
+  const all = getPublishedFundamentalLessons(locale);
+  const globalIdx = all.findIndex((l) => l.id === lesson.id);
+  const trackList = getFundamentalLessonsByTrackSlug(lesson.trackSlug, locale);
   const trackIdx = trackList.findIndex((l) => l.id === lesson.id);
 
   return {
-    prev: globalIdx > 0 ? PUBLISHED_FUNDAMENTAL_LESSONS[globalIdx - 1] : undefined,
-    next:
-      globalIdx >= 0 && globalIdx < PUBLISHED_FUNDAMENTAL_LESSONS.length - 1
-        ? PUBLISHED_FUNDAMENTAL_LESSONS[globalIdx + 1]
-        : undefined,
+    prev: globalIdx > 0 ? all[globalIdx - 1] : undefined,
+    next: globalIdx >= 0 && globalIdx < all.length - 1 ? all[globalIdx + 1] : undefined,
     trackPrev: trackIdx > 0 ? trackList[trackIdx - 1] : undefined,
     trackNext:
       trackIdx >= 0 && trackIdx < trackList.length - 1
@@ -114,9 +141,10 @@ export function getAdjacentFundamentalLessons(lesson: LessonDefinition): {
 
 export function getPrerequisiteLessons(
   lesson: LessonDefinition,
+  locale: Locale = "en",
 ): ReadonlyArray<LessonDefinition> {
   return lesson.prerequisites
-    .map((id) => getFundamentalLessonById(id))
+    .map((id) => getFundamentalLessonById(id, locale))
     .filter((l): l is LessonDefinition => l !== undefined);
 }
 

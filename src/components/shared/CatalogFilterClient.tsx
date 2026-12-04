@@ -13,27 +13,53 @@ import type {
   LabFixture,
   LessonFixture,
 } from "@/content/fixtures/curriculum";
+import { getLabs, getLessons } from "@/content/fixtures/curriculumVi";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 
 export function LessonsFilterClient({
   lessons,
 }: {
-  readonly lessons: readonly LessonFixture[];
+  readonly lessons?: readonly LessonFixture[];
 }): React.JSX.Element {
+  const locale = useLocale();
   const [query, setQuery] = React.useState("");
   const [difficulty, setDifficulty] = React.useState<DifficultyLevel | "all">("all");
 
+  const localizedLessons = React.useMemo(() => {
+    const byLocale = getLessons(locale);
+    const source = lessons ?? byLocale;
+    return source.map(
+      (l) => byLocale.find((loc) => loc.slug === l.slug && loc.trackSlug === l.trackSlug) ?? l,
+    );
+  }, [lessons, locale]);
+
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return lessons.filter((lesson) => {
+    const enLessons = getLessons("en");
+    const viLessons = getLessons("vi");
+    return localizedLessons.filter((lesson) => {
       const matchesDifficulty = difficulty === "all" || lesson.difficulty === difficulty;
-      const matchesQuery =
-        q.length === 0 ||
+      if (!matchesDifficulty) return false;
+      if (q.length === 0) return true;
+
+      const enPeer = enLessons.find(
+        (l) => l.slug === lesson.slug && l.trackSlug === lesson.trackSlug,
+      );
+      const viPeer = viLessons.find(
+        (l) => l.slug === lesson.slug && l.trackSlug === lesson.trackSlug,
+      );
+      return (
         lesson.title.toLowerCase().includes(q) ||
         lesson.summary.toLowerCase().includes(q) ||
-        lesson.trackSlug.toLowerCase().includes(q);
-      return matchesDifficulty && matchesQuery;
+        lesson.trackSlug.toLowerCase().includes(q) ||
+        (enPeer !== undefined &&
+          (enPeer.title.toLowerCase().includes(q) || enPeer.summary.toLowerCase().includes(q))) ||
+        (viPeer !== undefined &&
+          (viPeer.title.toLowerCase().includes(q) || viPeer.summary.toLowerCase().includes(q)))
+      );
     });
-  }, [lessons, query, difficulty]);
+  }, [localizedLessons, query, difficulty]);
 
   return (
     <div className="space-y-4">
@@ -42,15 +68,23 @@ export function LessonsFilterClient({
         onQueryChange={setQuery}
         difficultyFilter={difficulty}
         onDifficultyChange={setDifficulty}
-        placeholder="Filter lessons by title, concept, or track..."
+        placeholder={tBi(
+          locale,
+          "Lọc bài học theo tiêu đề, khái niệm hoặc lộ trình...",
+          "Filter lessons by title, concept, or track...",
+        )}
         resultCount={filtered.length}
       />
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
-          title="No matching lessons"
-          description="Try clearing the search query or switching the difficulty filter."
+          title={tBi(locale, "Không có bài học phù hợp", "No matching lessons")}
+          description={tBi(
+            locale,
+            "Thử xóa từ khóa tìm kiếm hoặc chuyển bộ lọc độ khó.",
+            "Try clearing the search query or switching the difficulty filter.",
+          )}
           action={
             <Button
               size="sm"
@@ -60,7 +94,7 @@ export function LessonsFilterClient({
                 setDifficulty("all");
               }}
             >
-              Reset Filters
+              {tBi(locale, "Đặt lại bộ lọc", "Reset Filters")}
             </Button>
           }
         />
@@ -78,23 +112,40 @@ export function LessonsFilterClient({
 export function LabsFilterClient({
   labs,
 }: {
-  readonly labs: readonly LabFixture[];
+  readonly labs?: readonly LabFixture[];
 }): React.JSX.Element {
+  const locale = useLocale();
   const [query, setQuery] = React.useState("");
   const [difficulty, setDifficulty] = React.useState<DifficultyLevel | "all">("all");
 
+  const localizedLabs = React.useMemo(() => {
+    const byLocale = getLabs(locale);
+    const source = labs ?? byLocale;
+    return source.map((lab) => byLocale.find((loc) => loc.slug === lab.slug) ?? lab);
+  }, [labs, locale]);
+
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return labs.filter((lab) => {
+    const enLabs = getLabs("en");
+    const viLabs = getLabs("vi");
+    return localizedLabs.filter((lab) => {
       const matchesDifficulty = difficulty === "all" || lab.difficulty === difficulty;
-      const matchesQuery =
-        q.length === 0 ||
+      if (!matchesDifficulty) return false;
+      if (q.length === 0) return true;
+
+      const enPeer = enLabs.find((lb) => lb.slug === lab.slug);
+      const viPeer = viLabs.find((lb) => lb.slug === lab.slug);
+      return (
         lab.title.toLowerCase().includes(q) ||
         lab.summary.toLowerCase().includes(q) ||
-        lab.trackCode.toLowerCase().includes(q);
-      return matchesDifficulty && matchesQuery;
+        lab.trackCode.toLowerCase().includes(q) ||
+        (enPeer !== undefined &&
+          (enPeer.title.toLowerCase().includes(q) || enPeer.summary.toLowerCase().includes(q))) ||
+        (viPeer !== undefined &&
+          (viPeer.title.toLowerCase().includes(q) || viPeer.summary.toLowerCase().includes(q)))
+      );
     });
-  }, [labs, query, difficulty]);
+  }, [localizedLabs, query, difficulty]);
 
   return (
     <div className="space-y-4">
@@ -103,15 +154,23 @@ export function LabsFilterClient({
         onQueryChange={setQuery}
         difficultyFilter={difficulty}
         onDifficultyChange={setDifficulty}
-        placeholder="Filter interactive labs by system or track code (e.g. T1, Raft, Cache)..."
+        placeholder={tBi(
+          locale,
+          "Lọc phòng lab tương tác theo hệ thống hoặc mã lộ trình (vd: T1, Raft, Cache)...",
+          "Filter interactive labs by system or track code (e.g. T1, Raft, Cache)...",
+        )}
         resultCount={filtered.length}
       />
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
-          title="No matching labs"
-          description="No preview labs match the current query and difficulty filter."
+          title={tBi(locale, "Không có phòng lab phù hợp", "No matching labs")}
+          description={tBi(
+            locale,
+            "Không có phòng lab xem trước nào khớp với từ khóa và độ khó hiện tại.",
+            "No preview labs match the current query and difficulty filter.",
+          )}
           action={
             <Button
               size="sm"
@@ -121,7 +180,7 @@ export function LabsFilterClient({
                 setDifficulty("all");
               }}
             >
-              Reset Filters
+              {tBi(locale, "Đặt lại bộ lọc", "Reset Filters")}
             </Button>
           }
         />
@@ -142,7 +201,7 @@ export function LabsFilterClient({
                     <DifficultyBadge difficulty={lab.difficulty} />
                   </div>
                   <span className="font-mono-tabular text-[11px] text-muted-foreground">
-                    {lab.nodes.length} nodes · seed {lab.defaultSeed}
+                    {lab.nodes.length} {tBi(locale, "nút", "nodes")} · Seed {lab.defaultSeed}
                   </span>
                 </div>
                 <h3 className="text-sm font-semibold text-foreground group-hover:text-accent">
@@ -154,10 +213,12 @@ export function LabsFilterClient({
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-border pt-2.5 text-[11px]">
                 <span className="font-mono-tabular text-muted-foreground">
-                  ~{lab.estimatedMinutes}m · {lab.objectives.length} objectives
+                  ~{lab.estimatedMinutes}
+                  {tBi(locale, " phút", "m")} · {lab.objectives.length}{" "}
+                  {tBi(locale, "mục tiêu", "objectives")}
                 </span>
                 <span className="inline-flex items-center gap-1 font-medium text-accent">
-                  Open lab
+                  {tBi(locale, "Khởi chạy", "Open lab")}
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </span>
               </div>

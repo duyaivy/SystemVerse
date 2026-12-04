@@ -4,7 +4,7 @@ import { z } from "zod";
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_DEFAULT_LOCALE: z.enum(["en", "vi"]).default("en"),
+  NEXT_PUBLIC_DEFAULT_LOCALE: z.enum(["en", "vi"]).default("vi"),
   // Optional in Phase 01; will become required in Phase 02 when Prisma & Auth.js are introduced
   DATABASE_URL: z.string().min(1).optional(),
   AUTH_SECRET: z.string().min(16).optional(),

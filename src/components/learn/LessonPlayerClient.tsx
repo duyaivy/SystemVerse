@@ -22,6 +22,8 @@ import type {
   LessonDefinition,
 } from "@/content/schemas/lesson";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import {
   isLessonCompleted,
   useLearningProgressStore,
@@ -36,24 +38,44 @@ import { InteractiveQuizCard } from "./InteractiveQuizCard";
 import { cn } from "@/lib/utils";
 
 export interface LessonPlayerClientProps {
-  readonly track: CurriculumTrack;
-  readonly lesson: LessonDefinition;
-  readonly prerequisites: ReadonlyArray<LessonDefinition>;
-  readonly prevLesson?: LessonDefinition;
-  readonly nextLesson?: LessonDefinition;
-  readonly glossaryTerms: ReadonlyArray<GlossaryTerm>;
+  readonly trackVi: CurriculumTrack;
+  readonly trackEn: CurriculumTrack;
+  readonly lessonVi: LessonDefinition;
+  readonly lessonEn: LessonDefinition;
+  readonly prerequisitesVi: ReadonlyArray<LessonDefinition>;
+  readonly prerequisitesEn: ReadonlyArray<LessonDefinition>;
+  readonly prevLessonVi?: LessonDefinition;
+  readonly prevLessonEn?: LessonDefinition;
+  readonly nextLessonVi?: LessonDefinition;
+  readonly nextLessonEn?: LessonDefinition;
+  readonly glossaryTermsVi: ReadonlyArray<GlossaryTerm>;
+  readonly glossaryTermsEn: ReadonlyArray<GlossaryTerm>;
 }
 
 type LessonTab = "theory" | "guided" | "challenge-quiz" | "glossary";
 
 export function LessonPlayerClient({
-  track,
-  lesson,
-  prerequisites,
-  prevLesson,
-  nextLesson,
-  glossaryTerms,
+  trackVi,
+  trackEn,
+  lessonVi,
+  lessonEn,
+  prerequisitesVi,
+  prerequisitesEn,
+  prevLessonVi,
+  prevLessonEn,
+  nextLessonVi,
+  nextLessonEn,
+  glossaryTermsVi,
+  glossaryTermsEn,
 }: LessonPlayerClientProps): React.JSX.Element {
+  const locale = useLocale();
+  const track = locale === "vi" ? trackVi : trackEn;
+  const lesson = locale === "vi" ? lessonVi : lessonEn;
+  const prerequisites = locale === "vi" ? prerequisitesVi : prerequisitesEn;
+  const prevLesson = locale === "vi" ? prevLessonVi : prevLessonEn;
+  const nextLesson = locale === "vi" ? nextLessonVi : nextLessonEn;
+  const glossaryTerms = locale === "vi" ? glossaryTermsVi : glossaryTermsEn;
+
   const [activeTab, setActiveTab] = React.useState<LessonTab>("theory");
   const [focusedNodeId, setFocusedNodeId] = React.useState<string>(
     lesson.nodeExplanations[0]?.nodeId ?? "",
@@ -87,6 +109,13 @@ export function LessonPlayerClient({
     lesson.nodeExplanations.find((n) => n.nodeId === focusedNodeId) ??
     lesson.nodeExplanations[0];
 
+  const navIndexEntry = FUNDAMENTAL_LESSON_NAV_INDEX.find((item) => item.id === lesson.id);
+  const displayLessonTitle = navIndexEntry
+    ? locale === "vi"
+      ? navIndexEntry.titleVi
+      : navIndexEntry.title
+    : lesson.title;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header & Breadcrumb Return */}
@@ -96,30 +125,35 @@ export function LessonPlayerClient({
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Track {track.code}: {track.title}
+          {tBi(
+            locale,
+            `Quay lại Track ${track.code}: ${track.title}`,
+            `Back to Track ${track.code}: ${track.title}`,
+          )}
         </Link>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="accent">
-                Track {track.code} · Lesson {lesson.number}/{FUNDAMENTAL_LESSON_NAV_INDEX.length}
+                Track {track.code} · {tBi(locale, "Bài", "Lesson")} {lesson.number}/
+                {FUNDAMENTAL_LESSON_NAV_INDEX.length}
               </Badge>
               <DifficultyBadge difficulty={lesson.difficulty} />
               <span className="font-mono-tabular inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="h-3 w-3" aria-hidden="true" />
-                {lesson.estimatedMinutes} min
+                {lesson.estimatedMinutes} {tBi(locale, "phút", "min")}
               </span>
               <span className="font-mono-tabular rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-[10px] text-muted-foreground">
                 Schema v{lesson.schemaVersion} ·{" "}
                 {lesson.visualization.kind === "des_topology"
-                  ? "Live DES 3D"
-                  : "Step Visualizer"}
+                  ? tBi(locale, "Mô phỏng DES 3D", "Live DES 3D")
+                  : tBi(locale, "Trình trực quan từng bước", "Step Visualizer")}
               </span>
             </div>
 
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              {lesson.title}
+              {displayLessonTitle}
             </h1>
             <p className="text-xs font-medium text-accent">{lesson.subtitle}</p>
             <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
@@ -131,11 +165,15 @@ export function LessonPlayerClient({
             {completed ? (
               <Badge variant="success" className="gap-1 py-1 px-2.5 text-xs">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Completed
+                {tBi(locale, "Đã hoàn thành", "Completed")}
               </Badge>
             ) : entry?.visited ? (
               <Badge variant="muted" className="py-1 px-2.5 text-xs">
-                In Progress ({completedSteps.length}/{lesson.guidedSteps.length} steps)
+                {tBi(
+                  locale,
+                  `Đang học (${completedSteps.length}/${lesson.guidedSteps.length} bước)`,
+                  `In Progress (${completedSteps.length}/${lesson.guidedSteps.length} steps)`,
+                )}
               </Badge>
             ) : null}
           </div>
@@ -144,7 +182,9 @@ export function LessonPlayerClient({
         {/* Prerequisites Bar */}
         {prerequisites.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="text-muted-foreground font-medium">Prerequisites:</span>
+            <span className="text-muted-foreground font-medium">
+              {tBi(locale, "Kiến thức tiên quyết:", "Prerequisites:")}
+            </span>
             {prerequisites.map((pre) => {
               const preDone = isLessonCompleted(hydrated ? progressMap[pre.id] : undefined);
               return (
@@ -174,7 +214,7 @@ export function LessonPlayerClient({
           {lesson.visualization.kind === "des_topology" ? (
             <DesLessonLabEmbed
               spec={lesson.visualization}
-              lessonTitle={lesson.title}
+              lessonTitle={displayLessonTitle}
               challengePassed={challengePassed}
               onChallengePassed={() => markChallengePassed(lesson.id)}
               onNodeFocus={(nid) => {
@@ -196,7 +236,7 @@ export function LessonPlayerClient({
         <Card className="lg:col-span-4 flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase tracking-wider text-muted-foreground">
-              Contextual Component Inspector
+              {tBi(locale, "Giải thích từng thành phần", "Contextual Component Inspector")}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 flex flex-col justify-between gap-3">
@@ -220,13 +260,13 @@ export function LessonPlayerClient({
                 <div className="space-y-2.5 rounded border border-border bg-background/70 p-3 text-xs">
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-accent">
-                      Role
+                      {tBi(locale, "Vai trò", "Role")}
                     </div>
                     <p className="mt-0.5 text-foreground leading-relaxed">{focusedNode.role}</p>
                   </div>
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-success">
-                      Healthy Behavior
+                      {tBi(locale, "Hành vi bình thường", "Healthy Behavior")}
                     </div>
                     <p className="mt-0.5 text-muted-foreground leading-relaxed">
                       {focusedNode.healthyBehavior}
@@ -234,14 +274,16 @@ export function LessonPlayerClient({
                   </div>
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-danger">
-                      Failure Mode
+                      {tBi(locale, "Chế độ lỗi", "Failure Mode")}
                     </div>
                     <p className="mt-0.5 text-muted-foreground leading-relaxed">
                       {focusedNode.failureMode}
                     </p>
                   </div>
                   <div className="rounded bg-surface-elevated/60 p-2 text-[11px]">
-                    <span className="font-semibold text-accent">Tuning Tip: </span>
+                    <span className="font-semibold text-accent">
+                      {tBi(locale, "Gợi ý tinh chỉnh: ", "Tuning Tip: ")}
+                    </span>
                     <span className="text-muted-foreground">{focusedNode.tuningTip}</span>
                   </div>
                 </div>
@@ -249,7 +291,9 @@ export function LessonPlayerClient({
             </div>
 
             <div className="rounded border border-border bg-background/50 p-2.5 text-[11px] text-muted-foreground">
-              <div className="font-semibold text-foreground mb-1">Learning Objectives:</div>
+              <div className="font-semibold text-foreground mb-1">
+                {tBi(locale, "Mục tiêu học tập:", "Learning Objectives:")}
+              </div>
               <ul className="space-y-1">
                 {lesson.learningObjectives.map((obj) => (
                   <li key={obj} className="flex items-start gap-1.5">
@@ -267,25 +311,41 @@ export function LessonPlayerClient({
       <div className="space-y-4">
         <div
           role="tablist"
-          aria-label="Lesson Content Tabs"
+          aria-label={tBi(locale, "Các mục nội dung bài học", "Lesson Content Tabs")}
           className="flex flex-wrap items-center gap-1 border-b border-border pb-1"
         >
           {(
             [
-              { id: "theory", label: "Theory & Trade-offs", icon: BookOpen },
+              {
+                id: "theory",
+                label: tBi(locale, "Lý thuyết & Mô hình", "Theory & Model"),
+                icon: BookOpen,
+              },
               {
                 id: "guided",
-                label: `Guided Steps & Experiments (${lesson.guidedSteps.length + lesson.experiments.length})`,
+                label: tBi(
+                  locale,
+                  `Các bước hướng dẫn & Thí nghiệm (${lesson.guidedSteps.length + lesson.experiments.length})`,
+                  `Guided Steps & Experiments (${lesson.guidedSteps.length + lesson.experiments.length})`,
+                ),
                 icon: FlaskConical,
               },
               {
                 id: "challenge-quiz",
-                label: `Challenge & Quiz (${lesson.quiz.length}Q)`,
+                label: tBi(
+                  locale,
+                  `Thử thách & Trắc nghiệm (${lesson.quiz.length} câu)`,
+                  `Challenge & Quiz (${lesson.quiz.length}Q)`,
+                ),
                 icon: Target,
               },
               {
                 id: "glossary",
-                label: `Glossary & References (${lesson.references.length})`,
+                label: tBi(
+                  locale,
+                  `Thuật ngữ (${lesson.references.length})`,
+                  `Glossary (${lesson.references.length})`,
+                ),
                 icon: Link2,
               },
             ] as const
@@ -342,11 +402,16 @@ export function LessonPlayerClient({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Real-World Production Use Cases</CardTitle>
+                  <CardTitle className="text-sm">
+                    {tBi(locale, "Tình huống thực tế", "Real-World Production Use Cases")}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5 text-xs">
                   {lesson.realWorldUseCases.map((uc) => (
-                    <div key={uc.system} className="rounded border border-border bg-background/60 p-2.5 space-y-1">
+                    <div
+                      key={uc.system}
+                      className="rounded border border-border bg-background/60 p-2.5 space-y-1"
+                    >
                       <div className="font-semibold text-accent">{uc.system}</div>
                       <div className="text-foreground">{uc.scenario}</div>
                       <div className="text-muted-foreground">{uc.whyItFits}</div>
@@ -357,12 +422,16 @@ export function LessonPlayerClient({
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Architecture Trade-Offs</CardTitle>
+                  <CardTitle className="text-sm">
+                    {tBi(locale, "Đánh đổi kiến trúc", "Architecture Trade-Offs")}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="rounded border border-success/30 bg-success-muted/10 p-2.5 space-y-1">
-                      <div className="font-semibold text-success">Strengths</div>
+                      <div className="font-semibold text-success">
+                        {tBi(locale, "Ưu điểm", "Strengths")}
+                      </div>
                       <ul className="space-y-1 text-muted-foreground">
                         {lesson.tradeOffs.pros.map((p) => (
                           <li key={p}>• {p}</li>
@@ -370,7 +439,9 @@ export function LessonPlayerClient({
                       </ul>
                     </div>
                     <div className="rounded border border-danger/30 bg-danger-muted/10 p-2.5 space-y-1">
-                      <div className="font-semibold text-danger">Drawbacks</div>
+                      <div className="font-semibold text-danger">
+                        {tBi(locale, "Nhược điểm", "Drawbacks")}
+                      </div>
                       <ul className="space-y-1 text-muted-foreground">
                         {lesson.tradeOffs.cons.map((c) => (
                           <li key={c}>• {c}</li>
@@ -380,11 +451,15 @@ export function LessonPlayerClient({
                   </div>
                   <div className="space-y-1 text-[11px]">
                     <p>
-                      <span className="font-semibold text-foreground">Use when: </span>
+                      <span className="font-semibold text-foreground">
+                        {tBi(locale, "Nên dùng khi: ", "Use when: ")}
+                      </span>
                       <span className="text-muted-foreground">{lesson.tradeOffs.useWhen}</span>
                     </p>
                     <p>
-                      <span className="font-semibold text-foreground">Avoid when: </span>
+                      <span className="font-semibold text-foreground">
+                        {tBi(locale, "Tránh dùng khi: ", "Avoid when: ")}
+                      </span>
                       <span className="text-muted-foreground">{lesson.tradeOffs.avoidWhen}</span>
                     </p>
                   </div>
@@ -398,7 +473,9 @@ export function LessonPlayerClient({
                 {lesson.commonMisconceptions && lesson.commonMisconceptions.length > 0 && (
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-sm">Common Misconceptions</CardTitle>
+                      <CardTitle className="text-sm">
+                        {tBi(locale, "Hiểu lầm phổ biến", "Common Misconceptions")}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2.5 text-xs">
                       {lesson.commonMisconceptions.map((item) => (
@@ -407,10 +484,13 @@ export function LessonPlayerClient({
                           className="rounded border border-border bg-background/60 p-2.5 space-y-1"
                         >
                           <div className="font-semibold text-danger">
-                            Myth: {item.misconception}
+                            {tBi(locale, "Hiểu lầm: ", "Myth: ")}
+                            {item.misconception}
                           </div>
                           <div className="text-muted-foreground leading-relaxed">
-                            <span className="font-semibold text-success">Reality: </span>
+                            <span className="font-semibold text-success">
+                              {tBi(locale, "Thực tế: ", "Reality: ")}
+                            </span>
                             {item.reality}
                           </div>
                         </div>
@@ -422,7 +502,9 @@ export function LessonPlayerClient({
                 {lesson.keyTakeaways && lesson.keyTakeaways.length > 0 && (
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-sm">Key Takeaways</CardTitle>
+                      <CardTitle className="text-sm">
+                        {tBi(locale, "Điểm cốt lõi", "Key Takeaways")}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <ul className="space-y-2 text-xs">
@@ -444,12 +526,18 @@ export function LessonPlayerClient({
               <CardHeader className="flex-row items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-warning" />
                 <CardTitle className="text-sm">
-                  Simulation Assumptions & Limitations (Model Honesty)
+                  {tBi(
+                    locale,
+                    "Giả định & Giới hạn mô hình",
+                    "Simulation Assumptions & Limitations (Model Honesty)",
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
                 <div>
-                  <div className="font-semibold text-foreground mb-1">Explicit Assumptions</div>
+                  <div className="font-semibold text-foreground mb-1">
+                    {tBi(locale, "Giả định rõ ràng", "Explicit Assumptions")}
+                  </div>
                   <ul className="space-y-1 text-muted-foreground">
                     {lesson.assumptionsAndLimitations.assumptions.map((a) => (
                       <li key={a}>• {a}</li>
@@ -457,7 +545,9 @@ export function LessonPlayerClient({
                   </ul>
                 </div>
                 <div>
-                  <div className="font-semibold text-foreground mb-1">Known Limitations</div>
+                  <div className="font-semibold text-foreground mb-1">
+                    {tBi(locale, "Giới hạn đã biết", "Known Limitations")}
+                  </div>
                   <ul className="space-y-1 text-muted-foreground">
                     {lesson.assumptionsAndLimitations.limitations.map((l) => (
                       <li key={l}>• {l}</li>
@@ -478,7 +568,11 @@ export function LessonPlayerClient({
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">
-                  Guided Walkthrough ({completedSteps.length}/{lesson.guidedSteps.length})
+                  {tBi(
+                    locale,
+                    `Hướng dẫn từng bước (${completedSteps.length}/${lesson.guidedSteps.length})`,
+                    `Guided Walkthrough (${completedSteps.length}/${lesson.guidedSteps.length})`,
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
@@ -489,12 +583,14 @@ export function LessonPlayerClient({
                       key={step.id}
                       className={cn(
                         "rounded border p-3 space-y-1.5",
-                        done ? "border-success/40 bg-success-muted/10" : "border-border bg-background/60",
+                        done
+                          ? "border-success/40 bg-success-muted/10"
+                          : "border-border bg-background/60",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">
-                          Step {idx + 1}: {step.title}
+                          {tBi(locale, `Bước ${idx + 1}: ${step.title}`, `Step ${idx + 1}: ${step.title}`)}
                         </span>
                         <Button
                           type="button"
@@ -503,16 +599,24 @@ export function LessonPlayerClient({
                           onClick={() => toggleGuidedStep(lesson.id, step.id)}
                           className="h-6 gap-1 px-2 text-[10px]"
                         >
-                          {done ? <CheckCircle2 className="h-3 w-3 text-success" /> : <Circle className="h-3 w-3" />}
-                          {done ? "Completed" : "Mark Done"}
+                          {done ? (
+                            <CheckCircle2 className="h-3 w-3 text-success" />
+                          ) : (
+                            <Circle className="h-3 w-3" />
+                          )}
+                          {done
+                            ? tBi(locale, "Đã xong", "Done")
+                            : tBi(locale, "Đánh dấu hoàn thành", "Mark Done")}
                         </Button>
                       </div>
                       <p className="text-muted-foreground">{step.instruction}</p>
                       <div className="text-[11px] text-accent font-mono-tabular">
-                        Action: {step.recommendedAction}
+                        {tBi(locale, "Thao tác: ", "Action: ")}
+                        {step.recommendedAction}
                       </div>
                       <div className="text-[11px] text-muted-foreground italic">
-                        Observe: {step.observationPrompt}
+                        {tBi(locale, "Quan sát: ", "Observe: ")}
+                        {step.observationPrompt}
                       </div>
                     </div>
                   );
@@ -523,7 +627,11 @@ export function LessonPlayerClient({
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">
-                  Configurable Experiments ({triedExperiments.length}/{lesson.experiments.length})
+                  {tBi(
+                    locale,
+                    `Thí nghiệm cấu hình (${triedExperiments.length}/${lesson.experiments.length})`,
+                    `Configurable Experiments (${triedExperiments.length}/${lesson.experiments.length})`,
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
@@ -543,11 +651,15 @@ export function LessonPlayerClient({
                           onClick={() => markExperimentTried(lesson.id, exp.id)}
                           className="h-6 px-2 text-[10px]"
                         >
-                          {tried ? "Tested ✓" : "Mark Tested"}
+                          {tried
+                            ? tBi(locale, "Đã thử ✓", "Tested ✓")
+                            : tBi(locale, "Đánh dấu đã thử", "Mark Tested")}
                         </Button>
                       </div>
                       <p className="text-muted-foreground">
-                        <span className="font-semibold text-foreground">Hypothesis: </span>
+                        <span className="font-semibold text-foreground">
+                          {tBi(locale, "Giả thuyết: ", "Hypothesis: ")}
+                        </span>
                         {exp.hypothesis}
                       </p>
                       <div className="flex flex-wrap gap-1">
@@ -570,7 +682,11 @@ export function LessonPlayerClient({
                 <CardHeader>
                   <CardTitle className="text-sm flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-danger" />
-                    Failure Scenarios &amp; Recovery Analysis
+                    {tBi(
+                      locale,
+                      "Kịch bản lỗi & Phân tích khôi phục",
+                      "Failure Scenarios & Recovery Analysis",
+                    )}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
@@ -581,15 +697,21 @@ export function LessonPlayerClient({
                     >
                       <div className="font-semibold text-foreground">{fs.title}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        <span className="font-semibold text-warning">Trigger: </span>
+                        <span className="font-semibold text-warning">
+                          {tBi(locale, "Tác nhân: ", "Trigger: ")}
+                        </span>
                         {fs.trigger}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        <span className="font-semibold text-danger">Impact: </span>
+                        <span className="font-semibold text-danger">
+                          {tBi(locale, "Tác động: ", "Impact: ")}
+                        </span>
                         {fs.impact}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        <span className="font-semibold text-success">Mitigation: </span>
+                        <span className="font-semibold text-success">
+                          {tBi(locale, "Giảm thiểu: ", "Mitigation: ")}
+                        </span>
                         {fs.mitigation}
                       </div>
                     </div>
@@ -611,7 +733,9 @@ export function LessonPlayerClient({
                     {lesson.challenge.title}
                   </CardTitle>
                   <Badge variant={challengePassed ? "success" : "warning"}>
-                    {challengePassed ? "Challenge Passed" : "Not Yet Passed"}
+                    {challengePassed
+                      ? tBi(locale, "Đã vượt qua thử thách", "Challenge Passed")
+                      : tBi(locale, "Chưa vượt qua", "Not Yet Passed")}
                   </Badge>
                 </div>
               </CardHeader>
@@ -637,7 +761,11 @@ export function LessonPlayerClient({
                       className="h-6 gap-1 px-2 text-[11px]"
                     >
                       <Lightbulb className="h-3 w-3 text-warning" />
-                      Show Hint ({showHintIndex}/{lesson.challenge.hints.length})
+                      {tBi(
+                        locale,
+                        `Xem gợi ý (${showHintIndex}/${lesson.challenge.hints.length})`,
+                        `Show Hint (${showHintIndex}/${lesson.challenge.hints.length})`,
+                      )}
                     </Button>
                   </div>
                   {showHintIndex > 0 && (
@@ -666,11 +794,16 @@ export function LessonPlayerClient({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Contextual Glossary Terms</CardTitle>
+                <CardTitle className="text-sm">
+                  {tBi(locale, "Thuật ngữ ngữ cảnh", "Contextual Glossary Terms")}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
                 {glossaryTerms.map((term) => (
-                  <div key={term.id} className="rounded border border-border bg-background/60 p-3 space-y-1">
+                  <div
+                    key={term.id}
+                    className="rounded border border-border bg-background/60 p-3 space-y-1"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-accent">{term.term}</span>
                       <Badge variant="muted" className="text-[10px] capitalize">
@@ -678,7 +811,9 @@ export function LessonPlayerClient({
                       </Badge>
                     </div>
                     <p className="text-foreground leading-relaxed">{term.definition}</p>
-                    <p className="text-[11px] text-muted-foreground italic">{term.analogyOrExample}</p>
+                    <p className="text-[11px] text-muted-foreground italic">
+                      {term.analogyOrExample}
+                    </p>
                   </div>
                 ))}
               </CardContent>
@@ -686,11 +821,16 @@ export function LessonPlayerClient({
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Credible Technical References</CardTitle>
+                <CardTitle className="text-sm">
+                  {tBi(locale, "Tài liệu tham khảo", "Credible Technical References")}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
                 {lesson.references.map((ref) => (
-                  <div key={ref.id} className="rounded border border-border bg-background/60 p-3 space-y-1">
+                  <div
+                    key={ref.id}
+                    className="rounded border border-border bg-background/60 p-3 space-y-1"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">{ref.title}</span>
                       <Badge variant="accent" className="text-[10px] uppercase">
@@ -719,7 +859,11 @@ export function LessonPlayerClient({
 
       {/* Previous / Next Curriculum Navigation */}
       <nav
-        aria-label="Lesson progression navigation"
+        aria-label={tBi(
+          locale,
+          "Điều hướng bài học trước và tiếp theo",
+          "Lesson progression navigation",
+        )}
         className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2"
       >
         <div>
@@ -730,7 +874,11 @@ export function LessonPlayerClient({
             >
               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                 <ArrowLeft className="h-3 w-3" />
-                Previous Lesson (#{prevLesson.number})
+                {tBi(
+                  locale,
+                  `Bài trước (#${prevLesson.number})`,
+                  `Previous Lesson (#${prevLesson.number})`,
+                )}
               </span>
               <span className="mt-1 text-xs font-medium text-foreground group-hover:text-accent">
                 {prevLesson.title}
@@ -745,7 +893,11 @@ export function LessonPlayerClient({
               className="group flex h-full flex-col items-end justify-between rounded-md border border-border bg-surface p-3 text-right hover:border-border-strong hover:bg-surface-elevated"
             >
               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                Next Lesson (#{nextLesson.number})
+                {tBi(
+                  locale,
+                  `Bài tiếp theo (#${nextLesson.number})`,
+                  `Next Lesson (#${nextLesson.number})`,
+                )}
                 <ArrowRight className="h-3 w-3" />
               </span>
               <span className="mt-1 text-xs font-medium text-foreground group-hover:text-accent">

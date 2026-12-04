@@ -22,6 +22,8 @@ import type {
   LoadBalancingStrategy,
   RetryBackoffStrategy,
 } from "@/engine/types";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { SceneViewportShell } from "@/scene/SceneViewportShell";
 import {
   SimulationToolbar,
@@ -47,6 +49,7 @@ export function DesLessonLabEmbed({
   onChallengePassed,
   onNodeFocus,
 }: DesLessonLabEmbedProps): React.JSX.Element {
+  const locale = useLocale();
   const snapshot = useSimulationStore((s) => s.snapshot);
   const status = useSimulationStore((s) => s.status);
   const speed = useSimulationStore((s) => s.speed);
@@ -234,6 +237,8 @@ export function DesLessonLabEmbed({
   }, [snapshot]);
 
   const [minRps, maxRps, stepRps] = spec.controls.rpsRange;
+  const onOff = (enabled: boolean): string =>
+    enabled ? tBi(locale, "BẬT", "ON") : tBi(locale, "TẮT", "OFF");
 
   return (
     <div className="flex flex-col overflow-hidden rounded-md border border-border bg-background">
@@ -246,7 +251,7 @@ export function DesLessonLabEmbed({
         onStep={() => stepMs(100)}
         onReset={reset}
         onSpeedChange={setSpeed}
-        modeLabel="Live DES Worker"
+        modeLabel={tBi(locale, "Động cơ DES 3D trực tiếp", "Live 3D DES Engine")}
       />
 
       {/* Interactive Experiment Controls */}
@@ -256,7 +261,7 @@ export function DesLessonLabEmbed({
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="lesson-des-rps" className="flex items-center gap-1 text-[11px] font-medium">
               <Gauge className="h-3.5 w-3.5 text-accent" />
-              <span>Traffic:</span>
+              <span>{tBi(locale, "Lưu lượng:", "Traffic:")}</span>
               <span className="font-mono-tabular font-semibold text-accent">{targetRps} RPS</span>
             </label>
             <input
@@ -288,7 +293,7 @@ export function DesLessonLabEmbed({
           {spec.controls.allowRoutingStrategy && (
             <div className="flex items-center gap-1.5">
               <label htmlFor="lesson-des-strategy" className="text-[11px] text-muted-foreground">
-                Routing:
+                {tBi(locale, "Định tuyến:", "Routing:")}
               </label>
               <select
                 id="lesson-des-strategy"
@@ -299,7 +304,9 @@ export function DesLessonLabEmbed({
                 <option value="round_robin">Round Robin</option>
                 <option value="weighted_round_robin">Weighted Round Robin</option>
                 <option value="least_connections">Least Connections</option>
-                <option value="random">Random (Seeded)</option>
+                <option value="random">
+                  {tBi(locale, "Ngẫu nhiên (theo Seed)", "Random (Seeded)")}
+                </option>
               </select>
             </div>
           )}
@@ -307,7 +314,7 @@ export function DesLessonLabEmbed({
           {spec.controls.allowEvictionPolicy && (
             <div className="flex items-center gap-1.5">
               <label htmlFor="lesson-des-eviction" className="text-[11px] text-muted-foreground">
-                Eviction:
+                {tBi(locale, "Chính sách thay thế:", "Eviction:")}
               </label>
               <select
                 id="lesson-des-eviction"
@@ -327,7 +334,7 @@ export function DesLessonLabEmbed({
           {spec.controls.allowCachePolicy && (
             <div className="flex items-center gap-1.5">
               <label htmlFor="lesson-des-writepolicy" className="text-[11px] text-muted-foreground">
-                Write Policy:
+                {tBi(locale, "Chính sách ghi:", "Write Policy:")}
               </label>
               <select
                 id="lesson-des-writepolicy"
@@ -354,7 +361,7 @@ export function DesLessonLabEmbed({
                 onClick={() => updateDesParams({ singleflightEnabled: !singleflightEnabled })}
                 className="h-6 px-2 text-[10px]"
               >
-                Singleflight: {singleflightEnabled ? "ON" : "OFF"}
+                Singleflight: {onOff(singleflightEnabled)}
               </Button>
               <Button
                 type="button"
@@ -365,14 +372,16 @@ export function DesLessonLabEmbed({
                 }
                 className="h-6 px-2 text-[10px]"
               >
-                Null/Bloom Filter: {penetrationFilterEnabled ? "ON" : "OFF"}
+                {tBi(locale, "Bộ lọc Null/Bloom:", "Null/Bloom Filter:")} {onOff(penetrationFilterEnabled)}
               </Button>
             </div>
           )}
 
           {spec.controls.allowPoolSizing && (
             <div className="flex items-center gap-1">
-              <span className="text-[11px] text-muted-foreground">Concurrency/Pool:</span>
+              <span className="text-[11px] text-muted-foreground">
+                {tBi(locale, "Pool đồng thời:", "Concurrency/Pool:")}
+              </span>
               {[2, 4, 8, 12].map((cap) => (
                 <Button
                   key={cap}
@@ -390,7 +399,9 @@ export function DesLessonLabEmbed({
 
           {spec.controls.allowAutoScaleReplicas && (
             <div className="flex items-center gap-1">
-              <span className="text-[11px] text-muted-foreground">Replicas:</span>
+              <span className="text-[11px] text-muted-foreground">
+                {tBi(locale, "Số bản sao:", "Replicas:")}
+              </span>
               {[1, 2, 3, 4].map((rep) => (
                 <Button
                   key={rep}
@@ -408,7 +419,9 @@ export function DesLessonLabEmbed({
 
           {spec.controls.allowReplicaLagControl && (
             <div className="flex items-center gap-1">
-              <span className="text-[11px] text-muted-foreground">Replica Lag:</span>
+              <span className="text-[11px] text-muted-foreground">
+                {tBi(locale, "Độ trễ Replica:", "Replica Lag:")}
+              </span>
               {[0, 20, 80, 240, 600].map((lag) => (
                 <Button
                   key={lag}
@@ -432,14 +445,14 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ nodeBSlowdown: !nodeBSlowdown })}
               className="h-6 px-2 text-[10px]"
             >
-              Slow Consumers: {nodeBSlowdown ? "ON" : "OFF"}
+              {tBi(locale, "Consumer chậm:", "Slow Consumers:")} {onOff(nodeBSlowdown)}
             </Button>
           )}
 
           {spec.controls.allowRateLimitStrategy && (
             <div className="flex items-center gap-1.5">
               <label htmlFor="lesson-des-ratelimit" className="text-[11px] text-muted-foreground">
-                Rate Limiter:
+                {tBi(locale, "Bộ giới hạn tốc độ:", "Rate Limiter:")}
               </label>
               <select
                 id="lesson-des-ratelimit"
@@ -449,8 +462,12 @@ export function DesLessonLabEmbed({
                 }
                 className="h-6 rounded border border-border bg-surface-elevated px-2 text-[11px] text-foreground"
               >
-                <option value="fixed_window">Fixed Window</option>
-                <option value="sliding_window">Sliding Window</option>
+                <option value="fixed_window">
+                  {tBi(locale, "Fixed Window (Cửa sổ cố định)", "Fixed Window")}
+                </option>
+                <option value="sliding_window">
+                  {tBi(locale, "Sliding Window (Cửa sổ trượt)", "Sliding Window")}
+                </option>
                 <option value="token_bucket">Token Bucket</option>
                 <option value="leaky_bucket">Leaky Bucket</option>
               </select>
@@ -465,7 +482,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ retriesEnabled: !retriesEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Retries: {retriesEnabled ? "ON" : "OFF"}
+              {tBi(locale, "Thử lại (Retries):", "Retries:")} {onOff(retriesEnabled)}
             </Button>
           )}
 
@@ -482,8 +499,12 @@ export function DesLessonLabEmbed({
                 }
                 className="h-6 rounded border border-border bg-surface-elevated px-2 text-[11px] text-foreground"
               >
-                <option value="fixed">Fixed Interval</option>
-                <option value="exponential">Exponential</option>
+                <option value="fixed">
+                  {tBi(locale, "Khoảng cố định", "Fixed Interval")}
+                </option>
+                <option value="exponential">
+                  {tBi(locale, "Lũy thừa (Exponential)", "Exponential")}
+                </option>
                 <option value="exponential_jitter">Exponential + Full Jitter</option>
               </select>
             </div>
@@ -497,7 +518,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ circuitBreakerEnabled: !circuitBreakerEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Circuit Breaker: {circuitBreakerEnabled ? "ON" : "OFF"}
+              Circuit Breaker: {onOff(circuitBreakerEnabled)}
             </Button>
           )}
 
@@ -509,7 +530,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ idempotencyEnabled: !idempotencyEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Idempotency Keys: {idempotencyEnabled ? "ON" : "OFF"}
+              Idempotency Keys: {onOff(idempotencyEnabled)}
             </Button>
           )}
 
@@ -521,7 +542,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ loadSheddingEnabled: !loadSheddingEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Load Shedding: {loadSheddingEnabled ? "ON" : "OFF"}
+              Load Shedding: {onOff(loadSheddingEnabled)}
             </Button>
           )}
 
@@ -533,7 +554,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ bulkheadEnabled: !bulkheadEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Bulkhead Isolation: {bulkheadEnabled ? "ON" : "OFF"}
+              {tBi(locale, "Cô lập Bulkhead:", "Bulkhead Isolation:")} {onOff(bulkheadEnabled)}
             </Button>
           )}
 
@@ -545,7 +566,7 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ dlqEnabled: !dlqEnabled })}
               className="h-6 px-2 text-[10px]"
             >
-              Dead Letter Queue: {dlqEnabled ? "ON" : "OFF"}
+              Dead Letter Queue: {onOff(dlqEnabled)}
             </Button>
           )}
 
@@ -559,7 +580,10 @@ export function DesLessonLabEmbed({
               }
               className="h-6 px-2 text-[10px]"
             >
-              Downstream Failure: {downstreamFailureEnabled ? "INJECTED" : "HEALTHY"}
+              {tBi(locale, "Lỗi Downstream:", "Downstream Failure:")}{" "}
+              {downstreamFailureEnabled
+                ? tBi(locale, "ĐANG GÂY LỖI", "INJECTED")
+                : tBi(locale, "BÌNH THƯỜNG", "HEALTHY")}
             </Button>
           )}
 
@@ -571,7 +595,10 @@ export function DesLessonLabEmbed({
               onClick={() => updateDesParams({ linkPartitioned: !linkPartitioned })}
               className="h-6 px-2 text-[10px]"
             >
-              Region Link: {linkPartitioned ? "DISCONNECTED" : "CONNECTED"}
+              {tBi(locale, "Phân vùng mạng:", "Region Link:")}{" "}
+              {linkPartitioned
+                ? tBi(locale, "NGẮT KẾT NỐI", "DISCONNECTED")
+                : tBi(locale, "ĐÃ KẾT NỐI", "CONNECTED")}
             </Button>
           )}
 
@@ -589,7 +616,7 @@ export function DesLessonLabEmbed({
                     className="h-6 gap-1 px-2 font-mono-tabular text-[10px]"
                   >
                     <Power className="h-2.5 w-2.5" />
-                    {nid}: {isDown ? "DOWN" : "UP"}
+                    {nid}: {isDown ? tBi(locale, "NGỪNG", "DOWN") : tBi(locale, "CHẠY", "UP")}
                   </Button>
                 );
               })}
@@ -601,7 +628,9 @@ export function DesLessonLabEmbed({
         {metrics && (
           <div className="grid grid-cols-3 gap-1.5 font-mono-tabular text-[10px] sm:grid-cols-6">
             <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
-              <span className="text-muted-foreground">In / Done RPS</span>
+              <span className="text-muted-foreground">
+                {tBi(locale, "In RPS / Hoàn tất", "In / Done RPS")}
+              </span>
               <div className="font-semibold text-foreground">
                 {metrics.incomingRps.toFixed(0)} / {metrics.completedRps.toFixed(0)}
               </div>
@@ -617,7 +646,9 @@ export function DesLessonLabEmbed({
               <div className="font-semibold text-accent">{metrics.p99LatencyMs.toFixed(1)}ms</div>
             </div>
             <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
-              <span className="text-muted-foreground">Error Rate</span>
+              <span className="text-muted-foreground">
+                {tBi(locale, "Tỷ lệ lỗi", "Error Rate")}
+              </span>
               <div
                 className={cn(
                   "font-semibold",
@@ -636,18 +667,18 @@ export function DesLessonLabEmbed({
             <div className="rounded border border-border bg-surface-elevated/50 px-2 py-1">
               <span className="text-muted-foreground">
                 {cacheNode?.cacheStats
-                  ? "Cache Hit %"
+                  ? tBi(locale, "Tỷ lệ trúng Cache", "Cache Hit")
                   : replicaNodes.length > 0
-                    ? "Stale Reads"
+                    ? tBi(locale, "Đọc cũ", "Stale Reads")
                     : cbNode?.circuitBreakerStats
-                      ? "Breaker State"
+                      ? tBi(locale, "Mạch", "Circuit")
                       : spec.controls.allowIdempotencyToggle
-                        ? "Dupes / Replays"
+                        ? tBi(locale, "Trùng / Lặp lại", "Dupes / Replays")
                         : spec.controls.allowDlqToggle
-                          ? "DLQ / Retries"
+                          ? tBi(locale, "DLQ / Thử lại", "DLQ / Retries")
                           : spec.controls.allowLoadSheddingToggle
-                            ? "Shed / Queue"
-                            : "Queue Depth"}
+                            ? tBi(locale, "Xả tải / Hàng đợi", "Shed / Queue")
+                            : tBi(locale, "Độ sâu hàng đợi", "Queue")}
               </span>
               <div className="font-semibold text-accent">
                 {cacheNode?.cacheStats
@@ -655,13 +686,13 @@ export function DesLessonLabEmbed({
                   : replicaNodes.length > 0
                     ? `${totalStaleReads}/${totalReplicaReads}`
                     : cbNode?.circuitBreakerStats
-                      ? `${cbNode.circuitBreakerStats.state.toUpperCase()} (${cbNode.circuitBreakerStats.tripCount} trips)`
+                      ? `${cbNode.circuitBreakerStats.state.toUpperCase()} (${cbNode.circuitBreakerStats.tripCount} ${tBi(locale, "lần ngắt", "trips")})`
                       : spec.controls.allowIdempotencyToggle
-                        ? `${totalResilience.duplicateSideEffects} dup / ${totalResilience.idempotencyHits} hit`
+                        ? `${totalResilience.duplicateSideEffects} ${tBi(locale, "trùng", "dup")} / ${totalResilience.idempotencyHits} hit`
                         : spec.controls.allowDlqToggle
-                          ? `${totalResilience.dlqRoutedCount} DLQ / ${totalResilience.retryAttempts} ret`
+                          ? `${totalResilience.dlqRoutedCount} DLQ / ${totalResilience.retryAttempts} ${tBi(locale, "thử lại", "ret")}`
                           : spec.controls.allowLoadSheddingToggle
-                            ? `${totalResilience.loadShedCount} shed / ${metrics.queueDepth} q`
+                            ? `${totalResilience.loadShedCount} ${tBi(locale, "xả", "shed")} / ${metrics.queueDepth} q`
                             : `${metrics.queueDepth}`}
               </div>
             </div>
@@ -706,8 +737,8 @@ export function DesLessonLabEmbed({
             )}
             <span>
               {challengePassed || evalResult.passed
-                ? "Challenge Criteria Met!"
-                : "Live Challenge Evaluation"}
+                ? tBi(locale, "Đã vượt qua kiểm chứng!", "Challenge Passed!")
+                : tBi(locale, "Đánh giá thử thách trực tiếp", "Live Challenge Evaluation")}
             </span>
           </div>
           <Badge variant={challengePassed || evalResult.passed ? "success" : "muted"}>

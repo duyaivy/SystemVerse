@@ -5,9 +5,11 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, SearchX } from "lucide-react";
 import type {
   CurriculumTrack,
-  LessonDefinition,
   LessonDifficulty,
 } from "@/content/schemas/lesson";
+import type { LocalizedLessonCardSummary } from "@/content/learning/summary";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import {
   isLessonCompleted,
   useLearningProgressStore,
@@ -21,14 +23,19 @@ import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
 
 export interface CurriculumCatalogClientProps {
-  readonly tracks: ReadonlyArray<CurriculumTrack>;
-  readonly lessons: ReadonlyArray<LessonDefinition>;
+  readonly tracksVi: ReadonlyArray<CurriculumTrack>;
+  readonly tracksEn: ReadonlyArray<CurriculumTrack>;
+  readonly lessons: ReadonlyArray<LocalizedLessonCardSummary>;
 }
 
 export function CurriculumCatalogClient({
-  tracks,
+  tracksVi,
+  tracksEn,
   lessons,
 }: CurriculumCatalogClientProps): React.JSX.Element {
+  const locale = useLocale();
+  const tracks = locale === "vi" ? tracksVi : tracksEn;
+
   const [query, setQuery] = React.useState("");
   const [difficulty, setDifficulty] = React.useState<LessonDifficulty | "all">("all");
   const [trackFilter, setTrackFilter] = React.useState<string>("all");
@@ -52,12 +59,15 @@ export function CurriculumCatalogClient({
     return lessons.filter((lesson) => {
       if (trackFilter !== "all" && lesson.trackSlug !== trackFilter) return false;
       if (difficulty !== "all" && lesson.difficulty !== difficulty) return false;
-      if (vizFilter !== "all" && lesson.visualization.kind !== vizFilter) return false;
+      if (vizFilter !== "all" && lesson.visualizationKind !== vizFilter) return false;
       if (q.length === 0) return true;
       return (
-        lesson.title.toLowerCase().includes(q) ||
-        lesson.subtitle.toLowerCase().includes(q) ||
-        lesson.summary.toLowerCase().includes(q) ||
+        lesson.titleVi.toLowerCase().includes(q) ||
+        lesson.subtitleVi.toLowerCase().includes(q) ||
+        lesson.summaryVi.toLowerCase().includes(q) ||
+        lesson.titleEn.toLowerCase().includes(q) ||
+        lesson.subtitleEn.toLowerCase().includes(q) ||
+        lesson.summaryEn.toLowerCase().includes(q) ||
         lesson.tags.some((t) => t.toLowerCase().includes(q)) ||
         String(lesson.number) === q
       );
@@ -71,22 +81,36 @@ export function CurriculumCatalogClient({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-accent">
-              {lessons.length} Systems Engineering Labs · Local Guest Progress
+              {tBi(
+                locale,
+                `${lessons.length} Phòng Lab Kỹ thuật Hệ thống · Tiến độ Khách cục bộ`,
+                `${lessons.length} Systems Engineering Labs · Local Guest Progress`,
+              )}
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Complete each lesson’s interactive challenge and score at least 60% on its quiz to earn completion credit.
+              {tBi(
+                locale,
+                "Hoàn thành thử thách tương tác của mỗi bài học và đạt tối thiểu 60% điểm trắc nghiệm để được ghi nhận hoàn thành.",
+                "Complete each lesson’s interactive challenge and score at least 60% on its quiz to earn completion credit.",
+              )}
             </p>
           </div>
           <div className="w-full sm:w-56 space-y-1">
             <div className="flex justify-between font-mono-tabular text-[11px]">
-              <span className="text-muted-foreground">Mastered</span>
+              <span className="text-muted-foreground">
+                {tBi(locale, "Đã thành thạo", "Mastered")}
+              </span>
               <span className="font-semibold text-foreground">
                 {completedCount} / {lessons.length}
               </span>
             </div>
             <Progress
               value={lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0}
-              label="Fundamental curriculum mastery"
+              label={tBi(
+                locale,
+                "Tiến độ hoàn thành chương trình nền tảng",
+                "Fundamental curriculum mastery",
+              )}
             />
           </div>
         </div>
@@ -126,12 +150,18 @@ export function CurriculumCatalogClient({
               </div>
               <div className="space-y-1.5 pt-2 border-t border-border">
                 <div className="flex justify-between font-mono-tabular text-[10px] text-muted-foreground">
-                  <span>{trackLessons.length} Published Labs</span>
+                  <span>
+                    {trackLessons.length}{" "}
+                    {tBi(locale, "bài lab đã xuất bản", "Published Labs")}
+                  </span>
                   <span>
                     {trackDone}/{trackLessons.length} ({pct}%)
                   </span>
                 </div>
-                <Progress value={pct} label={`${track.title} progress`} />
+                <Progress
+                  value={pct}
+                  label={tBi(locale, `Tiến độ ${track.title}`, `${track.title} progress`)}
+                />
                 <div className="flex items-center justify-between pt-1">
                   <button
                     type="button"
@@ -140,13 +170,15 @@ export function CurriculumCatalogClient({
                     }
                     className="text-[11px] font-medium text-accent hover:underline"
                   >
-                    {trackFilter === track.slug ? "Show All Tracks" : "Filter Here"}
+                    {trackFilter === track.slug
+                      ? tBi(locale, "Hiện tất cả Track", "Show All Tracks")
+                      : tBi(locale, "Lọc theo Track", "Filter Here")}
                   </button>
                   <Link
                     href={`/learn/${track.slug}`}
                     className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                   >
-                    Track View
+                    {tBi(locale, "Xem Track", "Track View")}
                     <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
@@ -163,7 +195,11 @@ export function CurriculumCatalogClient({
           onQueryChange={setQuery}
           difficultyFilter={difficulty}
           onDifficultyChange={setDifficulty}
-          placeholder={`Search ${lessons.length} interactive labs by topic, protocol, number (1-${lessons.length}), or tag...`}
+          placeholder={tBi(
+            locale,
+            `Tìm trong ${lessons.length} bài lab tương tác theo chủ đề, giao thức, số (1-${lessons.length}) hoặc tag...`,
+            `Search ${lessons.length} interactive labs by topic, protocol, number (1-${lessons.length}), or tag...`,
+          )}
           resultCount={filteredLessons.length}
         />
 
@@ -176,7 +212,7 @@ export function CurriculumCatalogClient({
             onClick={() => setTrackFilter("all")}
             className="h-6 px-2 text-[11px]"
           >
-            All ({tracks.length})
+            {tBi(locale, "Tất cả", "All")} ({tracks.length})
           </Button>
           {tracks.map((t) => (
             <Button
@@ -191,12 +227,14 @@ export function CurriculumCatalogClient({
             </Button>
           ))}
 
-          <span className="ml-2 text-muted-foreground mr-1">Engine:</span>
+          <span className="ml-2 text-muted-foreground mr-1">
+            {tBi(locale, "Chế độ:", "Engine:")}
+          </span>
           {(
             [
-              { id: "all", label: "All Modes" },
-              { id: "des_topology", label: "Live DES 3D" },
-              { id: "step_visualizer", label: "Step Explorer" },
+              { id: "all", label: tBi(locale, "Tất cả", "All Modes") },
+              { id: "des_topology", label: tBi(locale, "Mô phỏng DES 3D", "3D DES") },
+              { id: "step_visualizer", label: tBi(locale, "Khám phá từng bước", "Step Explorer") },
             ] as const
           ).map((m) => (
             <Button
@@ -217,8 +255,12 @@ export function CurriculumCatalogClient({
       {filteredLessons.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
-          title="No matching lessons found"
-          description="Try clearing your search query or resetting track/difficulty filters."
+          title={tBi(locale, "Không tìm thấy bài học phù hợp", "No matching lessons found")}
+          description={tBi(
+            locale,
+            "Thử xóa từ khóa tìm kiếm hoặc đặt lại bộ lọc Track và độ khó.",
+            "Try clearing your search query or resetting track/difficulty filters.",
+          )}
           action={
             <Button
               type="button"
@@ -231,7 +273,7 @@ export function CurriculumCatalogClient({
                 setVizFilter("all");
               }}
             >
-              Reset All Filters
+              {tBi(locale, "Đặt lại tất cả bộ lọc", "Reset All Filters")}
             </Button>
           }
         />
@@ -240,6 +282,8 @@ export function CurriculumCatalogClient({
           {filteredLessons.map((lesson) => {
             const entry = hydrated ? progressMap[lesson.id] : undefined;
             const done = isLessonCompleted(entry);
+            const title = locale === "vi" ? lesson.titleVi : lesson.titleEn;
+            const summary = locale === "vi" ? lesson.summaryVi : lesson.summaryEn;
 
             return (
               <Link
@@ -258,27 +302,33 @@ export function CurriculumCatalogClient({
                     <div className="flex items-center gap-1.5 font-mono-tabular text-[11px] text-muted-foreground">
                       {done && <CheckCircle2 className="h-3.5 w-3.5 text-success" />}
                       <Clock className="h-3 w-3" />
-                      <span>{lesson.estimatedMinutes}m</span>
+                      <span>
+                        {lesson.estimatedMinutes}
+                        {tBi(locale, " phút", "m")}
+                      </span>
                     </div>
                   </div>
 
                   <h3 className="text-sm font-semibold text-foreground group-hover:text-accent line-clamp-1">
-                    {lesson.title}
+                    {title}
                   </h3>
                   <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                    {lesson.summary}
+                    {summary}
                   </p>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-[10px]">
                   <span className="font-mono-tabular text-muted-foreground">
-                    {lesson.visualization.kind === "des_topology"
-                      ? "DES Simulation"
-                      : "Step Visualizer"}{" "}
-                    · {lesson.quiz.length}Q
+                    {lesson.visualizationKind === "des_topology"
+                      ? tBi(locale, "Mô phỏng DES 3D", "DES Simulation")
+                      : tBi(locale, "Khám phá từng bước", "Step Visualizer")}{" "}
+                    · {lesson.quizCount}
+                    {tBi(locale, " câu hỏi", "Q")}
                   </span>
                   <span className="inline-flex items-center gap-1 font-medium text-accent">
-                    Open Lesson
+                    {done
+                      ? tBi(locale, "Ôn lại bài", "Review Lesson")
+                      : tBi(locale, "Mở bài học", "Open Lesson")}
                     <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>

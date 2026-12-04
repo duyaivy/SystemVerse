@@ -32,6 +32,8 @@ import {
   type VectorNodeId,
 } from "@/engine";
 import type { StepScenarioKey } from "@/content/schemas/lesson";
+import { tBi, type Locale } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,6 +50,71 @@ export interface DistributedAlgorithmsStorageVisualizerProps {
   readonly onChallengePassed: () => void;
 }
 
+const RAFT_OMITTED_VI_MAP: Record<string, string> = {
+  "Log Compaction & Snapshotting (InstallSnapshot RPC) for bounding disk log growth.":
+    "Nén Log & Tạo Snapshot (InstallSnapshot RPC) để giới hạn dung lượng log trên đĩa.",
+  "Dynamic Cluster Membership Changes (Single-Server / Joint Consensus C_old,new reconfiguration).":
+    "Thay đổi thành viên cụm động (Single-Server / tái cấu hình Joint Consensus C_old,new).",
+  "Pre-Vote extension (prevents partitioned nodes from inflating term numbers before rejoining).":
+    "Phần mở rộng Pre-Vote (ngăn node bị phân vùng đẩy số Term tăng vọt trước khi gia nhập lại).",
+  "ReadIndex / Leader Lease optimizations for linearizable reads without disk log appends.":
+    "Tối ưu ReadIndex / Leader Lease cho phép đọc tuyến tính (linearizable read) mà không cần ghi thêm vào log đĩa.",
+};
+
+function localizeRaftOmitted(item: string, locale: Locale): string {
+  if (locale === "vi") {
+    return RAFT_OMITTED_VI_MAP[item] ?? item;
+  }
+  return item;
+}
+
+function formatNodeRole(role: string, locale: Locale): string {
+  switch (role) {
+    case "leader":
+      return "Leader";
+    case "candidate":
+      return "Candidate";
+    case "follower":
+      return "Follower";
+    case "crashed":
+      return tBi(locale, "SẬP", "CRASHED");
+    default:
+      return role;
+  }
+}
+
+function formatLockClientState(state: string, locale: Locale): string {
+  switch (state) {
+    case "idle":
+      return tBi(locale, "Rảnh (idle)", "idle");
+    case "holding_lease":
+      return tBi(locale, "Đang giữ Lease", "holding_lease");
+    case "gc_paused":
+      return tBi(locale, "Tạm dừng GC (gc_paused)", "gc_paused");
+    case "writing_ok":
+      return tBi(locale, "Ghi thành công (writing_ok)", "writing_ok");
+    case "stale_blocked":
+      return tBi(locale, "Bị chặn do lỗi thời (stale_blocked)", "stale_blocked");
+    case "stale_corrupted":
+      return tBi(locale, "Ghi đè làm hỏng dữ liệu (stale_corrupted)", "stale_corrupted");
+    default:
+      return state;
+  }
+}
+
+function formatBloomClassification(classification: string, locale: Locale): string {
+  switch (classification) {
+    case "true_positive":
+      return tBi(locale, "DƯƠNG TÍNH THẬT (True Positive)", "TRUE POSITIVE");
+    case "false_positive":
+      return tBi(locale, "DƯƠNG TÍNH GIẢ (False Positive)", "FALSE POSITIVE");
+    case "true_negative":
+      return tBi(locale, "ÂM TÍNH THẬT (Chắc chắn không tồn tại)", "TRUE NEGATIVE");
+    default:
+      return classification.replace("_", " ").toUpperCase();
+  }
+}
+
 // ============================================================================
 // 1. Leader Election Panel (Lesson 65)
 // ============================================================================
@@ -59,6 +126,7 @@ function LeaderElectionPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<LeaderElectionModel | null>(null);
   if (!modelRef.current) modelRef.current = new LeaderElectionModel(6501);
 
@@ -105,17 +173,34 @@ function LeaderElectionPanel({
   return (
     <div className="rounded-lg border border-border bg-surface overflow-hidden">
       <SharedSimulationControls
-        title="Cluster Coordinator & Split-Brain Lab"
+        title={tBi(
+          locale,
+          "Lab Điều phối Cụm & Split-Brain",
+          "Cluster Coordinator & Split-Brain Lab",
+        )}
         seed={6501}
         timeLabel={`${snap.timeMs} ms`}
         playing={playing}
         speed={speed}
         healthBadge={
           snap.splitBrainDetected
-            ? { label: `SPLIT-BRAIN (${snap.activeLeaderIds.length} Leaders)`, tone: "critical" }
+            ? {
+                label: tBi(
+                  locale,
+                  `SPLIT-BRAIN (${snap.activeLeaderIds.length} Leader)`,
+                  `SPLIT-BRAIN (${snap.activeLeaderIds.length} Leaders)`,
+                ),
+                tone: "critical",
+              }
             : snap.activeLeaderIds.length === 1
-              ? { label: `1 Leader (${snap.activeLeaderIds[0]})`, tone: "healthy" }
-              : { label: "No Quorum Leader", tone: "degraded" }
+              ? {
+                  label: `1 Leader (${snap.activeLeaderIds[0]})`,
+                  tone: "healthy",
+                }
+              : {
+                  label: tBi(locale, "Chưa có Quorum Leader", "No Quorum Leader"),
+                  tone: "degraded",
+                }
         }
         onTogglePlay={() => setPlaying((p) => !p)}
         onStep={() => {
@@ -140,7 +225,11 @@ function LeaderElectionPanel({
             onClick={() => setAlgorithm("bully")}
             className="h-7 text-xs"
           >
-            Bully (Highest Reachable ID)
+            {tBi(
+              locale,
+              "Bully (ID cao nhất có thể kết nối)",
+              "Bully (Highest Reachable ID)",
+            )}
           </Button>
           <Button
             type="button"
@@ -149,7 +238,7 @@ function LeaderElectionPanel({
             onClick={() => setAlgorithm("quorum_term")}
             className="h-7 text-xs"
           >
-            Quorum-Term (Majority &gt;= 3)
+            {tBi(locale, "Quorum-Term (Đa số >= 3)", "Quorum-Term (Majority >= 3)")}
           </Button>
           <Button
             type="button"
@@ -164,7 +253,9 @@ function LeaderElectionPanel({
             className="h-7 gap-1 text-xs"
           >
             <Split className="h-3 w-3" />
-            {snap.partitionMode === "split_2_3" ? "Heal 2|3 Partition" : "Inject 2|3 Partition"}
+            {snap.partitionMode === "split_2_3"
+              ? tBi(locale, "Hàn gắn phân vùng 2|3", "Heal 2|3 Partition")
+              : tBi(locale, "Tạo phân vùng 2|3", "Inject 2|3 Partition")}
           </Button>
         </div>
 
@@ -173,7 +264,9 @@ function LeaderElectionPanel({
           {(["side_a", "side_b"] as const).map((side) => {
             const sideNodes = snap.nodes.filter((n) => n.partitionSide === side);
             const label =
-              side === "side_a" ? "Zone A (Minority: 2 nodes)" : "Zone B (Majority: 3 nodes)";
+              side === "side_a"
+                ? tBi(locale, "Vùng A (Thiểu số: 2 node)", "Zone A (Minority: 2 nodes)")
+                : tBi(locale, "Vùng B (Đa số: 3 node)", "Zone B (Majority: 3 nodes)");
             return (
               <div
                 key={side}
@@ -187,7 +280,7 @@ function LeaderElectionPanel({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-foreground">{label}</span>
                   <Badge variant="muted" className="text-[10px]">
-                    {sideNodes.filter((n) => n.alive).length} alive
+                    {sideNodes.filter((n) => n.alive).length} {tBi(locale, "đang sống", "alive")}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -218,12 +311,14 @@ function LeaderElectionPanel({
                           className="text-[10px] uppercase"
                         >
                           {node.role === "leader" && <Crown className="mr-1 h-2.5 w-2.5" />}
-                          {node.role}
+                          {!node.alive ? tBi(locale, "SẬP", "DOWN") : formatNodeRole(node.role, locale)}
                         </Badge>
                       </div>
                       <div className="flex justify-between font-mono-tabular text-[10px] text-muted-foreground">
                         <span>Term {node.term}</span>
-                        <span>Leader: {node.knownLeaderId ?? "none"}</span>
+                        <span>
+                          Leader: {node.knownLeaderId ?? tBi(locale, "chưa có", "none")}
+                        </span>
                       </div>
                       <Button
                         type="button"
@@ -235,7 +330,9 @@ function LeaderElectionPanel({
                         }}
                         className="h-6 w-full text-[10px]"
                       >
-                        {node.alive ? "Crash Node" : "Recover Node"}
+                        {node.alive
+                          ? tBi(locale, "Đánh sập Node", "Crash Node")
+                          : tBi(locale, "Khôi phục Node", "Recover Node")}
                       </Button>
                     </div>
                   ))}
@@ -246,18 +343,47 @@ function LeaderElectionPanel({
         </div>
 
         <div className="rounded border border-accent/30 bg-accent-muted/15 px-3 py-2 text-[11px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Boundary Note: </span>
-          Leader election selects one active coordinator (e.g., for cron/scheduler ownership), which is{" "}
-          <strong className="text-foreground">not equivalent to distributed consensus</strong>—without replicated log quorums and fencing tokens, a stale leader can still corrupt data.
+          <span className="font-semibold text-foreground">
+            {tBi(locale, "Lưu ý ranh giới: ", "Boundary Note: ")}
+          </span>
+          {tBi(
+            locale,
+            "Bầu chọn Leader chọn một điều phối viên đang hoạt động (ví dụ: nắm quyền cron/scheduler), điều này ",
+            "Leader election selects one active coordinator (e.g., for cron/scheduler ownership), which is ",
+          )}
+          <strong className="text-foreground">
+            {tBi(
+              locale,
+              "không tương đương với đồng thuận phân tán (distributed consensus)",
+              "not equivalent to distributed consensus",
+            )}
+          </strong>
+          {tBi(
+            locale,
+            "—nếu thiếu quorum log sao chép và Fencing Token, một leader lỗi thời vẫn có thể làm hỏng dữ liệu.",
+            "—without replicated log quorums and fencing tokens, a stale leader can still corrupt data.",
+          )}
         </div>
 
         <SimulationEventLogPanel logs={snap.logs} />
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Split-Brain & Quorum Safety Challenge Passed"
-          pendingTitle="Challenge: Trigger Split-Brain, Then Enforce Quorum Safety"
-          description="1) Inject the 2|3 partition while in Bully mode to observe 2 leaders (Split-Brain). 2) Switch to Quorum-Term while partitioned so only 1 leader survives in the 3-node majority."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Split-Brain & An toàn Quorum",
+            "Split-Brain & Quorum Safety Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Kích hoạt Split-Brain, sau đó áp dụng An toàn Quorum",
+            "Challenge: Trigger Split-Brain, Then Enforce Quorum Safety",
+          )}
+          description={tBi(
+            locale,
+            "1) Tạo phân vùng 2|3 khi đang ở chế độ Bully để quan sát 2 Leader (Split-Brain). 2) Chuyển sang Quorum-Term khi vẫn đang phân vùng để chỉ còn 1 Leader tồn tại ở nhóm đa số 3 node.",
+            "1) Inject the 2|3 partition while in Bully mode to observe 2 leaders (Split-Brain). 2) Switch to Quorum-Term while partitioned so only 1 leader survives in the 3-node majority.",
+          )}
         />
       </div>
     </div>
@@ -275,6 +401,7 @@ function RaftConsensusPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<RaftConsensusModel | null>(null);
   if (!modelRef.current) modelRef.current = new RaftConsensusModel(6601);
 
@@ -313,15 +440,29 @@ function RaftConsensusPanel({
   return (
     <div className="rounded-lg border border-border bg-surface overflow-hidden">
       <SharedSimulationControls
-        title="Raft Consensus Cluster (Terms, Elections & Log Commit Safety)"
+        title={tBi(
+          locale,
+          "Cụm đồng thuận Raft (Term, Bầu chọn & An toàn Commit Log)",
+          "Raft Consensus Cluster (Terms, Elections & Log Commit Safety)",
+        )}
         seed={6601}
         timeLabel={`${snap.timeMs} ms · Term ${snap.highestTerm}`}
         playing={playing}
         speed={speed}
         healthBadge={
           snap.leaderId
-            ? { label: `Leader: ${snap.leaderId} · Commit #${snap.highestCommitIndex}`, tone: "healthy" }
-            : { label: "Electing Leader (No Leader)", tone: "degraded" }
+            ? {
+                label: `Leader: ${snap.leaderId} · Commit #${snap.highestCommitIndex}`,
+                tone: "healthy",
+              }
+            : {
+                label: tBi(
+                  locale,
+                  "Đang bầu Leader (Chưa có Leader)",
+                  "Electing Leader (No Leader)",
+                ),
+                tone: "degraded",
+              }
         }
         onTogglePlay={() => setPlaying((p) => !p)}
         onStep={() => {
@@ -348,7 +489,7 @@ function RaftConsensusPanel({
             className="h-7 gap-1 text-xs"
           >
             <Plus className="h-3 w-3" />
-            Append Client Write
+            {tBi(locale, "Ghi lệnh Client vào Log", "Append Client Write")}
           </Button>
           <Button
             type="button"
@@ -360,7 +501,7 @@ function RaftConsensusPanel({
             }}
             className="h-7 text-xs"
           >
-            Trigger Split Vote
+            {tBi(locale, "Kích hoạt Split Vote", "Trigger Split Vote")}
           </Button>
           <Button
             type="button"
@@ -373,7 +514,9 @@ function RaftConsensusPanel({
             className="h-7 gap-1 text-xs"
           >
             <Split className="h-3 w-3" />
-            {snap.partitioned ? "Heal 3|2 Partition" : "Partition 3|2"}
+            {snap.partitioned
+              ? tBi(locale, "Hàn gắn phân vùng 3|2", "Heal 3|2 Partition")
+              : tBi(locale, "Phân vùng 3|2", "Partition 3|2")}
           </Button>
         </div>
 
@@ -412,7 +555,7 @@ function RaftConsensusPanel({
                     }
                     className="text-[9px] uppercase"
                   >
-                    {node.role}
+                    {formatNodeRole(node.role, locale)}
                   </Badge>
                 </div>
 
@@ -422,15 +565,21 @@ function RaftConsensusPanel({
                     <span>Commit #{node.commitIndex}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>{node.partitionSide}</span>
-                    <span>Votes: {node.votesReceived}</span>
+                    <span>
+                      {node.partitionSide === "majority"
+                        ? tBi(locale, "Đa số (3)", "majority")
+                        : tBi(locale, "Thiểu số (2)", "minority")}
+                    </span>
+                    <span>
+                      {tBi(locale, "Phiếu", "Votes")}: {node.votesReceived}
+                    </span>
                   </div>
                 </div>
 
                 {/* Election Timeout Progress */}
                 <div className="space-y-0.5">
                   <div className="flex justify-between text-[9px] text-muted-foreground font-mono-tabular">
-                    <span>Timeout</span>
+                    <span>{tBi(locale, "Hết giờ chờ", "Timeout")}</span>
                     <span>
                       {node.elapsedSinceContactMs}/{node.electionTimeoutMs}ms
                     </span>
@@ -452,7 +601,9 @@ function RaftConsensusPanel({
                     Log ({node.log.length})
                   </div>
                   {node.log.length === 0 ? (
-                    <div className="text-[10px] text-muted-foreground italic">empty</div>
+                    <div className="text-[10px] text-muted-foreground italic">
+                      {tBi(locale, "trống", "empty")}
+                    </div>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {node.log.slice(-4).map((entry) => {
@@ -466,7 +617,11 @@ function RaftConsensusPanel({
                                 ? "border-success/40 bg-success-muted/15 text-success"
                                 : "border-warning/40 bg-warning-muted/15 text-warning",
                             )}
-                            title={`Index ${entry.index} Term ${entry.term}: ${entry.command}`}
+                            title={tBi(
+                              locale,
+                              `Vị trí ${entry.index} Term ${entry.term}: ${entry.command}`,
+                              `Index ${entry.index} Term ${entry.term}: ${entry.command}`,
+                            )}
                           >
                             #{entry.index} T{entry.term}
                           </span>
@@ -486,7 +641,9 @@ function RaftConsensusPanel({
                   }}
                   className="h-6 w-full text-[10px]"
                 >
-                  {node.role === "crashed" ? "Recover" : "Crash"}
+                  {node.role === "crashed"
+                    ? tBi(locale, "Khôi phục", "Recover")
+                    : tBi(locale, "Đánh sập", "Crash")}
                 </Button>
               </div>
             );
@@ -495,11 +652,15 @@ function RaftConsensusPanel({
 
         <div className="rounded border border-border bg-background/50 p-2.5 text-[11px] space-y-1">
           <div className="font-semibold text-foreground">
-            Simplified Educational Raft Scope (Omitted Production Mechanisms):
+            {tBi(
+              locale,
+              "Phạm vi Raft giáo dục giản lược (Các cơ chế Production được lược bỏ):",
+              "Simplified Educational Raft Scope (Omitted Production Mechanisms):",
+            )}
           </div>
           <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 text-muted-foreground text-[10px]">
             {snap.omittedProductionMechanisms.map((m) => (
-              <li key={m}>• {m}</li>
+              <li key={m}>• {localizeRaftOmitted(m, locale)}</li>
             ))}
           </ul>
         </div>
@@ -508,9 +669,21 @@ function RaftConsensusPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Raft Consensus Challenge Passed"
-          pendingTitle="Challenge: Elect a Leader & Commit >= 2 Replicated Entries"
-          description="Step or Play until a Raft leader wins a majority (3/5) in Term >= 2, append at least 2 client writes so Commit Index reaches #2, and test Partition 3|2 to verify majority availability."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Đồng thuận Raft",
+            "Raft Consensus Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Bầu Leader & Commit >= 2 mục Log được sao chép",
+            "Challenge: Elect a Leader & Commit >= 2 Replicated Entries",
+          )}
+          description={tBi(
+            locale,
+            "Nhấn Bước hoặc Chạy cho tới khi một Raft Leader thắng đa số (3/5) ở Term >= 2, ghi ít nhất 2 lệnh client để Commit Index đạt #2, và thử Phân vùng 3|2 để kiểm chứng tính sẵn sàng của phe đa số.",
+            "Step or Play until a Raft leader wins a majority (3/5) in Term >= 2, append at least 2 client writes so Commit Index reaches #2, and test Partition 3|2 to verify majority availability.",
+          )}
         />
       </div>
     </div>
@@ -528,6 +701,7 @@ function FailureDetectionPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<FailureDetectorModel | null>(null);
   if (!modelRef.current) modelRef.current = new FailureDetectorModel(6701);
 
@@ -567,13 +741,22 @@ function FailureDetectionPanel({
   return (
     <div className="rounded-lg border border-border bg-surface overflow-hidden">
       <SharedSimulationControls
-        title="Heartbeat Monitor & Phi Suspicion State Machine"
+        title={tBi(
+          locale,
+          "Giám sát Heartbeat & Máy trạng thái nghi ngờ Phi-Accrual",
+          "Heartbeat Monitor & Phi Suspicion State Machine",
+        )}
         seed={6701}
         timeLabel={`${snap.timeMs} ms`}
         playing={playing}
         speed={speed}
         healthBadge={{
-          label: snap.state,
+          label:
+            snap.state === "ALIVE"
+              ? tBi(locale, "ALIVE (Đang sống)", "ALIVE")
+              : snap.state === "SUSPECTED"
+                ? tBi(locale, "SUSPECTED (Nghi ngờ)", "SUSPECTED")
+                : tBi(locale, "CONFIRMED_DEAD (Xác nhận sập)", "CONFIRMED_DEAD"),
           tone:
             snap.state === "ALIVE"
               ? "healthy"
@@ -609,7 +792,7 @@ function FailureDetectionPanel({
             className="h-7 gap-1 text-xs"
           >
             <HeartPulse className="h-3 w-3 text-warning" />
-            Inject 350 ms GC Pause
+            {tBi(locale, "Tiêm tạm dừng GC 350 ms", "Inject 350 ms GC Pause")}
           </Button>
           <Button
             type="button"
@@ -622,7 +805,9 @@ function FailureDetectionPanel({
             className="h-7 gap-1 text-xs"
           >
             <Skull className="h-3 w-3" />
-            {snap.targetCrashed ? "Restart Worker" : "Crash Worker"}
+            {snap.targetCrashed
+              ? tBi(locale, "Khởi động lại Worker", "Restart Worker")
+              : tBi(locale, "Đánh sập Worker", "Crash Worker")}
           </Button>
           <Button
             type="button"
@@ -634,7 +819,7 @@ function FailureDetectionPanel({
             }}
             className="h-7 text-xs"
           >
-            Safe Timeouts (250/650 ms)
+            {tBi(locale, "Timeout an toàn (250/650 ms)", "Safe Timeouts (250/650 ms)")}
           </Button>
           <Button
             type="button"
@@ -646,14 +831,16 @@ function FailureDetectionPanel({
             }}
             className="h-7 text-xs"
           >
-            Aggressive Timeouts (150/300 ms)
+            {tBi(locale, "Timeout gắt (150/300 ms)", "Aggressive Timeouts (150/300 ms)")}
           </Button>
         </div>
 
         {/* State Machine & Phi Gauge */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] uppercase text-muted-foreground">Detector State</div>
+            <div className="text-[10px] uppercase text-muted-foreground">
+              {tBi(locale, "Trạng thái Detector", "Detector State")}
+            </div>
             <div
               className={cn(
                 "mt-1 text-sm font-semibold",
@@ -667,34 +854,45 @@ function FailureDetectionPanel({
               {snap.state}
             </div>
             <div className="text-[10px] text-muted-foreground mt-1">
-              Silence: {snap.silenceDurationMs} ms
+              {tBi(locale, "Im lặng", "Silence")}: {snap.silenceDurationMs} ms
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] uppercase text-muted-foreground">Phi Suspicion Score</div>
+            <div className="text-[10px] uppercase text-muted-foreground">
+              {tBi(locale, "Điểm nghi ngờ Phi-Accrual", "Phi Suspicion Score")}
+            </div>
             <div className="mt-1 font-mono-tabular text-sm font-semibold text-accent">
               φ = {snap.phiScore.toFixed(2)}
             </div>
             <div className="text-[10px] text-muted-foreground mt-1">
-              Suspect {snap.suspicionThresholdMs} ms · Dead {snap.confirmDeadTimeoutMs} ms
+              {tBi(
+                locale,
+                `Nghi ngờ ${snap.suspicionThresholdMs} ms · Sập ${snap.confirmDeadTimeoutMs} ms`,
+                `Suspect ${snap.suspicionThresholdMs} ms · Dead ${snap.confirmDeadTimeoutMs} ms`,
+              )}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] uppercase text-muted-foreground">False Confirmations</div>
+            <div className="text-[10px] uppercase text-muted-foreground">
+              {tBi(locale, "Xác nhận sập nhầm", "False Confirmations")}
+            </div>
             <div className="mt-1 font-mono-tabular text-sm font-semibold text-foreground">
               {snap.falseConfirmations}
             </div>
             <div className="text-[10px] text-muted-foreground mt-1">
-              Transient Suspicions: {snap.falseSuspicions}
+              {tBi(locale, "Nghi ngờ thoáng qua:", "Transient Suspicions:")}{" "}
+              {snap.falseSuspicions}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] uppercase text-muted-foreground">Confirmed Crashes</div>
+            <div className="text-[10px] uppercase text-muted-foreground">
+              {tBi(locale, "Sập thật đã xác nhận", "Confirmed Crashes")}
+            </div>
             <div className="mt-1 font-mono-tabular text-sm font-semibold text-foreground">
               {snap.trueCrashDetections}
             </div>
             <div className="text-[10px] text-muted-foreground mt-1">
-              Heartbeats OK: {snap.heartbeatsReceived}
+              {tBi(locale, "Heartbeat hợp lệ:", "Heartbeats OK:")} {snap.heartbeatsReceived}
             </div>
           </div>
         </div>
@@ -702,12 +900,20 @@ function FailureDetectionPanel({
         {/* Heartbeat Timeline Strip */}
         <div className="rounded border border-border bg-background/60 p-3 space-y-2">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Heartbeat &amp; Suspicion Timeline (Recent 24 Samples)
+            {tBi(
+              locale,
+              "Dòng thời gian Heartbeat & Nghi ngờ (24 mẫu gần nhất)",
+              "Heartbeat & Suspicion Timeline (Recent 24 Samples)",
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {snap.timeline.length === 0 ? (
               <span className="text-[11px] text-muted-foreground">
-                Press Play or Step to observe heartbeat arrivals...
+                {tBi(
+                  locale,
+                  "Nhấn Chạy hoặc Bước để quan sát các nhịp heartbeat đến...",
+                  "Press Play or Step to observe heartbeat arrivals...",
+                )}
               </span>
             ) : (
               snap.timeline.map((item, idx) => (
@@ -733,9 +939,21 @@ function FailureDetectionPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Failure Detection Challenge Passed"
-          pendingTitle="Challenge: Survive a GC Pause as SUSPECTED, Then Confirm a Real Crash"
-          description="1) With Safe Timeouts (250/650 ms), inject a 350 ms GC Pause and step/play so worker-1 transitions ALIVE -> SUSPECTED -> ALIVE without a false dead confirmation. 2) Crash Worker and advance until CONFIRMED_DEAD."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Phát hiện lỗi",
+            "Failure Detection Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Sống sót qua tạm dừng GC ở trạng thái SUSPECTED, rồi xác nhận sự cố sập thật",
+            "Challenge: Survive a GC Pause as SUSPECTED, Then Confirm a Real Crash",
+          )}
+          description={tBi(
+            locale,
+            "1) Với Timeout an toàn (250/650 ms), tiêm tạm dừng GC 350 ms rồi Bước/Chạy để worker-1 chuyển ALIVE -> SUSPECTED -> ALIVE mà không báo sập nhầm. 2) Đánh sập Worker và cho chạy tiếp đến khi đạt CONFIRMED_DEAD.",
+            "1) With Safe Timeouts (250/650 ms), inject a 350 ms GC Pause and step/play so worker-1 transitions ALIVE -> SUSPECTED -> ALIVE without a false dead confirmation. 2) Crash Worker and advance until CONFIRMED_DEAD.",
+          )}
         />
       </div>
     </div>
@@ -753,6 +971,7 @@ function VectorClocksPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<VectorClockClusterModel | null>(null);
   if (!modelRef.current) modelRef.current = new VectorClockClusterModel();
 
@@ -795,10 +1014,15 @@ function VectorClocksPanel({
         <div className="flex items-center gap-2">
           <GitBranch className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            3-Node Vector Clock Causality &amp; Conflict Explorer
+            {tBi(
+              locale,
+              "Trình khám phá Quan hệ Nhân-Quả & Xung đột Vector Clock 3 Node",
+              "3-Node Vector Clock Causality & Conflict Explorer",
+            )}
           </span>
           <Badge variant="muted" className="font-mono-tabular text-[10px]">
-            {snap.events.length} events · {snap.concurrentPairsCount} concurrent pairs
+            {snap.events.length} {tBi(locale, "sự kiện", "events")} · {snap.concurrentPairsCount}{" "}
+            {tBi(locale, "cặp đồng thời", "concurrent pairs")}
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -812,7 +1036,7 @@ function VectorClocksPanel({
             }}
             className="h-7 text-[11px]"
           >
-            Load Concurrent Conflict Demo
+            {tBi(locale, "Nạp mẫu Xung đột đồng thời", "Load Concurrent Conflict Demo")}
           </Button>
           <Button
             type="button"
@@ -826,7 +1050,7 @@ function VectorClocksPanel({
             }}
             className="h-7 text-[11px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -844,7 +1068,9 @@ function VectorClocksPanel({
                 className="rounded-md border border-border bg-background/60 p-3 space-y-2"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">Replica {nodeId}</span>
+                  <span className="text-xs font-semibold text-foreground">
+                    {tBi(locale, "Bản sao", "Replica")} {nodeId}
+                  </span>
                   <Badge variant="accent" className="font-mono-tabular text-[11px]">
                     VC [{snap.clocks[nodeId].join(", ")}]
                   </Badge>
@@ -860,7 +1086,7 @@ function VectorClocksPanel({
                     }}
                     className="h-6 text-[10px]"
                   >
-                    + Local Event
+                    {tBi(locale, "+ Sự kiện cục bộ", "+ Local Event")}
                   </Button>
                   {nextPeers.map((peer) => (
                     <Button
@@ -875,7 +1101,7 @@ function VectorClocksPanel({
                       className="h-6 gap-1 text-[10px]"
                     >
                       <Send className="h-2.5 w-2.5" />
-                      Send → {peer}
+                      {tBi(locale, "Gửi", "Send")} → {peer}
                     </Button>
                   ))}
                 </div>
@@ -887,11 +1113,19 @@ function VectorClocksPanel({
         {/* In-Flight Messages (Allowing out-of-order delivery) */}
         <div className="rounded border border-border bg-background/50 p-3 space-y-2">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            In-Flight Network Messages ({snap.inFlightMessages.length}) — Deliver in Any Order
+            {tBi(
+              locale,
+              `Thông điệp đang truyền trên mạng (${snap.inFlightMessages.length}) — Giao theo thứ tự bất kỳ`,
+              `In-Flight Network Messages (${snap.inFlightMessages.length}) — Deliver in Any Order`,
+            )}
           </div>
           {snap.inFlightMessages.length === 0 ? (
             <p className="text-[11px] text-muted-foreground">
-              No messages in transit. Click Send → Peer on any replica to simulate async replication.
+              {tBi(
+                locale,
+                "Không có thông điệp nào đang truyền. Nhấn Gửi → Node khác trên bất kỳ bản sao nào để mô phỏng sao chép bất đồng bộ.",
+                "No messages in transit. Click Send → Peer on any replica to simulate async replication.",
+              )}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -908,7 +1142,7 @@ function VectorClocksPanel({
                   className="h-7 gap-1.5 text-[11px] font-mono-tabular"
                 >
                   <ArrowRight className="h-3 w-3 text-accent" />
-                  Deliver {msg.from}→{msg.to} [{msg.senderVector.join(",")}]
+                  {tBi(locale, "Giao", "Deliver")} {msg.from}→{msg.to} [{msg.senderVector.join(",")}]
                 </Button>
               ))}
             </div>
@@ -919,11 +1153,17 @@ function VectorClocksPanel({
         {snap.events.length >= 2 && (
           <div className="rounded border border-border bg-background/60 p-3 space-y-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Causal Order Comparator (Happens-Before vs Concurrent)
+              {tBi(
+                locale,
+                "Bộ so sánh Thứ tự Nhân-Quả (Happens-Before vs Đồng thời)",
+                "Causal Order Comparator (Happens-Before vs Concurrent)",
+              )}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="text-[11px] space-y-1">
-                <span className="text-muted-foreground">Event 1:</span>
+                <span className="text-muted-foreground">
+                  {tBi(locale, "Sự kiện 1:", "Event 1:")}
+                </span>
                 <select
                   value={compareA}
                   onChange={(e) => setCompareA(e.target.value)}
@@ -937,7 +1177,9 @@ function VectorClocksPanel({
                 </select>
               </label>
               <label className="text-[11px] space-y-1">
-                <span className="text-muted-foreground">Event 2:</span>
+                <span className="text-muted-foreground">
+                  {tBi(locale, "Sự kiện 2:", "Event 2:")}
+                </span>
                 <select
                   value={compareB}
                   onChange={(e) => setCompareB(e.target.value)}
@@ -963,18 +1205,26 @@ function VectorClocksPanel({
                 <span className="font-mono-tabular font-semibold">
                   [{eventA.vector.join(",")}]{" "}
                   {relation === "happens_before"
-                    ? "→ (happens-before)"
+                    ? tBi(locale, "→ (xảy ra trước / happens-before)", "→ (happens-before)")
                     : relation === "happens_after"
-                      ? "← (happens-after)"
+                      ? tBi(locale, "← (xảy ra sau / happens-after)", "← (happens-after)")
                       : relation === "concurrent"
-                        ? "|| (CONCURRENT CONFLICT)"
-                        : "= (identical)"}{" "}
+                        ? tBi(locale, "|| (XUNG ĐỘT ĐỒNG THỜI)", "|| (CONCURRENT CONFLICT)")
+                        : tBi(locale, "= (trùng khớp)", "= (identical)")}{" "}
                   [{eventB.vector.join(",")}]
                 </span>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {relation === "concurrent"
-                    ? "Neither vector dominates across all 3 indices—these updates occurred without causal knowledge of each other and require conflict resolution."
-                    : "Every slot of the earlier vector is <= the later vector and strictly smaller in at least one slot, proving causal ancestry."}
+                    ? tBi(
+                        locale,
+                        "Không vector nào trội hơn trên cả 3 chỉ số—các cập nhật này xảy ra mà không biết nhân-quả của nhau và cần giải quyết xung đột.",
+                        "Neither vector dominates across all 3 indices—these updates occurred without causal knowledge of each other and require conflict resolution.",
+                      )
+                    : tBi(
+                        locale,
+                        "Mọi phần tử của vector trước đều <= vector sau và nhỏ hơn hẳn ở ít nhất một vị trí, chứng minh quan hệ tổ tiên nhân-quả.",
+                        "Every slot of the earlier vector is <= the later vector and strictly smaller in at least one slot, proving causal ancestry.",
+                      )}
                 </p>
               </div>
             )}
@@ -985,9 +1235,21 @@ function VectorClocksPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Vector Clocks Causality Challenge Passed"
-          pendingTitle="Challenge: Compare a Concurrent Event Pair (||) After Message Delivery"
-          description="Create at least one delivered message AND concurrent writes across replicas (or click Load Concurrent Conflict Demo), then select the two concurrent events in the comparator so it displays || (CONCURRENT CONFLICT)."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Nhân-Quả Vector Clock",
+            "Vector Clocks Causality Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: So sánh một cặp sự kiện đồng thời (||) sau khi giao thông điệp",
+            "Challenge: Compare a Concurrent Event Pair (||) After Message Delivery",
+          )}
+          description={tBi(
+            locale,
+            "Tạo ít nhất một thông điệp đã giao VÀ các ghi đồng thời giữa các bản sao (hoặc nhấn Nạp mẫu Xung đột đồng thời), sau đó chọn hai sự kiện đồng thời trong bộ so sánh để hiển thị || (XUNG ĐỘT ĐỒNG THỜI).",
+            "Create at least one delivered message AND concurrent writes across replicas (or click Load Concurrent Conflict Demo), then select the two concurrent events in the comparator so it displays || (CONCURRENT CONFLICT).",
+          )}
         />
       </div>
     </div>
@@ -1005,6 +1267,7 @@ function DistributedLocksFencingPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<DistributedLockFencingModel | null>(null);
   if (!modelRef.current) modelRef.current = new DistributedLockFencingModel();
 
@@ -1028,10 +1291,15 @@ function DistributedLocksFencingPanel({
         <div className="flex items-center gap-2">
           <Lock className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Distributed Lock Lease &amp; Storage Fencing Simulator
+            {tBi(
+              locale,
+              "Mô phỏng Thuê Khóa Phân tán & Fencing Token Lưu trữ",
+              "Distributed Lock Lease & Storage Fencing Simulator",
+            )}
           </span>
           <Badge variant="muted" className="font-mono-tabular text-[10px]">
-            {snap.timeMs} ms · Storage Token #{snap.storageHighestToken}
+            {snap.timeMs} ms · {tBi(locale, "Token lưu trữ", "Storage Token")} #
+            {snap.storageHighestToken}
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1045,7 +1313,7 @@ function DistributedLocksFencingPanel({
             }}
             className="h-7 text-[11px]"
           >
-            Fencing: {snap.fencingEnabled ? "ON" : "OFF"}
+            Fencing: {snap.fencingEnabled ? tBi(locale, "BẬT", "ON") : tBi(locale, "TẮT", "OFF")}
           </Button>
           <Button
             type="button"
@@ -1057,7 +1325,7 @@ function DistributedLocksFencingPanel({
             }}
             className="h-7 text-[11px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1081,11 +1349,16 @@ function DistributedLocksFencingPanel({
               <div className="flex items-center justify-between">
                 <span className="font-semibold font-mono-tabular">{client.id}</span>
                 <Badge variant="muted" className="font-mono-tabular text-[10px]">
-                  {client.token !== null ? `Token #${client.token}` : "No Token"}
+                  {client.token !== null
+                    ? `Token #${client.token}`
+                    : tBi(locale, "Chưa có Token", "No Token")}
                 </Badge>
               </div>
               <div className="text-[11px] text-muted-foreground">
-                State: <span className="font-semibold text-foreground">{client.state}</span>
+                {tBi(locale, "Trạng thái:", "State:")}{" "}
+                <span className="font-semibold text-foreground">
+                  {formatLockClientState(client.state, locale)}
+                </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button
@@ -1098,7 +1371,7 @@ function DistributedLocksFencingPanel({
                   }}
                   className="h-6 text-[10px]"
                 >
-                  Acquire Lock
+                  {tBi(locale, "Xin khóa (Acquire Lock)", "Acquire Lock")}
                 </Button>
                 {client.id === "client-a" && (
                   <Button
@@ -1111,7 +1384,7 @@ function DistributedLocksFencingPanel({
                     }}
                     className="h-6 text-[10px]"
                   >
-                    Inject GC Pause (450ms)
+                    {tBi(locale, "Tiêm tạm dừng GC (450ms)", "Inject GC Pause (450ms)")}
                   </Button>
                 )}
                 <Button
@@ -1124,7 +1397,7 @@ function DistributedLocksFencingPanel({
                   }}
                   className="h-6 text-[10px]"
                 >
-                  Write Storage
+                  {tBi(locale, "Ghi vào Storage", "Write Storage")}
                 </Button>
               </div>
             </div>
@@ -1133,22 +1406,34 @@ function DistributedLocksFencingPanel({
           {/* Lock Service + Storage Node */}
           <div className="rounded-md border border-accent/40 bg-accent-muted/10 p-3 space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Lock Service &amp; Storage</span>
+              <span className="font-semibold text-foreground">
+                {tBi(locale, "Dịch vụ Khóa & Lưu trữ", "Lock Service & Storage")}
+              </span>
               <Database className="h-3.5 w-3.5 text-accent" />
             </div>
             <div className="space-y-1 font-mono-tabular text-[11px]">
               <div>
-                Lease Owner: <span className="text-foreground">{snap.leaseOwner ?? "expired/free"}</span>
+                {tBi(locale, "Chủ sở hữu Lease:", "Lease Owner:")}{" "}
+                <span className="text-foreground">
+                  {snap.leaseOwner ?? tBi(locale, "hết hạn/trống", "expired/free")}
+                </span>
               </div>
               <div>
-                Storage Value: <span className="text-accent font-semibold">{snap.storageValue}</span>
+                {tBi(locale, "Giá trị lưu trữ:", "Storage Value:")}{" "}
+                <span className="text-accent font-semibold">{snap.storageValue}</span>
               </div>
               <div>
-                Highest Seen Token: <span className="text-foreground">#{snap.storageHighestToken}</span>
+                {tBi(locale, "Token lớn nhất đã thấy:", "Highest Seen Token:")}{" "}
+                <span className="text-foreground">#{snap.storageHighestToken}</span>
               </div>
               <div className="flex justify-between text-[10px]">
-                <span className="text-success">Blocked Stale: {snap.blockedStaleWrites}</span>
-                <span className="text-danger">Corruptions: {snap.corruptionCount}</span>
+                <span className="text-success">
+                  {tBi(locale, "Ghi lỗi thời bị chặn:", "Blocked Stale:")}{" "}
+                  {snap.blockedStaleWrites}
+                </span>
+                <span className="text-danger">
+                  {tBi(locale, "Số lần hỏng dữ liệu:", "Corruptions:")} {snap.corruptionCount}
+                </span>
               </div>
             </div>
           </div>
@@ -1158,9 +1443,21 @@ function DistributedLocksFencingPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Fencing Token Safety Challenge Passed"
-          pendingTitle="Challenge: Block a Stale GC-Paused Write Using Fencing Tokens"
-          description="1) Acquire Lock on client-a (Token #1). 2) Inject GC Pause (450ms) to expire the lease. 3) Acquire Lock & Write Storage on client-b (Token #2). 4) Ensure Fencing is ON, then attempt Write Storage on stale client-a so storage rejects Token #1."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách An toàn Fencing Token",
+            "Fencing Token Safety Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Chặn lượt ghi lỗi thời do tạm dừng GC bằng Fencing Token",
+            "Challenge: Block a Stale GC-Paused Write Using Fencing Tokens",
+          )}
+          description={tBi(
+            locale,
+            "1) Xin khóa trên client-a (Token #1). 2) Tiêm tạm dừng GC (450ms) để lease hết hạn. 3) Xin khóa & Ghi vào Storage trên client-b (Token #2). 4) Đảm bảo Fencing đang BẬT, rồi thử Ghi vào Storage trên client-a đã lỗi thời để hệ thống lưu trữ từ chối Token #1.",
+            "1) Acquire Lock on client-a (Token #1). 2) Inject GC Pause (450ms) to expire the lease. 3) Acquire Lock & Write Storage on client-b (Token #2). 4) Ensure Fencing is ON, then attempt Write Storage on stale client-a so storage rejects Token #1.",
+          )}
         />
       </div>
     </div>
@@ -1178,6 +1475,7 @@ function BloomFilterPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<BloomFilterModel | null>(null);
   if (!modelRef.current) modelRef.current = new BloomFilterModel(24, 3);
 
@@ -1211,7 +1509,11 @@ function BloomFilterPanel({
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Probabilistic Bloom Filter Explorer (m={snap.bitSizeM} bits, k={snap.hashCountK} hashes)
+            {tBi(
+              locale,
+              `Trình khám phá Bloom Filter xác suất (m=${snap.bitSizeM} bit, k=${snap.hashCountK} hàm băm)`,
+              `Probabilistic Bloom Filter Explorer (m=${snap.bitSizeM} bits, k=${snap.hashCountK} hashes)`,
+            )}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1256,7 +1558,7 @@ function BloomFilterPanel({
             }}
             className="h-6 px-2 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1267,9 +1569,9 @@ function BloomFilterPanel({
             type="text"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            aria-label="Bloom filter key input"
+            aria-label={tBi(locale, "Nhập khóa Bloom Filter", "Bloom filter key input")}
             className="h-7 rounded border border-border bg-background px-2 text-xs text-foreground"
-            placeholder="Enter key (e.g. user:alice)"
+            placeholder={tBi(locale, "Nhập khóa (vd: user:alice)", "Enter key (e.g. user:alice)")}
           />
           <Button
             type="button"
@@ -1280,7 +1582,7 @@ function BloomFilterPanel({
             }}
             className="h-7 text-xs"
           >
-            Insert Key
+            {tBi(locale, "Chèn khóa", "Insert Key")}
           </Button>
           <Button
             type="button"
@@ -1292,7 +1594,7 @@ function BloomFilterPanel({
             }}
             className="h-7 text-xs"
           >
-            Query Key
+            {tBi(locale, "Truy vấn khóa", "Query Key")}
           </Button>
           <Button
             type="button"
@@ -1309,7 +1611,7 @@ function BloomFilterPanel({
             }}
             className="h-7 text-xs"
           >
-            Demo False Positive Collision
+            {tBi(locale, "Demo va chạm False Positive", "Demo False Positive Collision")}
           </Button>
         </div>
 
@@ -1317,10 +1619,18 @@ function BloomFilterPanel({
         <div className="rounded border border-border bg-background/60 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between text-[11px]">
             <span className="font-semibold text-foreground">
-              Bit Array ({snap.setBitsCount}/{snap.bitSizeM} bits set)
+              {tBi(
+                locale,
+                `Mảng bit (${snap.setBitsCount}/${snap.bitSizeM} bit đã bật)`,
+                `Bit Array (${snap.setBitsCount}/${snap.bitSizeM} bits set)`,
+              )}
             </span>
             <span className="font-mono-tabular text-accent">
-              Theoretical FP: {(snap.theoreticalFalsePositiveRate * 100).toFixed(1)}% · Observed FPs: {snap.observedFalsePositives}
+              {tBi(
+                locale,
+                `Tỉ lệ FP lý thuyết: ${(snap.theoreticalFalsePositiveRate * 100).toFixed(1)}% · FP thực tế: ${snap.observedFalsePositives}`,
+                `Theoretical FP: ${(snap.theoreticalFalsePositiveRate * 100).toFixed(1)}% · Observed FPs: ${snap.observedFalsePositives}`,
+              )}
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -1343,26 +1653,51 @@ function BloomFilterPanel({
           </div>
           {snap.lastQuery && (
             <div className="text-[11px] text-muted-foreground">
-              Last query <span className="font-mono-tabular text-foreground">&quot;{snap.lastQuery.key}&quot;</span> probed indices [{snap.lastQuery.indices.join(", ")}] →{" "}
+              {tBi(locale, "Truy vấn gần nhất", "Last query")}{" "}
+              <span className="font-mono-tabular text-foreground">&quot;{snap.lastQuery.key}&quot;</span>{" "}
+              {tBi(locale, "đã dò các chỉ số", "probed indices")} [
+              {snap.lastQuery.indices.join(", ")}] →{" "}
               <span className="font-semibold text-foreground uppercase">
-                {snap.lastQuery.classification.replace("_", " ")}
+                {formatBloomClassification(snap.lastQuery.classification, locale)}
               </span>
             </div>
           )}
         </div>
 
         <div className="rounded border border-border bg-background/50 px-3 py-2 text-[11px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Zero-False-Negative Assumptions: </span>
-          Standard Bloom filters guarantee 0 false negatives only if: (1) the key was actually inserted, (2) deterministic hash functions map identically across insert/query, and (3) bits are never cleared (naive deletion breaks this—use Counting Bloom Filters if deletes are needed).
+          <span className="font-semibold text-foreground">
+            {tBi(
+              locale,
+              "Giả định Không Âm tính Giả (Zero-False-Negative): ",
+              "Zero-False-Negative Assumptions: ",
+            )}
+          </span>
+          {tBi(
+            locale,
+            "Bloom Filter chuẩn chỉ đảm bảo 0 âm tính giả khi: (1) khóa thực sự đã được chèn, (2) các hàm băm tất định ánh xạ giống nhau giữa lúc chèn/truy vấn, và (3) các bit không bao giờ bị xóa (xóa ngây thơ sẽ phá vỡ tính chất này—hãy dùng Counting Bloom Filter nếu cần xóa).",
+            "Standard Bloom filters guarantee 0 false negatives only if: (1) the key was actually inserted, (2) deterministic hash functions map identically across insert/query, and (3) bits are never cleared (naive deletion breaks this—use Counting Bloom Filters if deletes are needed).",
+          )}
         </div>
 
         <SimulationEventLogPanel logs={snap.logs} />
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Bloom Filter Tuning Challenge Passed"
-          pendingTitle="Challenge: Trigger a False Positive Collision, Then Resize Bit Array to <15% FP"
-          description="1) Click 'Demo False Positive Collision' on a compact bit array (m=16 or 24) to observe a False Positive. 2) Increase bit array size to m=48 or m=64 so theoretical FP drops below 15% with >= 4 inserted keys."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Tinh chỉnh Bloom Filter",
+            "Bloom Filter Tuning Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Tạo va chạm False Positive, rồi tăng kích thước mảng bit để FP < 15%",
+            "Challenge: Trigger a False Positive Collision, Then Resize Bit Array to <15% FP",
+          )}
+          description={tBi(
+            locale,
+            "1) Nhấn 'Demo va chạm False Positive' trên mảng bit nhỏ (m=16 hoặc 24) để quan sát False Positive. 2) Tăng kích thước mảng bit lên m=48 hoặc m=64 để tỉ lệ FP lý thuyết giảm xuống dưới 15% với >= 4 khóa đã chèn.",
+            "1) Click 'Demo False Positive Collision' on a compact bit array (m=16 or 24) to observe a False Positive. 2) Increase bit array size to m=48 or m=64 so theoretical FP drops below 15% with >= 4 inserted keys.",
+          )}
         />
         {challengeMetNow && !challengePassed ? null : null}
       </div>
@@ -1381,6 +1716,7 @@ function LsmTreeCompactionPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<LsmTreeStorageModel | null>(null);
   if (!modelRef.current) modelRef.current = new LsmTreeStorageModel();
 
@@ -1407,7 +1743,11 @@ function LsmTreeCompactionPanel({
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            LSM-Tree MemTable, SSTable Levels &amp; Compaction Lab
+            {tBi(
+              locale,
+              "Lab LSM-Tree: MemTable, các tầng SSTable & Compaction",
+              "LSM-Tree MemTable, SSTable Levels & Compaction Lab",
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1446,7 +1786,7 @@ function LsmTreeCompactionPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1457,14 +1797,14 @@ function LsmTreeCompactionPanel({
             type="text"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            aria-label="LSM key"
+            aria-label={tBi(locale, "Khóa LSM", "LSM key")}
             className="h-7 w-28 rounded border border-border bg-background px-2 text-xs text-foreground"
           />
           <input
             type="text"
             value={valInput}
             onChange={(e) => setValInput(e.target.value)}
-            aria-label="LSM value"
+            aria-label={tBi(locale, "Giá trị LSM", "LSM value")}
             className="h-7 w-24 rounded border border-border bg-background px-2 text-xs text-foreground"
           />
           <Button
@@ -1505,7 +1845,7 @@ function LsmTreeCompactionPanel({
             }}
             className="h-7 text-xs"
           >
-            Write 4-Key Batch (Auto-Flush)
+            {tBi(locale, "Ghi lô 4 khóa (Tự động Flush)", "Write 4-Key Batch (Auto-Flush)")}
           </Button>
           <Button
             type="button"
@@ -1517,7 +1857,7 @@ function LsmTreeCompactionPanel({
             }}
             className="h-7 text-xs"
           >
-            Run Compaction
+            {tBi(locale, "Chạy Compaction", "Run Compaction")}
           </Button>
           <Button
             type="button"
@@ -1529,32 +1869,40 @@ function LsmTreeCompactionPanel({
             }}
             className="h-7 text-xs"
           >
-            Read Key
+            {tBi(locale, "Đọc khóa", "Read Key")}
           </Button>
         </div>
 
         {/* Metrics Summary */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Write Amplification</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Khuếch đại ghi (Write Amp)", "Write Amplification")}
+            </div>
             <div className="font-mono-tabular font-semibold text-accent">
               {snap.writeAmplification.toFixed(2)}x
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Read Amp Estimate</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Ước tính Khuếch đại đọc", "Read Amp Estimate")}
+            </div>
             <div className="font-mono-tabular font-semibold text-foreground">
-              {snap.readAmplificationEstimate} SSTables
+              {snap.readAmplificationEstimate} {tBi(locale, "SSTable", "SSTables")}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Logical vs Physical</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Logic vs Vật lý", "Logical vs Physical")}
+            </div>
             <div className="font-mono-tabular font-semibold text-foreground">
               {snap.logicalBytesWritten}B / {snap.physicalBytesWritten}B
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Compaction Runs</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Số lần Compaction", "Compaction Runs")}
+            </div>
             <div className="font-mono-tabular font-semibold text-success">
               {snap.compactionRuns}
             </div>
@@ -1565,15 +1913,25 @@ function LsmTreeCompactionPanel({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="rounded border border-accent/35 bg-accent-muted/10 p-3 space-y-2 text-xs">
             <div className="flex justify-between font-semibold">
-              <span>RAM MemTable ({snap.memtable.length}/{snap.memtableCapacity})</span>
-              <span className="text-[10px] text-muted-foreground">Sorted in memory</span>
+              <span>
+                RAM MemTable ({snap.memtable.length}/{snap.memtableCapacity})
+              </span>
+              <span className="text-[10px] text-muted-foreground">
+                {tBi(locale, "Sắp xếp trong RAM", "Sorted in memory")}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {snap.memtable.length === 0 ? (
-                <span className="text-[11px] text-muted-foreground italic">Empty</span>
+                <span className="text-[11px] text-muted-foreground italic">
+                  {tBi(locale, "Trống", "Empty")}
+                </span>
               ) : (
                 snap.memtable.map((e) => (
-                  <Badge key={e.key} variant={e.tombstone ? "danger" : "accent"} className="font-mono-tabular text-[10px]">
+                  <Badge
+                    key={e.key}
+                    variant={e.tombstone ? "danger" : "accent"}
+                    className="font-mono-tabular text-[10px]"
+                  >
                     {e.key}={e.value}
                   </Badge>
                 ))
@@ -1582,17 +1940,27 @@ function LsmTreeCompactionPanel({
           </div>
 
           <div className="rounded border border-border bg-background/60 p-3 space-y-2 text-xs">
-            <div className="font-semibold">Immutable On-Disk SSTables ({snap.sstables.length})</div>
+            <div className="font-semibold">
+              {tBi(
+                locale,
+                `SSTable bất biến trên đĩa (${snap.sstables.length})`,
+                `Immutable On-Disk SSTables (${snap.sstables.length})`,
+              )}
+            </div>
             {snap.sstables.length === 0 ? (
               <span className="text-[11px] text-muted-foreground italic">
-                Flush 4 entries to generate L0 SSTables.
+                {tBi(
+                  locale,
+                  "Flush đủ 4 mục để tạo các SSTable tầng L0.",
+                  "Flush 4 entries to generate L0 SSTables.",
+                )}
               </span>
             ) : (
               <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 {snap.sstables.map((sst) => (
                   <div key={sst.id} className="rounded border border-border bg-surface p-1.5 text-[10px]">
                     <div className="font-mono-tabular font-semibold text-foreground">
-                      {sst.id} (Level {sst.level})
+                      {sst.id} ({tBi(locale, "Tầng", "Level")} {sst.level})
                     </div>
                     <div className="font-mono-tabular text-muted-foreground">
                       {sst.entries.map((e) => `${e.key}:${e.tombstone ? "DEL" : e.value}`).join(", ")}
@@ -1608,9 +1976,21 @@ function LsmTreeCompactionPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="LSM Compaction & Write Amplification Challenge Passed"
-          pendingTitle="Challenge: Accumulate L0 SSTables and Run Compaction to L1"
-          description="Click 'Write 4-Key Batch (Auto-Flush)' at least twice to generate overlapping L0 SSTables, then click 'Run Compaction' to merge them into L1 and observe Write Amplification > 1x."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách LSM Compaction & Khuếch đại ghi",
+            "LSM Compaction & Write Amplification Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Tích lũy SSTable tầng L0 và chạy Compaction lên L1",
+            "Challenge: Accumulate L0 SSTables and Run Compaction to L1",
+          )}
+          description={tBi(
+            locale,
+            "Nhấn 'Ghi lô 4 khóa (Tự động Flush)' ít nhất hai lần để tạo các SSTable L0 chồng chéo, sau đó nhấn 'Chạy Compaction' để gộp chúng lên L1 và quan sát Write Amplification > 1x.",
+            "Click 'Write 4-Key Batch (Auto-Flush)' at least twice to generate overlapping L0 SSTables, then click 'Run Compaction' to merge them into L1 and observe Write Amplification > 1x.",
+          )}
         />
       </div>
     </div>
@@ -1628,6 +2008,7 @@ function WriteAheadLogPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<WriteAheadLogModel | null>(null);
   if (!modelRef.current) modelRef.current = new WriteAheadLogModel();
 
@@ -1651,10 +2032,16 @@ function WriteAheadLogPanel({
         <div className="flex items-center gap-2">
           <HardDrive className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Write-Ahead Log (WAL), Buffer Pool &amp; Crash Recovery Lab
+            {tBi(
+              locale,
+              "Lab Write-Ahead Log (WAL), Buffer Pool & Phục hồi sau sự cố",
+              "Write-Ahead Log (WAL), Buffer Pool & Crash Recovery Lab",
+            )}
           </span>
           <Badge variant={snap.crashed ? "danger" : "success"} className="text-[10px]">
-            {snap.crashed ? "CRASHED (RAM WIPED)" : "ONLINE"}
+            {snap.crashed
+              ? tBi(locale, "SẬP NGUỒN (MẤT SẠCH RAM)", "CRASHED (RAM WIPED)")
+              : tBi(locale, "TRỰC TUYẾN", "ONLINE")}
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1668,7 +2055,7 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-[11px]"
           >
-            fsync: {snap.fsyncOnCommit ? "ON" : "OFF"}
+            fsync: {snap.fsyncOnCommit ? tBi(locale, "BẬT", "ON") : tBi(locale, "TẮT", "OFF")}
           </Button>
           <Button
             type="button"
@@ -1680,7 +2067,7 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-[11px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1697,7 +2084,7 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-xs"
           >
-            Commit Write (acct-1=$150)
+            {tBi(locale, "Ghi có Commit (acct-1=$150)", "Commit Write (acct-1=$150)")}
           </Button>
           <Button
             type="button"
@@ -1710,7 +2097,7 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-xs"
           >
-            Uncommitted Write (acct-2=$999)
+            {tBi(locale, "Ghi chưa Commit (acct-2=$999)", "Uncommitted Write (acct-2=$999)")}
           </Button>
           <Button
             type="button"
@@ -1723,7 +2110,7 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-xs"
           >
-            Run Checkpoint
+            {tBi(locale, "Chạy Checkpoint", "Run Checkpoint")}
           </Button>
           <Button
             type="button"
@@ -1737,7 +2124,7 @@ function WriteAheadLogPanel({
             className="h-7 gap-1 text-xs"
           >
             <ShieldAlert className="h-3 w-3" />
-            Simulate Power Loss Crash
+            {tBi(locale, "Mô phỏng sập mất điện", "Simulate Power Loss Crash")}
           </Button>
           <Button
             type="button"
@@ -1750,23 +2137,26 @@ function WriteAheadLogPanel({
             }}
             className="h-7 text-xs"
           >
-            Restart &amp; Replay WAL
+            {tBi(locale, "Khởi động lại & Phát lại WAL", "Restart & Replay WAL")}
           </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
           <div className="rounded border border-border bg-background/60 p-3 space-y-1.5">
             <div className="font-semibold text-foreground">
-              Volatile RAM Buffer Pool
+              {tBi(locale, "Buffer Pool trên RAM khả biến", "Volatile RAM Buffer Pool")}
             </div>
             {Object.keys(snap.bufferPoolPages).length === 0 ? (
-              <div className="text-danger text-[11px]">RAM wiped by power loss!</div>
+              <div className="text-danger text-[11px]">
+                {tBi(locale, "RAM đã bị xóa sạch do mất điện!", "RAM wiped by power loss!")}
+              </div>
             ) : (
               Object.entries(snap.bufferPoolPages).map(([k, v]) => (
                 <div key={k} className="flex justify-between font-mono-tabular text-[11px]">
                   <span>{k}</span>
                   <span className={v.dirty ? "text-warning font-semibold" : "text-success"}>
-                    {v.value} {v.dirty ? "(dirty)" : "(clean)"}
+                    {v.value}{" "}
+                    {v.dirty ? tBi(locale, "(bẩn)", "(dirty)") : tBi(locale, "(sạch)", "(clean)")}
                   </span>
                 </div>
               ))
@@ -1775,19 +2165,29 @@ function WriteAheadLogPanel({
 
           <div className="rounded border border-border bg-background/60 p-3 space-y-1.5">
             <div className="font-semibold text-foreground">
-              Disk WAL (Checkpoint LSN #{snap.checkpointLsn})
+              {tBi(
+                locale,
+                `WAL trên đĩa (Checkpoint LSN #${snap.checkpointLsn})`,
+                `Disk WAL (Checkpoint LSN #${snap.checkpointLsn})`,
+              )}
             </div>
             <div className="text-[11px] font-mono-tabular">
-              Durable WAL entries: {snap.walDisk.length} · Volatile OS cache: {snap.walVolatileBuffer.length}
+              {tBi(locale, "Mục WAL bền vững:", "Durable WAL entries:")} {snap.walDisk.length} ·{" "}
+              {tBi(locale, "Bộ đệm OS khả biến:", "Volatile OS cache:")}{" "}
+              {snap.walVolatileBuffer.length}
             </div>
             <div className="text-[10px] text-muted-foreground">
-              Recovered TXs: <span className="text-success font-semibold">{snap.recoveredTransactions}</span> · Lost TXs:{" "}
+              {tBi(locale, "TX đã phục hồi:", "Recovered TXs:")}{" "}
+              <span className="text-success font-semibold">{snap.recoveredTransactions}</span> ·{" "}
+              {tBi(locale, "TX bị mất:", "Lost TXs:")}{" "}
               <span className="text-danger font-semibold">{snap.lostCommittedCount}</span>
             </div>
           </div>
 
           <div className="rounded border border-border bg-background/60 p-3 space-y-1.5">
-            <div className="font-semibold text-foreground">Disk Data Pages</div>
+            <div className="font-semibold text-foreground">
+              {tBi(locale, "Trang dữ liệu trên đĩa", "Disk Data Pages")}
+            </div>
             {Object.entries(snap.diskDataPages).map(([k, v]) => (
               <div key={k} className="flex justify-between font-mono-tabular text-[11px]">
                 <span>{k}</span>
@@ -1801,9 +2201,21 @@ function WriteAheadLogPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="WAL Crash Recovery Challenge Passed"
-          pendingTitle="Challenge: Recover a Committed Write After Power Loss"
-          description="Keep fsync: ON, execute a Committed Write (and optionally an Uncommitted Write), trigger 'Simulate Power Loss Crash', then click 'Restart & Replay WAL' to restore committed state without applying uncommitted edits."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Phục hồi sự cố WAL",
+            "WAL Crash Recovery Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Phục hồi giao dịch đã Commit sau khi mất điện",
+            "Challenge: Recover a Committed Write After Power Loss",
+          )}
+          description={tBi(
+            locale,
+            "Giữ fsync: BẬT, thực hiện một lượt Ghi có Commit (và có thể thêm Ghi chưa Commit), kích hoạt 'Mô phỏng sập mất điện', rồi nhấn 'Khởi động lại & Phát lại WAL' để khôi phục trạng thái đã commit mà không áp dụng phần chưa commit.",
+            "Keep fsync: ON, execute a Committed Write (and optionally an Uncommitted Write), trigger 'Simulate Power Loss Crash', then click 'Restart & Replay WAL' to restore committed state without applying uncommitted edits.",
+          )}
         />
       </div>
     </div>
@@ -1819,6 +2231,8 @@ export function DistributedAlgorithmsStorageVisualizer({
   challengePassed,
   onChallengePassed,
 }: DistributedAlgorithmsStorageVisualizerProps): React.JSX.Element {
+  const locale = useLocale();
+
   switch (scenarioKey) {
     case "leader-election":
       return (
@@ -1879,7 +2293,8 @@ export function DistributedAlgorithmsStorageVisualizer({
     default:
       return (
         <div className="rounded border border-border bg-surface p-4 text-xs text-muted-foreground">
-          Unsupported scenario key: {scenarioKey}
+          {tBi(locale, "Mã kịch bản không được hỗ trợ:", "Unsupported scenario key:")}{" "}
+          {scenarioKey}
         </div>
       );
   }

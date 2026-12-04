@@ -3,6 +3,9 @@ import {
   LEARNING_SCHEMA_VERSION,
   type CurriculumTrack,
 } from "@/content/schemas/lesson";
+import { TRACKS_META_VI } from "@/content/learning/vi/tracksMeta";
+import { applyTrackViOverlay } from "@/content/learning/vi/types";
+import type { Locale } from "@/lib/i18n";
 
 const RAW_FUNDAMENTAL_TRACKS: readonly CurriculumTrack[] = [
   {
@@ -153,3 +156,16 @@ const RAW_FUNDAMENTAL_TRACKS: readonly CurriculumTrack[] = [
 
 export const FUNDAMENTAL_TRACKS: ReadonlyArray<CurriculumTrack> =
   RAW_FUNDAMENTAL_TRACKS.map((track) => CurriculumTrackSchema.parse(track));
+
+export const FUNDAMENTAL_TRACKS_VI: ReadonlyArray<CurriculumTrack> =
+  FUNDAMENTAL_TRACKS.map((track) =>
+    CurriculumTrackSchema.parse(
+      applyTrackViOverlay(track, TRACKS_META_VI[track.id]),
+    ),
+  );
+
+export function getFundamentalTracks(
+  locale: Locale = "en",
+): ReadonlyArray<CurriculumTrack> {
+  return locale === "vi" ? FUNDAMENTAL_TRACKS_VI : FUNDAMENTAL_TRACKS;
+}

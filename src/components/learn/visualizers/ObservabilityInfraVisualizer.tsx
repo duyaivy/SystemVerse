@@ -24,6 +24,8 @@ import {
   SloErrorBudgetModel,
 } from "@/engine";
 import type { StepScenarioKey } from "@/content/schemas/lesson";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,7 @@ function ObservabilityPillarsPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<ObservabilityPillarsModel | null>(null);
   if (!modelRef.current) modelRef.current = new ObservabilityPillarsModel();
 
@@ -86,7 +89,11 @@ function ObservabilityPillarsPanel({
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Three Pillars Explorer: Logs, Metrics &amp; Tracing Correlation
+            {tBi(
+              locale,
+              "Trình khám phá Ba Trụ Cột: Tương quan Logs, Metrics & Tracing",
+              "Three Pillars Explorer: Logs, Metrics & Tracing Correlation",
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -100,7 +107,11 @@ function ObservabilityPillarsPanel({
             }}
             className="h-6 text-[10px]"
           >
-            traceId Correlation: {snap.correlationEnabled ? "ON" : "OFF"}
+            {tBi(
+              locale,
+              `Tương quan traceId: ${snap.correlationEnabled ? "BẬT" : "TẮT"}`,
+              `traceId Correlation: ${snap.correlationEnabled ? "ON" : "OFF"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -112,7 +123,11 @@ function ObservabilityPillarsPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Labels: {snap.unboundedLabelMode ? "Unbounded (user_id)" : "Bounded (status)"}
+            {tBi(
+              locale,
+              `Labels: ${snap.unboundedLabelMode ? "Không giới hạn (user_id)" : "Giới hạn (status)"}`,
+              `Labels: ${snap.unboundedLabelMode ? "Unbounded (user_id)" : "Bounded (status)"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -125,7 +140,7 @@ function ObservabilityPillarsPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -141,7 +156,7 @@ function ObservabilityPillarsPanel({
             }}
             className="h-7 text-xs"
           >
-            Emit Healthy Batch (+5 reqs)
+            {tBi(locale, "Phát Batch bình thường (+5 reqs)", "Emit Healthy Batch (+5 reqs)")}
           </Button>
           <Button
             type="button"
@@ -153,26 +168,49 @@ function ObservabilityPillarsPanel({
             }}
             className="h-7 text-xs"
           >
-            Emit Failure Incident (+5 reqs w/ 504s)
+            {tBi(
+              locale,
+              "Phát Sự cố lỗi (+5 reqs kèm 504)",
+              "Emit Failure Incident (+5 reqs w/ 504s)",
+            )}
           </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
           <div className="rounded border border-border bg-background/60 p-3 space-y-1">
-            <div className="font-semibold text-foreground">Metrics (How Much?)</div>
+            <div className="font-semibold text-foreground">
+              {tBi(locale, "Metrics (Bao nhiêu?)", "Metrics (How Much?)")}
+            </div>
             <div className="font-mono-tabular text-[11px]">
-              Reqs: {snap.requestCounter} · Errors: <span className="text-danger">{snap.errorCounter}</span>
+              Reqs: {snap.requestCounter} · {tBi(locale, "Lỗi", "Errors")}:{" "}
+              <span className="text-danger">{snap.errorCounter}</span>
             </div>
             <div className={cn("font-mono-tabular text-[11px]", snap.cardinalityExploded ? "text-danger font-semibold" : "text-success")}>
-              Active TSDB Series: {snap.metricSeriesCount} {snap.cardinalityExploded ? "(EXPLODED!)" : "(Healthy)"}
+              {tBi(locale, "Chuỗi TSDB đang hoạt động:", "Active TSDB Series:")}{" "}
+              {snap.metricSeriesCount}{" "}
+              {snap.cardinalityExploded
+                ? tBi(locale, "(BÙNG NỔ!)", "(EXPLODED!)")
+                : tBi(locale, "(Ổn định)", "(Healthy)")}
             </div>
           </div>
 
           <div className="rounded border border-border bg-background/60 p-3 space-y-1 md:col-span-2">
-            <div className="font-semibold text-foreground">Structured Logs + Trace Correlation (Why &amp; Where?)</div>
+            <div className="font-semibold text-foreground">
+              {tBi(
+                locale,
+                "Structured Logs + Tương quan Trace (Tại sao & Ở đâu?)",
+                "Structured Logs + Trace Correlation (Why & Where?)",
+              )}
+            </div>
             <div className="space-y-1 max-h-32 overflow-y-auto font-mono-tabular text-[10px]">
               {snap.structuredLogs.length === 0 ? (
-                <span className="text-muted-foreground">Click a batch button above to generate telemetry...</span>
+                <span className="text-muted-foreground">
+                  {tBi(
+                    locale,
+                    "Nhấn một nút phát batch phía trên để tạo dữ liệu telemetry...",
+                    "Click a batch button above to generate telemetry...",
+                  )}
+                </span>
               ) : (
                 snap.structuredLogs.slice(-4).map((l, idx) => (
                   <div key={`${l.tsMs}-${idx}`} className={l.level === "ERROR" ? "text-danger" : "text-muted-foreground"}>
@@ -188,9 +226,21 @@ function ObservabilityPillarsPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Observability Pillars & Cardinality Challenge Passed"
-          pendingTitle="Challenge: Trigger Metric Cardinality Explosion, Then Restore Bounded Labels + Incident Tracing"
-          description="1) Toggle Labels to 'Unbounded (user_id)' and emit 2 batches (>8 series). 2) Switch Labels back to 'Bounded (status)' with traceId Correlation ON and emit a Failure Incident."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Ba Trụ Cột Observability & Cardinality",
+            "Observability Pillars & Cardinality Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Kích hoạt Bùng nổ Metric Cardinality, sau đó khôi phục Bounded Labels + Incident Tracing",
+            "Challenge: Trigger Metric Cardinality Explosion, Then Restore Bounded Labels + Incident Tracing",
+          )}
+          description={tBi(
+            locale,
+            "1) Chuyển Labels sang 'Không giới hạn (user_id)' và phát 2 batch (>8 chuỗi). 2) Chuyển Labels về 'Giới hạn (status)' khi Tương quan traceId đang BẬT và phát một Sự cố lỗi.",
+            "1) Toggle Labels to 'Unbounded (user_id)' and emit 2 batches (>8 series). 2) Switch Labels back to 'Bounded (status)' with traceId Correlation ON and emit a Failure Incident.",
+          )}
         />
       </div>
     </div>
@@ -208,6 +258,7 @@ function DistributedTracingPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<DistributedTracingModel | null>(null);
   if (!modelRef.current) modelRef.current = new DistributedTracingModel();
 
@@ -236,10 +287,20 @@ function DistributedTracingPanel({
         <div className="flex items-center gap-2">
           <GitMerge className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Distributed Trace Span Waterfall (traceId={snap.traceId.slice(0, 12)}…)
+            {tBi(
+              locale,
+              `Waterfall Span Trace phân tán (traceId=${snap.traceId.slice(0, 12)}…)`,
+              `Distributed Trace Span Waterfall (traceId=${snap.traceId.slice(0, 12)}…)`,
+            )}
           </span>
           <Badge variant={snap.orphanSpanCount > 0 ? "danger" : "success"} className="text-[10px]">
-            {snap.orphanSpanCount > 0 ? `${snap.orphanSpanCount} Orphaned Span` : `${snap.totalDurationMs} ms Total`}
+            {snap.orphanSpanCount > 0
+              ? tBi(
+                  locale,
+                  `${snap.orphanSpanCount} Span mồ côi`,
+                  `${snap.orphanSpanCount} Orphaned Span`,
+                )
+              : tBi(locale, `Tổng ${snap.totalDurationMs} ms`, `${snap.totalDurationMs} ms Total`)}
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -253,7 +314,11 @@ function DistributedTracingPanel({
             }}
             className="h-6 text-[10px]"
           >
-            traceparent: {snap.propagateContext ? "PROPAGATED" : "DROPPED"}
+            {tBi(
+              locale,
+              `W3C traceparent: ${snap.propagateContext ? "ĐÃ LAN TRUYỀN" : "BỊ RƠI"}`,
+              `W3C traceparent: ${snap.propagateContext ? "PROPAGATED" : "DROPPED"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -265,7 +330,11 @@ function DistributedTracingPanel({
             }}
             className="h-6 text-[10px]"
           >
-            DB Slowdown: {snap.injectDbSlowdown ? "ON (+175ms)" : "OFF"}
+            {tBi(
+              locale,
+              `Làm chậm DB: ${snap.injectDbSlowdown ? "BẬT (+175ms)" : "TẮT"}`,
+              `DB Slowdown: ${snap.injectDbSlowdown ? "ON (+175ms)" : "OFF"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -279,7 +348,7 @@ function DistributedTracingPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -288,8 +357,8 @@ function DistributedTracingPanel({
         {/* Trace Span Waterfall */}
         <div className="rounded border border-border bg-background/60 p-3 space-y-2">
           <div className="flex justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Span Hierarchy (spanId ← parentSpanId)</span>
-            <span>Waterfall Timeline (0 → {maxSpanEnd} ms)</span>
+            <span>{tBi(locale, "Phân cấp Span (spanId ← parentSpanId)", "Span Hierarchy (spanId ← parentSpanId)")}</span>
+            <span>{tBi(locale, `Dòng thời gian Waterfall (0 → ${maxSpanEnd} ms)`, `Waterfall Timeline (0 → ${maxSpanEnd} ms)`)}</span>
           </div>
           <div className="space-y-2">
             {snap.spans.map((span) => {
@@ -346,9 +415,21 @@ function DistributedTracingPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Distributed Tracing Waterfall Challenge Passed"
-          pendingTitle="Challenge: Diagnose Orphaned Spans & Critical-Path DB Bottlenecks"
-          description="1) Toggle `traceparent` to DROPPED to observe `receipt-worker` detaching into an orphaned trace. 2) Restore `traceparent: PROPAGATED` and enable `DB Slowdown: ON` to pinpoint `inventory-db` on the critical path."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Distributed Tracing Waterfall",
+            "Distributed Tracing Waterfall Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Chẩn đoán Orphaned Spans & Nút thắt DB trên Critical Path",
+            "Challenge: Diagnose Orphaned Spans & Critical-Path DB Bottlenecks",
+          )}
+          description={tBi(
+            locale,
+            "1) Chuyển W3C traceparent sang BỊ RƠI để quan sát 'receipt-worker' tách thành một trace mồ côi. 2) Khôi phục W3C traceparent: ĐÃ LAN TRUYỀN và bật 'Làm chậm DB: BẬT' để xác định 'inventory-db' trên critical path.",
+            "1) Toggle W3C traceparent to DROPPED to observe 'receipt-worker' detaching into an orphaned trace. 2) Restore W3C traceparent: PROPAGATED and enable 'DB Slowdown: ON' to pinpoint 'inventory-db' on the critical path.",
+          )}
         />
       </div>
     </div>
@@ -366,6 +447,7 @@ function SloErrorBudgetPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<SloErrorBudgetModel | null>(null);
   if (!modelRef.current) modelRef.current = new SloErrorBudgetModel();
 
@@ -384,7 +466,11 @@ function SloErrorBudgetPanel({
         <div className="flex items-center gap-2">
           <Gauge className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            SLI, SLO, SLA &amp; Error Budget Burn Simulator
+            {tBi(
+              locale,
+              "Mô phỏng SLI, SLO, SLA & Tốc độ đốt Error Budget",
+              "SLI, SLO, SLA & Error Budget Burn Simulator",
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -413,7 +499,7 @@ function SloErrorBudgetPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -429,7 +515,7 @@ function SloErrorBudgetPanel({
             }}
             className="h-7 text-xs"
           >
-            +2k Healthy Reqs (1 err)
+            {tBi(locale, "+2k Reqs ổn định (1 lỗi)", "+2k Healthy Reqs (1 err)")}
           </Button>
           <Button
             type="button"
@@ -441,7 +527,7 @@ function SloErrorBudgetPanel({
             }}
             className="h-7 text-xs"
           >
-            +2k Canary Bug (8 errs)
+            {tBi(locale, "+2k Lỗi Canary (8 lỗi)", "+2k Canary Bug (8 errs)")}
           </Button>
           <Button
             type="button"
@@ -453,13 +539,15 @@ function SloErrorBudgetPanel({
             }}
             className="h-7 text-xs"
           >
-            +2k Major Outage (45 errs)
+            {tBi(locale, "+2k Sự cố nghiêm trọng (45 lỗi)", "+2k Major Outage (45 errs)")}
           </Button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] text-muted-foreground">Observed SLI (Good/Total)</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "SLI quan sát (Tốt/Tổng)", "Observed SLI (Good/Total)")}
+            </div>
             <div className="mt-1 font-mono-tabular text-sm font-semibold text-accent">
               {snap.currentSliPct.toFixed(3)}%
             </div>
@@ -468,29 +556,40 @@ function SloErrorBudgetPanel({
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] text-muted-foreground">Internal SLO Target</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Mục tiêu SLO nội bộ", "Internal SLO Target")}
+            </div>
             <div className="mt-1 font-mono-tabular text-sm font-semibold text-foreground">
               {snap.sloTargetPct}%
             </div>
             <div className="text-[10px] text-muted-foreground">
-              Budget: {snap.allowedBadBudget} errs
+              {tBi(locale, `Ngân sách: ${snap.allowedBadBudget} lỗi`, `Budget: ${snap.allowedBadBudget} errs`)}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] text-muted-foreground">Remaining Error Budget</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Error Budget còn lại", "Remaining Error Budget")}
+            </div>
             <div className={cn("mt-1 font-mono-tabular text-sm font-semibold", snap.releaseFrozen ? "text-danger" : "text-success")}>
               {snap.remainingBudgetPct.toFixed(1)}%
             </div>
             <div className="text-[10px] text-muted-foreground">
-              {snap.releaseFrozen ? "RELEASE FREEZE" : `${snap.remainingBudgetCount} errs left`}
+              {snap.releaseFrozen
+                ? tBi(locale, "ĐÓNG BĂNG PHÁT HÀNH", "RELEASE FREEZE")
+                : tBi(locale, `Còn ${snap.remainingBudgetCount} lỗi`, `${snap.remainingBudgetCount} errs left`)}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-3">
-            <div className="text-[10px] text-muted-foreground">External SLA Contract</div>
-            <div className={cn("mt-1 font-mono-tabular text-sm font-semibold", snap.slaBreached ? "text-danger" : "text-success")}>
-              {snap.slaContractPct}% ({snap.slaBreached ? "BREACHED" : "SAFE"})
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Hợp đồng SLA bên ngoài", "External SLA Contract")}
             </div>
-            <div className="text-[10px] text-muted-foreground">Credit penalty buffer</div>
+            <div className={cn("mt-1 font-mono-tabular text-sm font-semibold", snap.slaBreached ? "text-danger" : "text-success")}>
+              {snap.slaContractPct}% (
+              {snap.slaBreached ? tBi(locale, "VI PHẠM", "BREACHED") : tBi(locale, "AN TOÀN", "SAFE")})
+            </div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Vùng đệm phạt tín dụng SLA", "Credit penalty buffer")}
+            </div>
           </div>
         </div>
 
@@ -498,9 +597,21 @@ function SloErrorBudgetPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Error Budget & SLO-Before-SLA Buffer Challenge Passed"
-          pendingTitle="Challenge: Exhaust the Internal SLO Error Budget Without Breaching the External SLA"
-          description="Keep SLO at 99.9% (SLA 99.5%) and click '+2k Canary Bug (8 errs)' twice so the internal error budget hits 0% (RELEASE FREEZE) while external SLA stays SAFE."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Error Budget & Vùng đệm SLO-trước-SLA",
+            "Error Budget & SLO-Before-SLA Buffer Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Dùng cạn Error Budget của SLO nội bộ mà không vi phạm SLA bên ngoài",
+            "Challenge: Exhaust the Internal SLO Error Budget Without Breaching the External SLA",
+          )}
+          description={tBi(
+            locale,
+            "Giữ SLO ở mức 99.9% (SLA 99.5%) và nhấn '+2k Lỗi Canary (8 lỗi)' hai lần để Error Budget nội bộ chạm 0% (ĐÓNG BĂNG PHÁT HÀNH) trong khi SLA bên ngoài vẫn AN TOÀN.",
+            "Keep SLO at 99.9% (SLA 99.5%) and click '+2k Canary Bug (8 errs)' twice so the internal error budget hits 0% (RELEASE FREEZE) while external SLA stays SAFE.",
+          )}
         />
       </div>
     </div>
@@ -518,6 +629,7 @@ function LatencyPercentilesPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<LatencyHistogramModel | null>(null);
   if (!modelRef.current) modelRef.current = new LatencyHistogramModel(8401);
 
@@ -538,7 +650,11 @@ function LatencyPercentilesPanel({
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Observed Latency Distribution (n={snap.sampleCount}, NIST R-7 Percentiles)
+            {tBi(
+              locale,
+              `Phân phối độ trễ quan sát (n=${snap.sampleCount}, Phân vị NIST R-7)`,
+              `Observed Latency Distribution (n=${snap.sampleCount}, NIST R-7 Percentiles)`,
+            )}
           </span>
         </div>
         <Button
@@ -551,13 +667,15 @@ function LatencyPercentilesPanel({
           }}
           className="h-6 text-[10px]"
         >
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
       <div className="p-4 space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">Parallel Fan-Out Calls (K):</span>
+          <span className="text-muted-foreground">
+            {tBi(locale, "Số lời gọi Fan-Out song song (K):", "Parallel Fan-Out Calls (K):")}
+          </span>
           {([1, 5, 10, 25] as const).map((k) => (
             <Button
               key={k}
@@ -573,7 +691,9 @@ function LatencyPercentilesPanel({
               K={k}
             </Button>
           ))}
-          <span className="ml-2 text-muted-foreground">Per-Call Tail Spike Rate:</span>
+          <span className="ml-2 text-muted-foreground">
+            {tBi(locale, "Tỷ lệ tăng vọt đuôi mỗi lần gọi:", "Per-Call Tail Spike Rate:")}
+          </span>
           {([0.01, 0.03, 0.08] as const).map((r) => (
             <Button
               key={r}
@@ -593,11 +713,15 @@ function LatencyPercentilesPanel({
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 text-xs">
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Mean (Misleading)</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Trung bình (Dễ gây hiểu lầm)", "Mean (Misleading)")}
+            </div>
             <div className="font-mono-tabular font-semibold text-foreground">{snap.meanMs.toFixed(1)} ms</div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">p50 (Median)</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "p50 (Trung vị)", "p50 (Median)")}
+            </div>
             <div className="font-mono-tabular font-semibold text-success">{snap.p50Ms.toFixed(1)} ms</div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
@@ -605,11 +729,15 @@ function LatencyPercentilesPanel({
             <div className="font-mono-tabular font-semibold text-warning">{snap.p95Ms.toFixed(1)} ms</div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">p99 (Tail)</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "p99 (Đuôi)", "p99 (Tail)")}
+            </div>
             <div className="font-mono-tabular font-semibold text-danger">{snap.p99Ms.toFixed(1)} ms</div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Fan-Out Tail Hit %</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Tỷ lệ chạm đuôi Fan-Out %", "Fan-Out Tail Hit %")}
+            </div>
             <div className="font-mono-tabular font-semibold text-accent">{snap.fanOutP99HitProbPct.toFixed(1)}%</div>
           </div>
         </div>
@@ -617,7 +745,13 @@ function LatencyPercentilesPanel({
         {/* Observed Latency Histogram */}
         <div className="rounded border border-border bg-background/60 p-3 space-y-2">
           <div className="flex items-center justify-between text-[10px] font-semibold uppercase text-muted-foreground">
-            <span>Simulated Observation Histogram (1,000 Requests)</span>
+            <span>
+              {tBi(
+                locale,
+                "Biểu đồ Histogram quan sát mô phỏng (1.000 Requests)",
+                "Simulated Observation Histogram (1,000 Requests)",
+              )}
+            </span>
             <Activity className="h-3.5 w-3.5 text-accent" />
           </div>
           <div className="space-y-1.5">
@@ -640,9 +774,21 @@ function LatencyPercentilesPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Tail Latency Amplification Challenge Passed"
-          pendingTitle="Challenge: Observe Fan-Out Tail Latency Amplification (K >= 10)"
-          description="Increase Parallel Fan-Out Calls to K=10 or K=25 with >= 3% per-call tail spike rate to see how end-to-end p99 shoots past 180 ms while p50/mean stay deceptively low."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Khuếch đại Độ trễ Đuôi (Tail Latency)",
+            "Tail Latency Amplification Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Quan sát Khuếch đại Độ trễ Đuôi khi Fan-Out (K >= 10)",
+            "Challenge: Observe Fan-Out Tail Latency Amplification (K >= 10)",
+          )}
+          description={tBi(
+            locale,
+            "Tăng Số lời gọi Fan-Out song song lên K=10 hoặc K=25 với tỷ lệ tăng vọt đuôi >= 3% để thấy p99 đầu-cuối vượt quá 180 ms trong khi p50/trung bình vẫn thấp một cách đánh lừa.",
+            "Increase Parallel Fan-Out Calls to K=10 or K=25 with >= 3% per-call tail spike rate to see how end-to-end p99 shoots past 180 ms while p50/mean stay deceptively low.",
+          )}
         />
       </div>
     </div>
@@ -660,6 +806,7 @@ function DockerContainersPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<ContainerArchitectureModel | null>(null);
   if (!modelRef.current) modelRef.current = new ContainerArchitectureModel();
 
@@ -678,7 +825,11 @@ function DockerContainersPanel({
         <div className="flex items-center gap-2">
           <Box className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            OCI Registry, Image Layers, Runtime &amp; Cgroup Isolation Lab
+            {tBi(
+              locale,
+              "Phòng lab OCI Registry, Image Layers, Runtime & Cô lập Cgroup (Docker)",
+              "OCI Registry, Image Layers, Runtime & Cgroup Isolation Lab",
+            )}
           </span>
         </div>
         <Button
@@ -691,7 +842,7 @@ function DockerContainersPanel({
           }}
           className="h-6 text-[10px]"
         >
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
@@ -707,7 +858,7 @@ function DockerContainersPanel({
             }}
             className="h-7 text-xs"
           >
-            1. Pull Image from Registry
+            {tBi(locale, "1. Kéo Docker Image từ Registry", "1. Pull Image from Registry")}
           </Button>
           <Button
             type="button"
@@ -718,27 +869,48 @@ function DockerContainersPanel({
             }}
             className="h-7 text-xs"
           >
-            2. Spawn Container (256MB cgroup)
+            {tBi(locale, "2. Khởi tạo Container (cgroup 256MB)", "2. Spawn Container (256MB cgroup)")}
           </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
           <div className="rounded border border-border bg-background/60 p-3 space-y-1">
-            <div className="font-semibold text-foreground">Registry &amp; Shared Image Layers</div>
+            <div className="font-semibold text-foreground">
+              {tBi(locale, "Registry & Image Layers dùng chung", "Registry & Shared Image Layers")}
+            </div>
             <div className="font-mono-tabular text-[11px]">
-              Cached locally: {snap.registryPulled ? `YES (${snap.imageDigest})` : "NO"}
+              {tBi(locale, "Đã cache cục bộ:", "Cached locally:")}{" "}
+              {snap.registryPulled
+                ? `${tBi(locale, "CÓ", "YES")} (${snap.imageDigest})`
+                : tBi(locale, "CHƯA", "NO")}
             </div>
             <div className="text-[10px] text-muted-foreground">
-              Total host disk: <span className="text-accent font-semibold">{snap.totalHostImageStorageMb} MB</span> (read-only layers shared across all containers!)
+              {tBi(locale, "Tổng dung lượng đĩa host:", "Total host disk:")}{" "}
+              <span className="text-accent font-semibold">{snap.totalHostImageStorageMb} MB</span>{" "}
+              {tBi(
+                locale,
+                "(các layer chỉ-đọc được chia sẻ giữa mọi container!)",
+                "(read-only layers shared across all containers!)",
+              )}
             </div>
           </div>
 
           <div className="rounded border border-border bg-background/60 p-3 space-y-2 md:col-span-2">
             <div className="font-semibold text-foreground">
-              Host Kernel + containerd/runc Containers ({snap.containers.length})
+              {tBi(
+                locale,
+                `Các Container trên Host Kernel + containerd/runc (${snap.containers.length})`,
+                `Host Kernel + containerd/runc Containers (${snap.containers.length})`,
+              )}
             </div>
             {snap.containers.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">Spawn 2 containers to inspect shared layers and cgroup isolation.</p>
+              <p className="text-[11px] text-muted-foreground">
+                {tBi(
+                  locale,
+                  "Khởi tạo 2 container để kiểm tra các layer dùng chung và khả năng cô lập cgroup.",
+                  "Spawn 2 containers to inspect shared layers and cgroup isolation.",
+                )}
+              </p>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {snap.containers.map((c) => (
@@ -754,7 +926,9 @@ function DockerContainersPanel({
                     <div className="flex items-center justify-between">
                       <span className="font-mono-tabular font-semibold">{c.id}</span>
                       <Badge variant={c.status === "oom_killed" ? "danger" : "success"} className="text-[9px]">
-                        {c.status}
+                        {c.status === "oom_killed"
+                          ? tBi(locale, "OOMKilled", "oom_killed")
+                          : tBi(locale, "Đang chạy", "running")}
                       </Badge>
                     </div>
                     <div className="font-mono-tabular text-[10px] text-muted-foreground">
@@ -771,7 +945,7 @@ function DockerContainersPanel({
                       }}
                       className="h-6 w-full text-[10px]"
                     >
-                      Trigger +220MB Memory Leak
+                      {tBi(locale, "Gây rò rỉ +220MB RAM", "Trigger +220MB Memory Leak")}
                     </Button>
                   </div>
                 ))}
@@ -784,9 +958,21 @@ function DockerContainersPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Container Layer Sharing & Cgroup Isolation Challenge Passed"
-          pendingTitle="Challenge: Isolate an OOMKilled Container Without Crashing Sibling Containers"
-          description="Spawn at least 2 containers from the shared image, then trigger a +220MB Memory Leak on one container so it hits OOMKilled while the sibling stays Running."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Chia sẻ Layer Container & Cô lập Cgroup",
+            "Container Layer Sharing & Cgroup Isolation Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Cô lập một Container bị OOMKilled mà không làm sập các Container cùng host",
+            "Challenge: Isolate an OOMKilled Container Without Crashing Sibling Containers",
+          )}
+          description={tBi(
+            locale,
+            "Khởi tạo ít nhất 2 container từ cùng image dùng chung, sau đó kích hoạt Rò rỉ +220MB RAM trên một container để nó chạm OOMKilled trong khi container còn lại vẫn Đang chạy.",
+            "Spawn at least 2 containers from the shared image, then trigger a +220MB Memory Leak on one container so it hits OOMKilled while the sibling stays Running.",
+          )}
         />
       </div>
     </div>
@@ -804,6 +990,7 @@ function KubernetesArchitecturePanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<KubernetesClusterModel | null>(null);
   if (!modelRef.current) modelRef.current = new KubernetesClusterModel();
 
@@ -843,7 +1030,11 @@ function KubernetesArchitecturePanel({
         <div className="flex items-center gap-2">
           <Server className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Kubernetes Control Plane vs Worker Nodes &amp; Reconciliation Loop
+            {tBi(
+              locale,
+              "Kubernetes Control Plane vs Worker Nodes & Vòng lặp Đối soát",
+              "Kubernetes Control Plane vs Worker Nodes & Reconciliation Loop",
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -873,7 +1064,7 @@ function KubernetesArchitecturePanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -891,12 +1082,14 @@ function KubernetesArchitecturePanel({
             <div className="flex items-center justify-between">
               <span className="font-semibold">Control Plane</span>
               <Badge variant={snap.controlPlaneHealthy ? "success" : "danger"} className="text-[9px]">
-                {snap.controlPlaneHealthy ? "HEALTHY" : "DOWN"}
+                {snap.controlPlaneHealthy
+                  ? tBi(locale, "ỔN ĐỊNH", "HEALTHY")
+                  : tBi(locale, "NGỪNG HOẠT ĐỘNG", "DOWN")}
               </Badge>
             </div>
             <ul className="text-[10px] text-muted-foreground space-y-0.5 font-mono-tabular">
               <li>• kube-apiserver</li>
-              <li>• etcd (Raft state store)</li>
+              <li>• {tBi(locale, "etcd (Kho trạng thái Raft)", "etcd (Raft state store)")}</li>
               <li>• kube-scheduler</li>
               <li>• kube-controller-manager</li>
             </ul>
@@ -910,7 +1103,9 @@ function KubernetesArchitecturePanel({
               }}
               className="h-6 w-full text-[10px]"
             >
-              {snap.controlPlaneHealthy ? "Kill Control Plane" : "Recover Control Plane"}
+              {snap.controlPlaneHealthy
+                ? tBi(locale, "Ngắt Control Plane", "Kill Control Plane")
+                : tBi(locale, "Khôi phục Control Plane", "Recover Control Plane")}
             </Button>
           </div>
 
@@ -937,7 +1132,9 @@ function KubernetesArchitecturePanel({
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {nodePods.length === 0 ? (
-                    <span className="text-[10px] text-muted-foreground italic">No Pods</span>
+                    <span className="text-[10px] text-muted-foreground italic">
+                      {tBi(locale, "Không có Pod", "No Pods")}
+                    </span>
                   ) : (
                     nodePods.map((p) => (
                       <Badge key={p.id} variant={p.status === "Running" ? "accent" : "warning"} className="text-[9px] font-mono-tabular">
@@ -956,7 +1153,9 @@ function KubernetesArchitecturePanel({
                   }}
                   className="h-6 w-full text-[10px]"
                 >
-                  {w.kubeletHealthy ? "Crash Worker Node" : "Recover Worker Node"}
+                  {w.kubeletHealthy
+                    ? tBi(locale, "Làm sập Worker Node", "Crash Worker Node")
+                    : tBi(locale, "Khôi phục Worker Node", "Recover Worker Node")}
                 </Button>
               </div>
             );
@@ -965,15 +1164,17 @@ function KubernetesArchitecturePanel({
 
         <div className="rounded border border-border bg-background/50 px-3 py-2 text-[11px] flex flex-wrap justify-between gap-2">
           <span>
-            Desired vs Running Pods:{" "}
+            {tBi(locale, "Số Pod mong muốn vs Đang chạy:", "Desired vs Running Pods:")}{" "}
             <strong className="font-mono-tabular text-foreground">
               {snap.runningPods}/{snap.desiredReplicas}
             </strong>
           </span>
           <span>
-            Data Plane Traffic:{" "}
+            {tBi(locale, "Lưu lượng Data Plane:", "Data Plane Traffic:")}{" "}
             <strong className={snap.dataPlaneServing ? "text-success" : "text-danger"}>
-              {snap.dataPlaneServing ? "SERVING NORMALLY" : "UNAVAILABLE"}
+              {snap.dataPlaneServing
+                ? tBi(locale, "ĐANG PHỤC VỤ BÌNH THƯỜNG", "SERVING NORMALLY")
+                : tBi(locale, "KHÔNG KHẢ DỤNG", "UNAVAILABLE")}
             </strong>
           </span>
         </div>
@@ -982,9 +1183,21 @@ function KubernetesArchitecturePanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Kubernetes Plane Separation & Reconciliation Challenge Passed"
-          pendingTitle="Challenge: Verify Data-Plane Survival During Control-Plane Outage, Then Reconcile 4 Pods"
-          description="1) Click 'Kill Control Plane' and observe Data Plane stays SERVING. 2) Set Replicas=4 (skipped while down), then 'Recover Control Plane' so controllers reconcile to 4/4 Running Pods."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Tách biệt Kubernetes Plane & Đối soát Pod",
+            "Kubernetes Plane Separation & Reconciliation Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Xác minh Data Plane vẫn sống khi Control Plane sập, sau đó đối soát lên 4 Pod",
+            "Challenge: Verify Data-Plane Survival During Control-Plane Outage, Then Reconcile 4 Pods",
+          )}
+          description={tBi(
+            locale,
+            "1) Nhấn 'Ngắt Control Plane' và quan sát Data Plane vẫn ĐANG PHỤC VỤ. 2) Đặt Replicas=4 (bị bỏ qua khi Control Plane sập), sau đó nhấn 'Khôi phục Control Plane' để các controller đối soát lên 4/4 Pod đang chạy.",
+            "1) Click 'Kill Control Plane' and observe Data Plane stays SERVING. 2) Set Replicas=4 (skipped while down), then 'Recover Control Plane' so controllers reconcile to 4/4 Running Pods.",
+          )}
         />
       </div>
     </div>
@@ -1002,6 +1215,7 @@ function RollingVsBlueGreenPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<DeploymentStrategyModel | null>(null);
   if (!modelRef.current) modelRef.current = new DeploymentStrategyModel();
 
@@ -1028,7 +1242,11 @@ function RollingVsBlueGreenPanel({
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Deployment Comparison: Rolling Update vs Blue-Green Cutover
+            {tBi(
+              locale,
+              "So sánh Triển khai: Rolling Update vs Chuyển mạch Blue-Green",
+              "Deployment Comparison: Rolling Update vs Blue-Green Cutover",
+            )}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1067,7 +1285,7 @@ function RollingVsBlueGreenPanel({
             }}
             className="h-6 text-[10px]"
           >
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
@@ -1084,7 +1302,11 @@ function RollingVsBlueGreenPanel({
             }}
             className="h-7 text-xs"
           >
-            Broken v2 Health Check: {snap.injectV2Bug ? "ON" : "OFF"}
+            {tBi(
+              locale,
+              `Health Check v2 lỗi: ${snap.injectV2Bug ? "BẬT" : "TẮT"}`,
+              `Broken v2 Health Check: ${snap.injectV2Bug ? "ON" : "OFF"}`,
+            )}
           </Button>
           <Button
             type="button"
@@ -1095,7 +1317,11 @@ function RollingVsBlueGreenPanel({
             }}
             className="h-7 text-xs"
           >
-            Advance Rollout Step ({snap.stepIndex}/4)
+            {tBi(
+              locale,
+              `Tiến bước triển khai (${snap.stepIndex}/4)`,
+              `Advance Rollout Step (${snap.stepIndex}/4)`,
+            )}
           </Button>
           <Button
             type="button"
@@ -1107,31 +1333,45 @@ function RollingVsBlueGreenPanel({
             }}
             className="h-7 text-xs"
           >
-            Rollback to v1
+            {tBi(locale, "Rollback về v1", "Rollback to v1")}
           </Button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Traffic Split (v1 / v2)</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Phân bổ Traffic (v1 / v2)", "Traffic Split (v1 / v2)")}
+            </div>
             <div className="font-mono-tabular font-semibold text-accent">
               {snap.v1TrafficPct}% / {snap.v2TrafficPct}%
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Active Compute Fleet</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Cụm Compute đang hoạt động", "Active Compute Fleet")}
+            </div>
             <div className="font-mono-tabular font-semibold text-foreground">
-              {snap.activeInstancesCount} instances ({snap.activeInstancesCount / 4}x)
+              {tBi(
+                locale,
+                `${snap.activeInstancesCount} thực thể (${snap.activeInstancesCount / 4}x)`,
+                `${snap.activeInstancesCount} instances (${snap.activeInstancesCount / 4}x)`,
+              )}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Mixed Versions Live</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Chạy song song nhiều phiên bản", "Mixed Versions Live")}
+            </div>
             <div className={cn("font-semibold", snap.mixedVersionsLive ? "text-warning" : "text-success")}>
-              {snap.mixedVersionsLive ? "YES (Schema Compat Req!)" : "NO"}
+              {snap.mixedVersionsLive
+                ? tBi(locale, "CÓ (Cần tương thích Schema!)", "YES (Schema Compat Req!)")
+                : tBi(locale, "KHÔNG", "NO")}
             </div>
           </div>
           <div className="rounded border border-border bg-background/60 p-2.5">
-            <div className="text-[10px] text-muted-foreground">Downtime</div>
+            <div className="text-[10px] text-muted-foreground">
+              {tBi(locale, "Thời gian gián đoạn", "Downtime")}
+            </div>
             <div className="font-mono-tabular font-semibold text-success">{snap.downtimeSeconds}s</div>
           </div>
         </div>
@@ -1140,9 +1380,21 @@ function RollingVsBlueGreenPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Deployment Strategy & Health-Gate Challenge Passed"
-          pendingTitle="Challenge: Block a Broken v2 via Health Check, Then Cut Over Clean Blue-Green v2"
-          description="1) In Blue-Green mode, enable 'Broken v2 Health Check: ON' and advance 2+ steps to verify 0% traffic hits faulty v2. 2) Turn 'Broken v2 Health Check: OFF' and advance to Step 3+ for 100% v2 cutover."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Chiến lược Triển khai & Cổng Health Check",
+            "Deployment Strategy & Health-Gate Challenge Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Chặn bản v2 lỗi qua Health Check, sau đó chuyển mạch Blue-Green v2 sạch",
+            "Challenge: Block a Broken v2 via Health Check, Then Cut Over Clean Blue-Green v2",
+          )}
+          description={tBi(
+            locale,
+            "1) Ở chế độ Blue-Green, bật 'Health Check v2 lỗi: BẬT' và tiến 2+ bước để xác minh 0% traffic đi vào bản v2 lỗi. 2) Tắt 'Health Check v2 lỗi: TẮT' và tiến đến Bước 3+ để chuyển mạch 100% sang v2.",
+            "1) In Blue-Green mode, enable 'Broken v2 Health Check: ON' and advance 2+ steps to verify 0% traffic hits faulty v2. 2) Turn 'Broken v2 Health Check: OFF' and advance to Step 3+ for 100% v2 cutover.",
+          )}
         />
       </div>
     </div>
@@ -1160,6 +1412,7 @@ function CanaryFeatureFlagsPanel({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const modelRef = React.useRef<CanaryFeatureFlagModel | null>(null);
   if (!modelRef.current) modelRef.current = new CanaryFeatureFlagModel();
 
@@ -1178,7 +1431,11 @@ function CanaryFeatureFlagsPanel({
         <div className="flex items-center gap-2">
           <Flag className="h-4 w-4 text-accent" />
           <span className="text-xs font-semibold text-foreground">
-            Canary Binary Rollouts vs Decoupled Runtime Feature Flags
+            {tBi(
+              locale,
+              "Canary Binary Rollouts vs Feature Flags tách rời lúc Runtime",
+              "Canary Binary Rollouts vs Decoupled Runtime Feature Flags",
+            )}
           </span>
         </div>
         <Button
@@ -1191,7 +1448,7 @@ function CanaryFeatureFlagsPanel({
           }}
           className="h-6 text-[10px]"
         >
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
@@ -1200,7 +1457,13 @@ function CanaryFeatureFlagsPanel({
           {/* Canary Deployment Controls */}
           <div className="rounded border border-border bg-background/60 p-3 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">1. Binary Deployment: Canary Traffic Shift</span>
+              <span className="font-semibold text-foreground">
+                {tBi(
+                  locale,
+                  "1. Triển khai Binary: Chuyển dịch Traffic Canary",
+                  "1. Binary Deployment: Canary Traffic Shift",
+                )}
+              </span>
               <Badge variant={snap.autoRollbackTriggered ? "danger" : "accent"} className="font-mono-tabular text-[10px]">
                 Canary: {snap.canaryTrafficPct}%
               </Badge>
@@ -1232,16 +1495,24 @@ function CanaryFeatureFlagsPanel({
               }}
               className="h-7 w-full text-[11px]"
             >
-              {snap.canaryBugInjected ? "Canary Bug Active (8.5% 5xx!)" : "Inject 5xx Regression in Canary"}
+              {snap.canaryBugInjected
+                ? tBi(locale, "Lỗi Canary đang kích hoạt (8.5% 5xx!)", "Canary Bug Active (8.5% 5xx!)")
+                : tBi(locale, "Tiêm lỗi hồi quy 5xx vào Canary", "Inject 5xx Regression in Canary")}
             </Button>
           </div>
 
           {/* Feature Flag Controls */}
           <div className="rounded border border-border bg-background/60 p-3 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">2. Runtime Release: Feature Flag (`new_checkout_ui`)</span>
+              <span className="font-semibold text-foreground">
+                {tBi(
+                  locale,
+                  "2. Phát hành lúc Runtime: Feature Flag (`new_checkout_ui`)",
+                  "2. Runtime Release: Feature Flag (`new_checkout_ui`)",
+                )}
+              </span>
               <Badge variant={snap.flagEnabled ? "success" : "muted"} className="text-[10px]">
-                {snap.flagEnabled ? "FLAG ON" : "FLAG OFF"}
+                {snap.flagEnabled ? tBi(locale, "FLAG BẬT", "FLAG ON") : tBi(locale, "FLAG TẮT", "FLAG OFF")}
               </Badge>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -1255,7 +1526,11 @@ function CanaryFeatureFlagsPanel({
                 }}
                 className="h-7 text-[11px]"
               >
-                Toggle Kill-Switch ({snap.flagEnabled ? "ON" : "OFF"})
+                {tBi(
+                  locale,
+                  `Bật/Tắt Kill-Switch (${snap.flagEnabled ? "BẬT" : "TẮT"})`,
+                  `Toggle Kill-Switch (${snap.flagEnabled ? "ON" : "OFF"})`,
+                )}
               </Button>
               <Button
                 type="button"
@@ -1271,12 +1546,20 @@ function CanaryFeatureFlagsPanel({
                 }}
                 className="h-7 text-[11px]"
               >
-                Target: {snap.flagBetaOnly ? "Beta Cohort" : `${snap.flagRolloutPct}% All Users`}
+                {tBi(
+                  locale,
+                  `Đối tượng: ${snap.flagBetaOnly ? "Nhóm Beta" : `${snap.flagRolloutPct}% Toàn bộ người dùng`}`,
+                  `Target: ${snap.flagBetaOnly ? "Beta Cohort" : `${snap.flagRolloutPct}% All Users`}`,
+                )}
               </Button>
             </div>
             <div className="text-[10px] text-muted-foreground flex items-center gap-1">
               <Cpu className="h-3 w-3 text-accent" />
-              Zero pod restarts or binary redeploys required to toggle flags!
+              {tBi(
+                locale,
+                "Không cần khởi động lại Pod hay triển khai lại binary để bật/tắt flag!",
+                "Zero pod restarts or binary redeploys required to toggle flags!",
+              )}
             </div>
           </div>
         </div>
@@ -1285,9 +1568,21 @@ function CanaryFeatureFlagsPanel({
 
         <VisualizerChallengeBanner
           passed={challengePassed}
-          passedTitle="Canary Auto-Rollback & Feature Flag Decoupling Passed"
-          pendingTitle="Challenge: Trigger Canary Auto-Rollback AND Toggle a Runtime Feature Flag"
-          description="1) Shift Canary traffic to 5% and click 'Inject 5xx Regression in Canary' to trigger automated rollback to 0%. 2) Enable the `new_checkout_ui` Feature Flag independently without redeploying."
+          passedTitle={tBi(
+            locale,
+            "Đã vượt qua thử thách Tự động Rollback Canary & Tách rời Feature Flag",
+            "Canary Auto-Rollback & Feature Flag Decoupling Passed",
+          )}
+          pendingTitle={tBi(
+            locale,
+            "Thử thách: Kích hoạt Tự động Rollback Canary VÀ Bật Feature Flag lúc Runtime",
+            "Challenge: Trigger Canary Auto-Rollback AND Toggle a Runtime Feature Flag",
+          )}
+          description={tBi(
+            locale,
+            "1) Chuyển traffic Canary lên 5% và nhấn 'Tiêm lỗi hồi quy 5xx vào Canary' để kích hoạt tự động rollback về 0%. 2) Bật Feature Flag 'new_checkout_ui' độc lập mà không cần redeploy.",
+            "1) Shift Canary traffic to 5% and click 'Inject 5xx Regression in Canary' to trigger automated rollback to 0%. 2) Enable the `new_checkout_ui` Feature Flag independently without redeploying.",
+          )}
         />
       </div>
     </div>
@@ -1303,6 +1598,7 @@ export function ObservabilityInfraVisualizer({
   challengePassed,
   onChallengePassed,
 }: ObservabilityInfraVisualizerProps): React.JSX.Element {
+  const locale = useLocale();
   switch (scenarioKey) {
     case "logging-metrics-tracing":
       return (
@@ -1363,7 +1659,11 @@ export function ObservabilityInfraVisualizer({
     default:
       return (
         <div className="rounded border border-border bg-surface p-4 text-xs text-muted-foreground">
-          Unsupported observability scenario key: {scenarioKey}
+          {tBi(
+            locale,
+            `Chưa hỗ trợ scenario observability: ${scenarioKey}`,
+            `Unsupported observability scenario key: ${scenarioKey}`,
+          )}
         </div>
       );
   }

@@ -26,9 +26,17 @@ import {
   type TopicBrokerSnapshot,
 } from "@/engine";
 import type { StepScenarioKey } from "@/content/schemas/lesson";
+import { tBi, type Locale } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const MESSAGING_MODEL_ASSUMPTIONS_NOTE_VI =
+  "Mô hình giáo dục trên bộ nhớ về log phân vùng & định tuyến exchange (KHÔNG phải Kafka hay RabbitMQ thực tế). " +
+  "Giả định log tuần tự trên một broker đơn lẻ không nén đĩa, không sao chép ISR hay đóng gói khung mạng. " +
+  "'effectively_once_scoped' mô hình hóa chuỗi producer idempotent và commit offset + trạng thái nguyên tử strictly " +
+  "trong ranh giới broker + transactional state-store; không thể ngăn tác dụng phụ lặp lại ở HTTP hoặc API bên thứ ba.";
 
 export interface MessagingStreamingVisualizerProps {
   readonly scenarioKey: StepScenarioKey;
@@ -87,6 +95,7 @@ function PublishSubscribeScenario({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const [mode, setMode] = React.useState<PubSubMode>("competing_queue");
   const [batchCount, setBatchCount] = React.useState<4 | 8 | 12>(4);
   const [competingOffset, setCompetingOffset] = React.useState<number>(0);
@@ -133,15 +142,28 @@ function PublishSubscribeScenario({
     setHasRunFanoutDelivery(false);
   };
 
+  const localizedSummary = tBi(
+    locale,
+    `Point-to-Point chỉ giao mỗi tin nhắn trong ${comparison.messageCount} tin nhắn đúng một lần (${comparison.pointToPointTotalDeliveries} lượt giao qua ${comparison.totalConsumers} consumer cạnh tranh). Pub/Sub fan-out mỗi tin nhắn tới tất cả ${comparison.subscriberGroups} nhóm subscriber độc lập (${comparison.pubSubTotalDeliveries} tổng lượt giao, ${comparison.pubSubDeliveriesPerGroup} tin mỗi nhóm qua ${comparison.consumersPerGroup} consumer cạnh tranh).`,
+    comparison.summary,
+  );
+  const localizedAssumptions = tBi(
+    locale,
+    "So sánh công suất mang tính giáo dục với giả định tải phân bổ đều giữa các consumer cạnh tranh và không lọc tin nhắn theo nhóm.",
+    comparison.assumptionsNote,
+  );
+
   return (
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">Competing Queue vs Pub/Sub Fan-Out</Badge>
+          <Badge variant="accent">
+            {tBi(locale, "Competing Queue vs Pub/Sub Fan-Out", "Competing Queue vs Pub/Sub Fan-Out")}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
             {mode === "competing_queue"
-              ? "1 Shared Group · 3 Workers"
-              : "3 Independent Groups · 2 Workers/Group"}
+              ? tBi(locale, "1 Nhóm dùng chung · 3 Workers", "1 Shared Group · 3 Workers")
+              : tBi(locale, "3 Nhóm độc lập · 2 Workers/Nhóm", "3 Independent Groups · 2 Workers/Group")}
           </span>
         </div>
         <Button
@@ -152,12 +174,14 @@ function PublishSubscribeScenario({
           className="h-6 gap-1 px-2 text-[11px]"
         >
           <RotateCcw className="h-3 w-3" />
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Topology Mode:</span>
+        <span className="text-muted-foreground">
+          {tBi(locale, "Chế độ Topology:", "Topology Mode:")}
+        </span>
         <Button
           type="button"
           size="sm"
@@ -165,7 +189,7 @@ function PublishSubscribeScenario({
           onClick={() => setMode("competing_queue")}
           className="h-6 px-2.5 text-[11px]"
         >
-          Competing Queue (1 Group)
+          {tBi(locale, "Competing Queue (1 Nhóm)", "Competing Queue (1 Group)")}
         </Button>
         <Button
           type="button"
@@ -174,10 +198,12 @@ function PublishSubscribeScenario({
           onClick={() => setMode("pub_sub_fanout")}
           className="h-6 px-2.5 text-[11px]"
         >
-          Pub/Sub Fan-Out (3 Groups)
+          {tBi(locale, "Pub/Sub Fan-Out (3 Nhóm)", "Pub/Sub Fan-Out (3 Groups)")}
         </Button>
 
-        <span className="ml-2 text-muted-foreground">Producer Batch:</span>
+        <span className="ml-2 text-muted-foreground">
+          {tBi(locale, "Batch Producer:", "Producer Batch:")}
+        </span>
         {([4, 8, 12] as const).map((count) => (
           <Button
             key={count}
@@ -187,7 +213,7 @@ function PublishSubscribeScenario({
             onClick={() => setBatchCount(count)}
             className="h-6 px-2 font-mono-tabular text-[11px]"
           >
-            {count} msgs
+            {count} {tBi(locale, "tin", "msgs")}
           </Button>
         ))}
 
@@ -199,21 +225,27 @@ function PublishSubscribeScenario({
           className="ml-auto h-7 gap-1 px-3 text-[11px]"
         >
           <Play className="h-3 w-3" />
-          Publish & Deliver Batch
+          {tBi(locale, "Phát & Giao Batch", "Publish & Deliver Batch")}
         </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono-tabular">
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">Subscriber Groups</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Số nhóm Subscriber", "Subscriber Groups")}
+          </div>
           <div className="text-sm font-semibold text-foreground">{comparison.subscriberGroups}</div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">Total Consumers</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Tổng Consumer", "Total Consumers")}
+          </div>
           <div className="text-sm font-semibold text-foreground">{comparison.totalConsumers}</div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">Deliveries / Batch</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Lượt giao / Batch", "Deliveries / Batch")}
+          </div>
           <div className="text-sm font-semibold text-accent">
             {mode === "competing_queue"
               ? comparison.pointToPointTotalDeliveries
@@ -221,7 +253,9 @@ function PublishSubscribeScenario({
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">Fan-Out Amplification</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "Hệ số khuếch đại Fan-Out", "Fan-Out Amplification")}
+          </div>
           <div
             className={cn(
               "text-sm font-semibold",
@@ -236,15 +270,19 @@ function PublishSubscribeScenario({
       {mode === "competing_queue" ? (
         <div className="rounded border border-border bg-background/70 p-3 space-y-2 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-foreground">Shared Queue: order-tasks-q</span>
+            <span className="font-semibold text-foreground">
+              {tBi(locale, "Hàng đợi dùng chung: order-tasks-q", "Shared Queue: order-tasks-q")}
+            </span>
             <Badge variant="muted" className="font-mono-tabular">
-              Shared Offset: {competingOffset}
+              {tBi(locale, "Offset dùng chung:", "Shared Offset:")} {competingOffset}
             </Badge>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Workers 1, 2, and 3 compete for the same stream. Each message is processed once total (
-            {comparison.pointToPointDeliveriesPerConsumer} avg/worker per batch), so independent
-            downstream teams cannot each receive every event.
+            {tBi(
+              locale,
+              `Worker 1, 2 và 3 cạnh tranh cùng một luồng. Mỗi tin nhắn chỉ được xử lý tổng cộng một lần (trung bình ${comparison.pointToPointDeliveriesPerConsumer} tin/worker mỗi batch), nên các team hạ nguồn độc lập không thể cùng nhận mọi sự kiện.`,
+              `Workers 1, 2, and 3 compete for the same stream. Each message is processed once total (${comparison.pointToPointDeliveriesPerConsumer} avg/worker per batch), so independent downstream teams cannot each receive every event.`,
+            )}
           </p>
         </div>
       ) : (
@@ -257,13 +295,19 @@ function PublishSubscribeScenario({
                 className="rounded border border-border bg-background/70 p-3 space-y-1.5 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">{group} Group</span>
+                  <span className="font-semibold text-foreground">
+                    {tBi(locale, `Nhóm ${group}`, `${group} Group`)}
+                  </span>
                   <Badge variant={offset > 0 ? "success" : "muted"} className="font-mono-tabular">
                     Offset: {offset}
                   </Badge>
                 </div>
                 <div className="font-mono-tabular text-[11px] text-muted-foreground">
-                  2 competing consumers · {comparison.pubSubDeliveriesPerGroup} msgs/batch
+                  {tBi(
+                    locale,
+                    `2 consumer cạnh tranh · ${comparison.pubSubDeliveriesPerGroup} tin/batch`,
+                    `2 competing consumers · ${comparison.pubSubDeliveriesPerGroup} msgs/batch`,
+                  )}
                 </div>
                 <Button
                   type="button"
@@ -278,7 +322,7 @@ function PublishSubscribeScenario({
                   }
                   className="h-5 px-1.5 text-[10px]"
                 >
-                  Replay from Offset 0
+                  {tBi(locale, "Phát lại từ Offset 0", "Replay from Offset 0")}
                 </Button>
               </div>
             );
@@ -287,15 +331,27 @@ function PublishSubscribeScenario({
       )}
 
       <div className="rounded border border-border bg-background/60 p-2.5 text-[11px] text-muted-foreground space-y-1">
-        <p className="text-foreground/90">{comparison.summary}</p>
-        <p className="text-[10px] italic">{comparison.assumptionsNote}</p>
+        <p className="text-foreground/90">{localizedSummary}</p>
+        <p className="text-[10px] italic">{localizedAssumptions}</p>
       </div>
 
       <ChallengeBanner
         challengePassed={challengePassed}
-        passedTitle="Pub/Sub Fan-Out Challenge Passed"
-        pendingTitle="Challenge: Fan Out to 3 Independent Subscriber Groups"
-        description="Switch to Pub/Sub Fan-Out (Billing, Inventory, Analytics) and click Publish & Deliver Batch to verify 3x fan-out with independent per-group offsets."
+        passedTitle={tBi(
+          locale,
+          "Đã vượt qua thử thách Pub/Sub Fan-Out",
+          "Pub/Sub Fan-Out Challenge Passed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Fan-Out tới 3 nhóm Subscriber độc lập",
+          "Challenge: Fan Out to 3 Independent Subscriber Groups",
+        )}
+        description={tBi(
+          locale,
+          'Chuyển sang chế độ "Pub/Sub Fan-Out (3 Nhóm)" (Billing, Inventory, Analytics) và nhấn "Phát & Giao Batch" để kiểm chứng khuếch đại 3x với offset độc lập cho từng nhóm.',
+          "Switch to Pub/Sub Fan-Out (Billing, Inventory, Analytics) and click Publish & Deliver Batch to verify 3x fan-out with independent per-group offsets.",
+        )}
       />
     </div>
   );
@@ -376,6 +432,7 @@ function RabbitMqRoutingScenario({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const [exchangeType, setExchangeType] = React.useState<ExchangeType>("direct");
   const [routingKey, setRoutingKey] = React.useState<RoutingKeyPreset>("order.us.paid");
 
@@ -404,24 +461,62 @@ function RabbitMqRoutingScenario({
     }
   }, [challengeMetNow, challengePassed, onChallengePassed]);
 
+  const localizedRuleSummary = routingResult.unroutable
+    ? tBi(
+        locale,
+        `Exchange (${exchangeType}) không tìm thấy binding khớp với routingKey="${routingKey}"; tin nhắn không thể định tuyến (unroutable).`,
+        routingResult.ruleSummary,
+      )
+    : exchangeType === "fanout"
+      ? tBi(
+          locale,
+          `Fanout exchange phát tán tin nhắn tới toàn bộ ${routingResult.matchedQueues.length} hàng đợi đã gắn kết: ${routingResult.matchedQueues.join(", ")}.`,
+          routingResult.ruleSummary,
+        )
+      : exchangeType === "direct"
+        ? tBi(
+            locale,
+            `Direct exchange khớp chính xác bindingKey="${routingKey}" tới ${routingResult.matchedQueues.length} hàng đợi: ${routingResult.matchedQueues.join(", ")}.`,
+            routingResult.ruleSummary,
+          )
+        : exchangeType === "topic"
+          ? tBi(
+              locale,
+              `Topic exchange khớp routingKey="${routingKey}" (* = 1 từ, # = 0+ từ) tới ${routingResult.matchedQueues.length} hàng đợi: ${routingResult.matchedQueues.join(", ")}.`,
+              routingResult.ruleSummary,
+            )
+          : tBi(
+              locale,
+              `Headers exchange khớp thuộc tính tin nhắn tới ${routingResult.matchedQueues.length} hàng đợi: ${routingResult.matchedQueues.join(", ")}.`,
+              routingResult.ruleSummary,
+            );
+
   return (
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">AMQP-Style Exchange Router</Badge>
+          <Badge variant="accent">
+            {tBi(locale, "Bộ định tuyến Exchange kiểu AMQP", "AMQP-Style Exchange Router")}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
             Direct · Fanout · Topic (*, #) · Headers
           </span>
         </div>
         <Badge variant={routingResult.unroutable ? "danger" : "success"}>
           {routingResult.unroutable
-            ? "Unroutable (0 Queues)"
-            : `${routingResult.matchedQueues.length} Queue(s) Matched`}
+            ? tBi(locale, "Không định tuyến được (0 Queue)", "Unroutable (0 Queues)")
+            : tBi(
+                locale,
+                `Khớp ${routingResult.matchedQueues.length} Queue`,
+                `${routingResult.matchedQueues.length} Queue(s) Matched`,
+              )}
         </Badge>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Exchange Type:</span>
+        <span className="text-muted-foreground">
+          {tBi(locale, "Loại Exchange:", "Exchange Type:")}
+        </span>
         {(["direct", "fanout", "topic", "headers"] as const).map((ex) => (
           <Button
             key={ex}
@@ -438,7 +533,9 @@ function RabbitMqRoutingScenario({
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-muted-foreground">
-          {exchangeType === "headers" ? "Message Headers Preset:" : "Routing Key:"}
+          {exchangeType === "headers"
+            ? tBi(locale, "Mẫu Message Headers:", "Message Headers Preset:")
+            : tBi(locale, "Routing Key:", "Routing Key:")}
         </span>
         {ROUTING_KEY_PRESETS.map((key) => (
           <Button
@@ -456,7 +553,11 @@ function RabbitMqRoutingScenario({
 
       <div className="space-y-2">
         <div className="text-[11px] font-medium text-muted-foreground">
-          Live Exchange Bindings & Queue Evaluation
+          {tBi(
+            locale,
+            "Đánh giá Exchange Bindings & Queue trực tiếp",
+            "Live Exchange Bindings & Queue Evaluation",
+          )}
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 font-mono-tabular text-[11px]">
           {EXCHANGE_BINDINGS.map((binding) => {
@@ -477,7 +578,7 @@ function RabbitMqRoutingScenario({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{binding.queueId}</span>
                   <Badge variant={matched ? "success" : "muted"}>
-                    {matched ? "ROUTED" : "SKIP"}
+                    {matched ? tBi(locale, "ĐÃ ĐỊNH TUYẾN", "ROUTED") : tBi(locale, "BỎ QUA", "SKIP")}
                   </Badge>
                 </div>
                 <div>
@@ -488,7 +589,7 @@ function RabbitMqRoutingScenario({
                     {exchangeType === "headers"
                       ? `{ ${headerEntries} }`
                       : exchangeType === "fanout"
-                        ? "* (ignored by fanout)"
+                        ? tBi(locale, "* (fanout bỏ qua key)", "* (ignored by fanout)")
                         : binding.bindingKey}
                   </span>
                 </div>
@@ -501,17 +602,31 @@ function RabbitMqRoutingScenario({
       <div className="rounded border border-border bg-background/70 p-3 space-y-1.5 text-xs">
         <div className="flex items-center gap-1.5 font-semibold text-foreground">
           <Split className="h-3.5 w-3.5 text-accent" />
-          Router Verdict
+          {tBi(locale, "Kết luận định tuyến", "Router Verdict")}
         </div>
-        <p className="text-muted-foreground">{routingResult.ruleSummary}</p>
-        <p className="text-[10px] italic text-muted-foreground">{MESSAGING_MODEL_ASSUMPTIONS_NOTE}</p>
+        <p className="text-muted-foreground">{localizedRuleSummary}</p>
+        <p className="text-[10px] italic text-muted-foreground">
+          {tBi(locale, MESSAGING_MODEL_ASSUMPTIONS_NOTE_VI, MESSAGING_MODEL_ASSUMPTIONS_NOTE)}
+        </p>
       </div>
 
       <ChallengeBanner
         challengePassed={challengePassed}
-        passedTitle="Topic Wildcard Routing Challenge Passed"
-        pendingTitle="Challenge: Multi-Queue Topic Pattern Match"
-        description='Select the "topic" exchange and route "order.eu.created" so both eu-orders-q (order.eu.*) and all-orders-q (order.#) receive the message.'
+        passedTitle={tBi(
+          locale,
+          "Đã vượt qua thử thách định tuyến Topic Wildcard",
+          "Topic Wildcard Routing Challenge Passed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Khớp mẫu Topic tới nhiều Queue",
+          "Challenge: Multi-Queue Topic Pattern Match",
+        )}
+        description={tBi(
+          locale,
+          'Chọn exchange "topic" và định tuyến "order.eu.created" để cả eu-orders-q (order.eu.*) lẫn all-orders-q (order.#) cùng nhận tin nhắn.',
+          'Select the "topic" exchange and route "order.eu.created" so both eu-orders-q (order.eu.*) and all-orders-q (order.#) receive the message.',
+        )}
       />
     </div>
   );
@@ -543,6 +658,7 @@ function KafkaPartitionsScenario({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const brokerRef = React.useRef<PartitionedTopicBroker | null>(null);
   const simTimeRef = React.useRef<number>(1000);
   const seqRef = React.useRef<number>(0);
@@ -610,9 +726,19 @@ function KafkaPartitionsScenario({
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">Partitioned Append-Only Log (FNV-1a Key Routing)</Badge>
+          <Badge variant="accent">
+            {tBi(
+              locale,
+              "Log chỉ nối thêm phân vùng (Định tuyến Key FNV-1a)",
+              "Partitioned Append-Only Log (FNV-1a Key Routing)",
+            )}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
-            {snapshot.partitionCount} Partition(s) · {totalPublished} Total Messages
+            {tBi(
+              locale,
+              `${snapshot.partitionCount} Partition · Tổng ${totalPublished} tin nhắn`,
+              `${snapshot.partitionCount} Partition(s) · ${totalPublished} Total Messages`,
+            )}
           </span>
         </div>
         <Button
@@ -623,12 +749,14 @@ function KafkaPartitionsScenario({
           className="h-6 gap-1 px-2 text-[11px]"
         >
           <RotateCcw className="h-3 w-3" />
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Partition Count:</span>
+        <span className="text-muted-foreground">
+          {tBi(locale, "Số Partition:", "Partition Count:")}
+        </span>
         {([1, 2, 3, 4] as const).map((count) => (
           <Button
             key={count}
@@ -642,7 +770,9 @@ function KafkaPartitionsScenario({
           </Button>
         ))}
 
-        <span className="ml-2 text-muted-foreground">Keyed Events:</span>
+        <span className="ml-2 text-muted-foreground">
+          {tBi(locale, "Sự kiện theo Key:", "Keyed Events:")}
+        </span>
         {(["order-A", "order-B", "order-C"] as const).map((key) => (
           <Button
             key={key}
@@ -666,7 +796,7 @@ function KafkaPartitionsScenario({
           className="ml-auto h-7 gap-1 px-3 text-[11px]"
         >
           <Layers className="h-3 w-3" />
-          Send Batch (Keyed)
+          {tBi(locale, "Gửi Batch (Theo Key)", "Send Batch (Keyed)")}
         </Button>
       </div>
 
@@ -687,7 +817,7 @@ function KafkaPartitionsScenario({
 
             {partition.recentLogOffsets.length === 0 ? (
               <div className="rounded border border-dashed border-border/70 px-2 py-3 text-center text-[11px] text-muted-foreground">
-                Empty append-only log
+                {tBi(locale, "Log chỉ nối thêm đang trống", "Empty append-only log")}
               </div>
             ) : (
               <div className="space-y-1 font-mono-tabular text-[11px]">
@@ -709,7 +839,11 @@ function KafkaPartitionsScenario({
       {globalTrace.length > 0 && (
         <div className="rounded border border-border bg-background/60 p-2.5 space-y-1.5 text-[11px]">
           <div className="font-semibold text-foreground">
-            Global Publish Arrival Sequence (Interleaves Across Partitions, Strict FIFO Within Each Partition)
+            {tBi(
+              locale,
+              "Thứ tự đến toàn cục khi Publish (Xen kẽ giữa các Partition, FIFO nghiêm ngặt trong từng Partition)",
+              "Global Publish Arrival Sequence (Interleaves Across Partitions, Strict FIFO Within Each Partition)",
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono-tabular">
             {globalTrace.map((item) => (
@@ -728,13 +862,27 @@ function KafkaPartitionsScenario({
         </div>
       )}
 
-      <p className="text-[10px] italic text-muted-foreground">{MESSAGING_MODEL_ASSUMPTIONS_NOTE}</p>
+      <p className="text-[10px] italic text-muted-foreground">
+        {tBi(locale, MESSAGING_MODEL_ASSUMPTIONS_NOTE_VI, MESSAGING_MODEL_ASSUMPTIONS_NOTE)}
+      </p>
 
       <ChallengeBanner
         challengePassed={challengePassed}
-        passedTitle="Partitioned Ordering Challenge Passed"
-        pendingTitle="Challenge: Scale Partitions & Verify Per-Key FIFO Logs"
-        description="Increase Partition Count to 3 or 4 and publish at least 6 keyed messages across multiple partitions (e.g. via Send Batch (Keyed))."
+        passedTitle={tBi(
+          locale,
+          "Đã vượt qua thử thách thứ tự phân vùng",
+          "Partitioned Ordering Challenge Passed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Mở rộng Partition & Kiểm chứng Log FIFO theo Key",
+          "Challenge: Scale Partitions & Verify Per-Key FIFO Logs",
+        )}
+        description={tBi(
+          locale,
+          'Tăng "Số Partition" lên 3 hoặc 4 và phát ít nhất 6 tin nhắn có key qua nhiều partition (ví dụ nhấn "Gửi Batch (Theo Key)").',
+          "Increase Partition Count to 3 or 4 and publish at least 6 keyed messages across multiple partitions (e.g. via Send Batch (Keyed)).",
+        )}
       />
     </div>
   );
@@ -768,6 +916,7 @@ function ConsumerGroupsOffsetsScenario({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const brokerRef = React.useRef<PartitionedTopicBroker | null>(null);
   const simTimeRef = React.useRef<number>(2000);
   const seqRef = React.useRef<number>(0);
@@ -887,18 +1036,37 @@ function ConsumerGroupsOffsetsScenario({
     setSnapshot(fresh.getSnapshot());
   };
 
+  const speedLabel = (spd: "fast" | "slow"): string =>
+    spd === "fast" ? tBi(locale, "Nhanh", "fast") : tBi(locale, "Chậm", "slow");
+
   return (
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">Consumer Group Rebalance & Offset Lag</Badge>
+          <Badge variant="accent">
+            {tBi(
+              locale,
+              "Rebalance Consumer Group & Offset Lag",
+              "Consumer Group Rebalance & Offset Lag",
+            )}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
-            {snapshot.partitionCount} Partitions · {consumerCount} Consumers · Lag {snapshot.totalLag}
+            {tBi(
+              locale,
+              `${snapshot.partitionCount} Partitions · ${consumerCount} Consumers · Lag ${snapshot.totalLag}`,
+              `${snapshot.partitionCount} Partitions · ${consumerCount} Consumers · Lag ${snapshot.totalLag}`,
+            )}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {idleConsumers > 0 && (
-            <Badge variant="warning">{idleConsumers} Idle Consumer(s)</Badge>
+            <Badge variant="warning">
+              {tBi(
+                locale,
+                `${idleConsumers} Consumer rảnh`,
+                `${idleConsumers} Idle Consumer(s)`,
+              )}
+            </Badge>
           )}
           <Button
             type="button"
@@ -908,13 +1076,15 @@ function ConsumerGroupsOffsetsScenario({
             className="h-6 gap-1 px-2 text-[11px]"
           >
             <RotateCcw className="h-3 w-3" />
-            Reset
+            {tBi(locale, "Đặt lại", "Reset")}
           </Button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Partitions:</span>
+        <span className="text-muted-foreground">
+          {tBi(locale, "Số Partition:", "Partitions:")}
+        </span>
         {([2, 3, 4] as const).map((p) => (
           <Button
             key={p}
@@ -928,7 +1098,9 @@ function ConsumerGroupsOffsetsScenario({
           </Button>
         ))}
 
-        <span className="ml-2 text-muted-foreground">Consumers in Group:</span>
+        <span className="ml-2 text-muted-foreground">
+          {tBi(locale, "Consumer trong Group:", "Consumers in Group:")}
+        </span>
         {([1, 2, 3, 4, 5] as const).map((c) => (
           <Button
             key={c}
@@ -942,7 +1114,9 @@ function ConsumerGroupsOffsetsScenario({
           </Button>
         ))}
 
-        <span className="ml-2 text-muted-foreground">Consumer Speed:</span>
+        <span className="ml-2 text-muted-foreground">
+          {tBi(locale, "Tốc độ Consumer:", "Consumer Speed:")}
+        </span>
         {(["fast", "slow"] as const).map((spd) => (
           <Button
             key={spd}
@@ -952,7 +1126,7 @@ function ConsumerGroupsOffsetsScenario({
             onClick={() => setConsumerSpeed(spd)}
             className="h-6 px-2 text-[11px] capitalize"
           >
-            {spd}
+            {speedLabel(spd)}
           </Button>
         ))}
       </div>
@@ -966,7 +1140,7 @@ function ConsumerGroupsOffsetsScenario({
           className="h-7 gap-1 px-2.5 text-[11px]"
         >
           <Inbox className="h-3 w-3" />
-          +6 Msgs (Produce)
+          {tBi(locale, "+6 Tin nhắn (Produce)", "+6 Msgs (Produce)")}
         </Button>
         <Button
           type="button"
@@ -977,7 +1151,11 @@ function ConsumerGroupsOffsetsScenario({
           className="h-7 gap-1 px-2.5 text-[11px]"
         >
           <Play className="h-3 w-3" />
-          Poll Next ({consumerSpeed})
+          {tBi(
+            locale,
+            `Poll tiếp (${speedLabel(consumerSpeed)})`,
+            `Poll Next (${consumerSpeed})`,
+          )}
         </Button>
         <Button
           type="button"
@@ -987,18 +1165,20 @@ function ConsumerGroupsOffsetsScenario({
           onClick={handleDrainAll}
           className="h-7 px-2.5 text-[11px]"
         >
-          Drain All Lag
+          {tBi(locale, "Xả hết Lag", "Drain All Lag")}
         </Button>
 
         <div className="ml-auto flex items-center gap-3 font-mono-tabular text-[11px]">
           <span className="text-muted-foreground">
-            Produced: <strong className="text-foreground">{totalProduced}</strong>
+            {tBi(locale, "Đã phát:", "Produced:")}{" "}
+            <strong className="text-foreground">{totalProduced}</strong>
           </span>
           <span className="text-muted-foreground">
-            Committed: <strong className="text-success">{snapshot.ackCount}</strong>
+            {tBi(locale, "Đã commit:", "Committed:")}{" "}
+            <strong className="text-success">{snapshot.ackCount}</strong>
           </span>
           <span className="text-muted-foreground">
-            Total Lag:{" "}
+            {tBi(locale, "Tổng Lag:", "Total Lag:")}{" "}
             <strong className={snapshot.totalLag > 0 ? "text-warning" : "text-success"}>
               {snapshot.totalLag}
             </strong>
@@ -1024,13 +1204,17 @@ function ConsumerGroupsOffsetsScenario({
               <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold">{cId}</span>
                 <Badge variant={isIdle ? "warning" : "success"}>
-                  {isIdle ? "IDLE" : "ACTIVE"}
+                  {isIdle ? tBi(locale, "RẢNH", "IDLE") : tBi(locale, "HOẠT ĐỘNG", "ACTIVE")}
                 </Badge>
               </div>
               <div className="text-[10px] text-muted-foreground">
                 {isIdle
-                  ? "No partitions (consumers > partitions)"
-                  : `Owns: ${owned.map((p) => `P${p}`).join(", ")}`}
+                  ? tBi(
+                      locale,
+                      "Không có partition (consumers > partitions)",
+                      "No partitions (consumers > partitions)",
+                    )
+                  : `${tBi(locale, "Sở hữu:", "Owns:")} ${owned.map((p) => `P${p}`).join(", ")}`}
               </div>
             </div>
           );
@@ -1043,11 +1227,17 @@ function ConsumerGroupsOffsetsScenario({
           <div key={p.partitionId} className="rounded border border-border bg-background/70 p-2.5 space-y-1">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-foreground">Partition {p.partitionId}</span>
-              <span className="text-[10px] text-accent">{p.ownerConsumerId ?? "unassigned"}</span>
+              <span className="text-[10px] text-accent">
+                {p.ownerConsumerId ?? tBi(locale, "chưa gán", "unassigned")}
+              </span>
             </div>
             <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>Produced: {p.producedOffset}</span>
-              <span>Committed: {p.committedOffset}</span>
+              <span>
+                {tBi(locale, "Đã phát:", "Produced:")} {p.producedOffset}
+              </span>
+              <span>
+                {tBi(locale, "Đã commit:", "Committed:")} {p.committedOffset}
+              </span>
             </div>
             <div className="text-[11px]">
               <span className="text-muted-foreground">Lag: </span>
@@ -1059,13 +1249,27 @@ function ConsumerGroupsOffsetsScenario({
         ))}
       </div>
 
-      <p className="text-[10px] italic text-muted-foreground">{MESSAGING_MODEL_ASSUMPTIONS_NOTE}</p>
+      <p className="text-[10px] italic text-muted-foreground">
+        {tBi(locale, MESSAGING_MODEL_ASSUMPTIONS_NOTE_VI, MESSAGING_MODEL_ASSUMPTIONS_NOTE)}
+      </p>
 
       <ChallengeBanner
         challengePassed={challengePassed}
-        passedTitle="Balanced Consumer Group Challenge Passed"
-        pendingTitle="Challenge: 1:1 Partition Ownership & Zero Consumer Lag"
-        description="Match Consumers in Group to Partition Count (e.g. 3 consumers for 3 partitions, 0 idle), produce at least 6 messages (+6 Msgs), and drain consumer lag to 0."
+        passedTitle={tBi(
+          locale,
+          "Đã vượt qua thử thách cân bằng Consumer Group",
+          "Balanced Consumer Group Challenge Passed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: Sở hữu Partition 1:1 & Offset Lag bằng 0",
+          "Challenge: 1:1 Partition Ownership & Zero Consumer Lag",
+        )}
+        description={tBi(
+          locale,
+          'Điều chỉnh "Consumer trong Group" bằng với số Partition (ví dụ 3 consumer cho 3 partition, 0 rảnh), phát ít nhất 6 tin nhắn (+6 Tin nhắn) và xả lag về 0.',
+          "Match Consumers in Group to Partition Count (e.g. 3 consumers for 3 partitions, 0 idle), produce at least 6 messages (+6 Msgs), and drain consumer lag to 0.",
+        )}
       />
     </div>
   );
@@ -1086,6 +1290,102 @@ function createDeliverySemanticsBroker(mode: DeliverySemanticsMode): Partitioned
   return broker;
 }
 
+type DeliveryEventNote =
+  | { readonly kind: "ready" }
+  | { readonly kind: "mode_changed"; readonly mode: DeliverySemanticsMode }
+  | { readonly kind: "empty_poll"; readonly autoAckId?: string; readonly totalLag: number }
+  | {
+      readonly kind: "redelivered";
+      readonly autoAckId?: string;
+      readonly messageId: string;
+      readonly attempts: number;
+      readonly potentialDuplicate: boolean;
+    }
+  | {
+      readonly kind: "delivered";
+      readonly autoAckId?: string;
+      readonly messageId: string;
+      readonly attempts: number;
+    }
+  | { readonly kind: "acked"; readonly messageId: string; readonly offset: number }
+  | { readonly kind: "crash_lost"; readonly messageId: string }
+  | { readonly kind: "crash_dlq"; readonly messageId: string; readonly attempts: number }
+  | { readonly kind: "crash_requeued"; readonly messageId: string; readonly attempts: number }
+  | { readonly kind: "reset" };
+
+function formatDeliveryEventNote(note: DeliveryEventNote, locale: Locale): string {
+  switch (note.kind) {
+    case "ready":
+      return tBi(
+        locale,
+        'Sẵn sàng. Nhấn "Phát & Giao tin" để gửi một tin nhắn, sau đó chọn "Ack giao nhận" hoặc "Giả lập sập Consumer trước Ack".',
+        "Ready. Produce & deliver a message, then either Ack or Simulate Consumer Crash Before Ack.",
+      );
+    case "mode_changed":
+      return tBi(
+        locale,
+        `Đã chuyển deliverySemantics của broker sang "${note.mode}".`,
+        `Switched broker deliverySemantics to "${note.mode}".`,
+      );
+    case "empty_poll": {
+      const prefix = note.autoAckId
+        ? tBi(locale, `Đã tự động Ack tin trước ${note.autoAckId}. `, `Auto-acked prior ${note.autoAckId}. `)
+        : "";
+      return tBi(
+        locale,
+        `${prefix}Không có tin nhắn khả dụng để poll (totalLag=${note.totalLag}).`,
+        `${prefix}No message available to poll (totalLag=${note.totalLag}).`,
+      );
+    }
+    case "redelivered": {
+      const prefix = note.autoAckId
+        ? tBi(locale, `Đã tự động Ack tin trước ${note.autoAckId}. `, `Auto-acked prior ${note.autoAckId}. `)
+        : "";
+      return tBi(
+        locale,
+        `${prefix}Đã giao lại ${note.messageId} (lần #${note.attempts}, potentialDuplicate=${String(note.potentialDuplicate)}).`,
+        `${prefix}Redelivered ${note.messageId} (attempt #${note.attempts}, potentialDuplicate=${String(note.potentialDuplicate)}).`,
+      );
+    }
+    case "delivered": {
+      const prefix = note.autoAckId
+        ? tBi(locale, `Đã tự động Ack tin trước ${note.autoAckId}. `, `Auto-acked prior ${note.autoAckId}. `)
+        : "";
+      return tBi(
+        locale,
+        `${prefix}Đã giao ${note.messageId} (lần #${note.attempts}) tới worker-1 [in-flight].`,
+        `${prefix}Delivered ${note.messageId} (attempt #${note.attempts}) to worker-1 [in-flight].`,
+      );
+    }
+    case "acked":
+      return tBi(
+        locale,
+        `Đã commit ACK cho ${note.messageId} tại offset ${note.offset}.`,
+        `Committed ACK for ${note.messageId} at offset ${note.offset}.`,
+      );
+    case "crash_lost":
+      return tBi(
+        locale,
+        `Worker sập trước khi xử lý xong ${note.messageId}. Offset đã được commit trước -> tin nhắn BỊ MẤT.`,
+        `Worker crashed before processing ${note.messageId}. Offset was pre-committed -> message LOST.`,
+      );
+    case "crash_dlq":
+      return tBi(
+        locale,
+        `Worker sập ${note.attempts} lần với ${note.messageId} -> đã chuyển sang DLQ!`,
+        `Worker crashed ${note.attempts} times on ${note.messageId} -> routed to DLQ!`,
+      );
+    case "crash_requeued":
+      return tBi(
+        locale,
+        `Worker sập trước ACK với ${note.messageId} (lần ${note.attempts}) -> đã đưa lại vào hàng đợi! Nhấn "Phát & Giao tin" để quan sát giao lại.`,
+        `Worker crashed before ACK on ${note.messageId} (attempt ${note.attempts}) -> re-queued! Click Produce & Deliver to observe redelivery.`,
+      );
+    case "reset":
+      return tBi(locale, "Đã đặt lại broker.", "Broker reset.");
+  }
+}
+
 function DeliverySemanticsScenario({
   challengePassed,
   onChallengePassed,
@@ -1093,6 +1393,7 @@ function DeliverySemanticsScenario({
   readonly challengePassed: boolean;
   readonly onChallengePassed: () => void;
 }): React.JSX.Element {
+  const locale = useLocale();
   const brokerRef = React.useRef<PartitionedTopicBroker | null>(null);
   const simTimeRef = React.useRef<number>(3000);
   const seqRef = React.useRef<number>(0);
@@ -1102,9 +1403,7 @@ function DeliverySemanticsScenario({
   const [snapshot, setSnapshot] = React.useState<TopicBrokerSnapshot>(() =>
     createDeliverySemanticsBroker("at_least_once").getSnapshot(),
   );
-  const [lastEventNote, setLastEventNote] = React.useState<string>(
-    "Ready. Produce & deliver a message, then either Ack or Simulate Consumer Crash Before Ack.",
-  );
+  const [eventNote, setEventNote] = React.useState<DeliveryEventNote>({ kind: "ready" });
   const [hasObservedAtLeastOnceDup, setHasObservedAtLeastOnceDup] =
     React.useState<boolean>(false);
   const [hasCompletedScopedAck, setHasCompletedScopedAck] = React.useState<boolean>(false);
@@ -1143,18 +1442,18 @@ function DeliverySemanticsScenario({
     const fresh = createDeliverySemanticsBroker(nextMode);
     brokerRef.current = fresh;
     setSnapshot(fresh.getSnapshot());
-    setLastEventNote(`Switched broker deliverySemantics to "${nextMode}".`);
+    setEventNote({ kind: "mode_changed", mode: nextMode });
   };
 
   const handleProduceAndDeliver = (): void => {
     const broker = getBroker();
     const currentSnap = broker.getSnapshot();
     const existingInFlight = currentSnap.inFlightMessages[0];
-    let autoAckNote = "";
+    let autoAckId: string | undefined;
 
     if (existingInFlight !== undefined) {
       broker.ack(existingInFlight.messageId);
-      autoAckNote = `Auto-acked prior ${existingInFlight.messageId}. `;
+      autoAckId = existingInFlight.messageId;
     }
 
     const p0 = broker.getSnapshot().partitions[0];
@@ -1174,15 +1473,22 @@ function DeliverySemanticsScenario({
     const nextSnap = syncSnapshot(broker, semanticsMode);
 
     if (polled === null) {
-      setLastEventNote(`${autoAckNote}No message available to poll (totalLag=${nextSnap.totalLag}).`);
+      setEventNote({ kind: "empty_poll", autoAckId, totalLag: nextSnap.totalLag });
     } else if (polled.isRedelivery) {
-      setLastEventNote(
-        `${autoAckNote}Redelivered ${polled.messageId} (attempt #${polled.attempts}, potentialDuplicate=${String(polled.potentialDuplicate)}).`,
-      );
+      setEventNote({
+        kind: "redelivered",
+        autoAckId,
+        messageId: polled.messageId,
+        attempts: polled.attempts,
+        potentialDuplicate: polled.potentialDuplicate,
+      });
     } else {
-      setLastEventNote(
-        `${autoAckNote}Delivered ${polled.messageId} (attempt #${polled.attempts}) to worker-1 [in-flight].`,
-      );
+      setEventNote({
+        kind: "delivered",
+        autoAckId,
+        messageId: polled.messageId,
+        attempts: polled.attempts,
+      });
     }
   };
 
@@ -1195,7 +1501,7 @@ function DeliverySemanticsScenario({
     const res = broker.ack(inFlight.messageId);
     syncSnapshot(broker, semanticsMode);
     if (res.acked) {
-      setLastEventNote(`Committed ACK for ${inFlight.messageId} at offset ${res.offset ?? 0}.`);
+      setEventNote({ kind: "acked", messageId: inFlight.messageId, offset: res.offset ?? 0 });
     }
   };
 
@@ -1209,17 +1515,19 @@ function DeliverySemanticsScenario({
     const nack = broker.nackOrTimeout(inFlight.messageId, simTimeRef.current);
     syncSnapshot(broker, semanticsMode);
     if (nack.status === "lost") {
-      setLastEventNote(
-        `Worker crashed before processing ${inFlight.messageId}. Offset was pre-committed -> message LOST.`,
-      );
+      setEventNote({ kind: "crash_lost", messageId: inFlight.messageId });
     } else if (nack.status === "dlq") {
-      setLastEventNote(
-        `Worker crashed ${nack.attempts ?? 3} times on ${inFlight.messageId} -> routed to DLQ!`,
-      );
+      setEventNote({
+        kind: "crash_dlq",
+        messageId: inFlight.messageId,
+        attempts: nack.attempts ?? 3,
+      });
     } else {
-      setLastEventNote(
-        `Worker crashed before ACK on ${inFlight.messageId} (attempt ${nack.attempts ?? 1}) -> re-queued! Click Produce & Deliver to observe redelivery.`,
-      );
+      setEventNote({
+        kind: "crash_requeued",
+        messageId: inFlight.messageId,
+        attempts: nack.attempts ?? 1,
+      });
     }
   };
 
@@ -1231,7 +1539,7 @@ function DeliverySemanticsScenario({
     setSnapshot(fresh.getSnapshot());
     setHasObservedAtLeastOnceDup(false);
     setHasCompletedScopedAck(false);
-    setLastEventNote("Broker reset.");
+    setEventNote({ kind: "reset" });
   };
 
   const inFlight = snapshot.inFlightMessages[0];
@@ -1240,7 +1548,13 @@ function DeliverySemanticsScenario({
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">Delivery Semantics & Crash Recovery</Badge>
+          <Badge variant="accent">
+            {tBi(
+              locale,
+              "Ngữ nghĩa giao nhận & Khôi phục sau sập",
+              "Delivery Semantics & Crash Recovery",
+            )}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
             maxDeliveryAttempts = {snapshot.maxDeliveryAttempts}
           </span>
@@ -1253,12 +1567,14 @@ function DeliverySemanticsScenario({
           className="h-6 gap-1 px-2 text-[11px]"
         >
           <RotateCcw className="h-3 w-3" />
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Delivery Semantics:</span>
+        <span className="text-muted-foreground">
+          {tBi(locale, "Ngữ nghĩa giao nhận:", "Delivery Semantics:")}
+        </span>
         {(["at_most_once", "at_least_once", "effectively_once_scoped"] as const).map((mode) => (
           <Button
             key={mode}
@@ -1272,7 +1588,7 @@ function DeliverySemanticsScenario({
               ? "At-Most-Once"
               : mode === "at_least_once"
                 ? "At-Least-Once"
-                : "Effectively-Once (Scoped)"}
+                : tBi(locale, "Effectively-Once (Phạm vi hẹp)", "Effectively-Once (Scoped)")}
           </Button>
         ))}
       </div>
@@ -1286,7 +1602,7 @@ function DeliverySemanticsScenario({
           className="h-7 gap-1 px-3 text-[11px]"
         >
           <Play className="h-3 w-3" />
-          Produce & Deliver
+          {tBi(locale, "Phát & Giao tin", "Produce & Deliver")}
         </Button>
         <Button
           type="button"
@@ -1297,7 +1613,7 @@ function DeliverySemanticsScenario({
           className="h-7 gap-1 px-2.5 text-[11px]"
         >
           <CopyCheck className="h-3 w-3" />
-          Ack Delivery
+          {tBi(locale, "Ack giao nhận", "Ack Delivery")}
         </Button>
         <Button
           type="button"
@@ -1308,17 +1624,25 @@ function DeliverySemanticsScenario({
           className="h-7 gap-1 px-2.5 text-[11px]"
         >
           <Skull className="h-3 w-3" />
-          Simulate Consumer Crash Before Ack
+          {tBi(
+            locale,
+            "Giả lập sập Consumer trước Ack",
+            "Simulate Consumer Crash Before Ack",
+          )}
         </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono-tabular">
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">ackCount</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "ackCount (Đã Ack)", "ackCount")}
+          </div>
           <div className="text-sm font-semibold text-success">{snapshot.ackCount}</div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">duplicateDeliveries</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "duplicateDeliveries (Giao trùng)", "duplicateDeliveries")}
+          </div>
           <div
             className={cn(
               "text-sm font-semibold",
@@ -1329,7 +1653,9 @@ function DeliverySemanticsScenario({
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">lostMessages</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "lostMessages (Bị mất)", "lostMessages")}
+          </div>
           <div
             className={cn(
               "text-sm font-semibold",
@@ -1340,7 +1666,9 @@ function DeliverySemanticsScenario({
           </div>
         </div>
         <div className="rounded border border-border bg-background/70 p-2.5">
-          <div className="text-[10px] text-muted-foreground">dlqMessages</div>
+          <div className="text-[10px] text-muted-foreground">
+            {tBi(locale, "dlqMessages (Vào DLQ)", "dlqMessages")}
+          </div>
           <div
             className={cn(
               "text-sm font-semibold",
@@ -1354,14 +1682,20 @@ function DeliverySemanticsScenario({
 
       <div className="rounded border border-border bg-background/70 p-3 space-y-1.5 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-foreground">Execution Trace</span>
+          <span className="font-semibold text-foreground">
+            {tBi(locale, "Nhật ký thực thi", "Execution Trace")}
+          </span>
           <Badge variant={inFlight !== undefined ? "warning" : "muted"} className="font-mono-tabular">
             {inFlight !== undefined
-              ? `In-Flight: ${inFlight.messageId} (attempt ${inFlight.attempts})`
-              : "No In-Flight Message"}
+              ? tBi(
+                  locale,
+                  `Đang xử lý: ${inFlight.messageId} (lần ${inFlight.attempts})`,
+                  `In-Flight: ${inFlight.messageId} (attempt ${inFlight.attempts})`,
+                )
+              : tBi(locale, "Không có tin In-Flight", "No In-Flight Message")}
           </Badge>
         </div>
-        <p className="text-muted-foreground">{lastEventNote}</p>
+        <p className="text-muted-foreground">{formatDeliveryEventNote(eventNote, locale)}</p>
         {snapshot.dlqMessages.length > 0 && (
           <div className="mt-2 rounded border border-danger/35 bg-danger-muted/10 p-2 font-mono-tabular text-[11px] text-danger">
             DLQ ({snapshot.dlqMessages.length}):{" "}
@@ -1375,30 +1709,51 @@ function DeliverySemanticsScenario({
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div className="space-y-0.5">
             <div className="font-semibold">
-              Scope Boundary Warning: Effectively-Once Is NOT Global Across External APIs
+              {tBi(
+                locale,
+                "Cảnh báo ranh giới phạm vi: Effectively-Once KHÔNG mang tính toàn cục qua API ngoài",
+                "Scope Boundary Warning: Effectively-Once Is NOT Global Across External APIs",
+              )}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              &quot;effectively_once_scoped&quot; guarantees deduplicated sequences and atomic
-              offset + state commits strictly inside the broker + transactional state-store
-              boundary. Arbitrary external HTTP webhooks, emails, or third-party payment APIs still
-              require consumer-side idempotency keys.
+              {tBi(
+                locale,
+                '"effectively_once_scoped" chỉ đảm bảo khử trùng chuỗi và commit offset + trạng thái nguyên tử bên trong ranh giới broker + transactional state-store. Mọi HTTP webhook, email hay API thanh toán bên thứ ba vẫn cần idempotency key ở phía consumer.',
+                '"effectively_once_scoped" guarantees deduplicated sequences and atomic offset + state commits strictly inside the broker + transactional state-store boundary. Arbitrary external HTTP webhooks, emails, or third-party payment APIs still require consumer-side idempotency keys.',
+              )}
             </p>
           </div>
         </div>
       )}
 
       <div className="rounded border border-border bg-background/60 p-2.5 text-[10px] italic text-muted-foreground">
-        {MESSAGING_MODEL_ASSUMPTIONS_NOTE}
+        {tBi(locale, MESSAGING_MODEL_ASSUMPTIONS_NOTE_VI, MESSAGING_MODEL_ASSUMPTIONS_NOTE)}
       </div>
 
       <ChallengeBanner
         challengePassed={challengePassed}
-        passedTitle="Delivery Semantics Challenge Passed"
-        pendingTitle="Challenge: Compare At-Least-Once Duplicates vs Scoped Effectively-Once"
+        passedTitle={tBi(
+          locale,
+          "Đã vượt qua thử thách ngữ nghĩa giao nhận",
+          "Delivery Semantics Challenge Passed",
+        )}
+        pendingTitle={tBi(
+          locale,
+          "Thử thách: So sánh giao trùng At-Least-Once với Effectively-Once phạm vi hẹp",
+          "Challenge: Compare At-Least-Once Duplicates vs Scoped Effectively-Once",
+        )}
         description={
           hasObservedAtLeastOnceDup
-            ? 'Step 1 complete (at_least_once duplicate observed). Now switch to "Effectively-Once (Scoped)", inspect the scope warning, and complete an acked delivery.'
-            : '1) In "At-Least-Once", click Produce & Deliver -> Simulate Consumer Crash Before Ack -> Produce & Deliver to observe duplicateDeliveries >= 1. 2) Switch to "Effectively-Once (Scoped)" and complete an acked delivery.'
+            ? tBi(
+                locale,
+                'Đã hoàn thành Bước 1 (đã quan sát tin trùng ở at_least_once). Giờ hãy chuyển sang "Effectively-Once (Phạm vi hẹp)", xem cảnh báo phạm vi và hoàn tất một lượt giao có Ack.',
+                'Step 1 complete (at_least_once duplicate observed). Now switch to "Effectively-Once (Scoped)", inspect the scope warning, and complete an acked delivery.',
+              )
+            : tBi(
+                locale,
+                '1) Ở "At-Least-Once", nhấn Phát & Giao tin -> Giả lập sập Consumer trước Ack -> Phát & Giao tin để thấy duplicateDeliveries >= 1. 2) Chuyển sang "Effectively-Once (Phạm vi hẹp)" và hoàn tất một lượt Ack.',
+                '1) In "At-Least-Once", click Produce & Deliver -> Simulate Consumer Crash Before Ack -> Produce & Deliver to observe duplicateDeliveries >= 1. 2) Switch to "Effectively-Once (Scoped)" and complete an acked delivery.',
+              )
         }
       />
     </div>
@@ -1414,6 +1769,7 @@ export function MessagingStreamingVisualizer({
   challengePassed,
   onChallengePassed,
 }: MessagingStreamingVisualizerProps): React.JSX.Element {
+  const locale = useLocale();
   switch (scenarioKey) {
     case "publish-subscribe":
       return (
@@ -1453,7 +1809,11 @@ export function MessagingStreamingVisualizer({
     default:
       return (
         <div className="rounded-md border border-border bg-surface p-4 text-xs text-muted-foreground">
-          No messaging visualizer scenario registered for{" "}
+          {tBi(
+            locale,
+            "Không có kịch bản trực quan nhắn tin nào được đăng ký cho",
+            "No messaging visualizer scenario registered for",
+          )}{" "}
           <span className="font-mono-tabular text-foreground">{scenarioKey}</span>.
         </div>
       );

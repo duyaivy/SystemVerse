@@ -31,16 +31,16 @@ test.describe("Phase 04 Live DES + 3D Lab Workspace", () => {
     const response = await page.goto("/labs/load-balancer-tail-latency");
     expect(response?.status()).toBe(200);
 
-    // 1. Configure routing algorithm = least_connections and 900 (Overload) traffic preset
-    const strategySelect = page.getByLabel("Load Balancing Algorithm");
+    // 1. Configure routing algorithm = least_connections and 900 (Quá tải) traffic preset
+    const strategySelect = page.getByLabel("Thuật toán cân bằng tải");
     await strategySelect.selectOption("least_connections");
     await expect(strategySelect).toHaveValue("least_connections");
 
-    await page.getByRole("button", { name: "900 (Overload)" }).click();
+    await page.getByRole("button", { name: "900 (Quá tải)" }).click();
     await expect(page.getByText("900 RPS")).toBeVisible();
 
     // 2. Run simulation and verify live telemetry (In RPS, OK / Total, p95) updates with non-zero counts
-    await page.getByRole("button", { name: "Play simulation" }).click();
+    await page.getByRole("button", { name: "Chạy mô phỏng" }).click();
 
     const inRpsValue = page
       .getByText("In RPS", { exact: true })
@@ -59,7 +59,7 @@ test.describe("Phase 04 Live DES + 3D Lab Workspace", () => {
     await expect(inRpsValue).toHaveText(/^[1-9]\d*\.\d$/);
     await expect(p95Value).toHaveText(/^(?:[1-9]\d*\.\d|0\.[1-9])ms$/);
 
-    await page.getByRole("button", { name: "Pause simulation" }).click();
+    await page.getByRole("button", { name: "Tạm dừng mô phỏng" }).click();
 
     // 3. Toggle api-1 UP -> OFF -> UP
     const api1UpButton = page.getByRole("button", { name: "api-1: UP" });
@@ -72,30 +72,30 @@ test.describe("Phase 04 Live DES + 3D Lab Workspace", () => {
 
     await expect(page.getByRole("button", { name: "api-1: UP" })).toBeVisible();
 
-    // 4. Open Requests tab and verify Request Lifecycle Trace renders simulated entries
-    await page.getByRole("tab", { name: /Requests/i }).click();
+    // 4. Open Requests tab (Yêu cầu) and verify Request Lifecycle Trace renders simulated entries
+    await page.getByRole("tab", { name: /Yêu cầu/i }).click();
     await expect(
-      page.getByRole("heading", { name: "Request Lifecycle Trace" }),
+      page.getByRole("heading", { name: "Nhật ký vòng đời Request" }),
     ).toBeVisible();
 
-    const requestsPanel = page.getByRole("tabpanel", { name: /Requests/i });
+    const requestsPanel = page.getByRole("tabpanel", { name: /Yêu cầu/i });
     await expect(requestsPanel).toContainText(
       /REQUEST_(CREATED|ROUTED|QUEUED|STARTED|SUCCEEDED|FAILED|REJECTED)/,
     );
 
-    // 5. Switch viewport modes: Text -> 2D -> back to 3D (if WebGL enabled) or safe 2D fallback
+    // 5. Switch viewport modes: Text (Văn bản) -> 2D -> back to 3D (if WebGL enabled) or safe 2D fallback
     const viewportModeGroup = page.getByRole("group", {
-      name: "Viewport Display Mode",
+      name: "Chế độ hiển thị khung nhìn",
     });
 
-    await viewportModeGroup.getByRole("button", { name: "Text" }).click();
+    await viewportModeGroup.getByRole("button", { name: "Văn bản" }).click();
     await expect(
-      page.getByText("Structured Topology State (Non-WebGL Accessible View)"),
+      page.getByText("Trạng thái Topology có cấu trúc (Chế độ không cần WebGL)"),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Network Links & In-Flight Traffic" }),
+      page.getByRole("heading", { name: "Liên kết mạng & Lưu lượng đang truyền" }),
     ).toBeVisible();
-    const textInspector = page.getByLabel("Textual Topology Inspector View");
+    const textInspector = page.getByLabel("Chế độ kiểm tra Topology dạng văn bản");
     await expect(textInspector).toContainText("Traffic Generator");
     await expect(textInspector).toContainText("L7 Load Balancer");
     await expect(textInspector).toContainText("API Node A");
@@ -104,17 +104,17 @@ test.describe("Phase 04 Live DES + 3D Lab Workspace", () => {
 
     await viewportModeGroup.getByRole("button", { name: "2D" }).click();
     await expect(
-      page.getByLabel("Interactive Topology 2D Schematic"),
+      page.getByLabel("Sơ đồ cấu trúc mạng 2D tương tác"),
     ).toBeVisible();
 
     const mode3dButton = viewportModeGroup.getByRole("button", { name: "3D" });
     if (await mode3dButton.isEnabled()) {
       await mode3dButton.click();
       await expect(
-        page.getByLabel("Interactive Topology 2D Schematic"),
+        page.getByLabel("Sơ đồ cấu trúc mạng 2D tương tác"),
       ).toBeHidden();
     } else {
-      await expect(page.getByText("WebGL Fallback")).toBeVisible();
+      await expect(page.getByText("Dự phòng WebGL")).toBeVisible();
     }
 
     expect(pageErrors).toEqual([]);

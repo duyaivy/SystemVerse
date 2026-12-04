@@ -3,6 +3,8 @@
 import * as React from "react";
 import { CheckCircle2, XCircle, RotateCcw, HelpCircle } from "lucide-react";
 import type { QuizQuestion } from "@/content/schemas/lesson";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,6 +24,7 @@ export function InteractiveQuizCard({
   onSelectAnswer,
   onSubmitQuiz,
 }: InteractiveQuizCardProps): React.JSX.Element {
+  const locale = useLocale();
   const [showExplanations, setShowExplanations] = React.useState<boolean>(
     submittedScore !== null,
   );
@@ -48,7 +51,11 @@ export function InteractiveQuizCard({
         <div className="flex items-center gap-2 text-xs">
           <HelpCircle className="h-4 w-4 text-accent" aria-hidden="true" />
           <span className="font-semibold text-foreground">
-            Knowledge Check ({questions.length} Questions)
+            {tBi(
+              locale,
+              `Kiểm tra kiến thức (${questions.length} câu hỏi)`,
+              `Knowledge Check (${questions.length} Questions)`,
+            )}
           </span>
         </div>
 
@@ -59,7 +66,11 @@ export function InteractiveQuizCard({
                 submittedScore >= Math.ceil(questions.length * 0.6) ? "success" : "warning"
               }
             >
-              Best Score: {submittedScore} / {questions.length}
+              {tBi(
+                locale,
+                `Điểm cao nhất: ${submittedScore} / ${questions.length}`,
+                `Best Score: ${submittedScore} / ${questions.length}`,
+              )}
             </Badge>
           )}
           <Button
@@ -70,7 +81,9 @@ export function InteractiveQuizCard({
             onClick={handleSubmit}
             className="h-7 px-3 text-xs"
           >
-            {showExplanations ? "Re-Score Answers" : "Check All Answers"}
+            {showExplanations
+              ? tBi(locale, "Chấm lại đáp án", "Re-Score Answers")
+              : tBi(locale, "Kiểm tra tất cả đáp án", "Check All Answers")}
           </Button>
           {showExplanations && (
             <Button
@@ -81,7 +94,7 @@ export function InteractiveQuizCard({
               className="h-7 gap-1 px-2 text-xs"
             >
               <RotateCcw className="h-3 w-3" />
-              Hide Key
+              {tBi(locale, "Ẩn đáp án", "Hide Key")}
             </Button>
           )}
         </div>
@@ -99,7 +112,9 @@ export function InteractiveQuizCard({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs font-medium text-foreground leading-relaxed">
-                  <span className="font-mono-tabular text-accent mr-1.5">Q{qIdx + 1}.</span>
+                  <span className="font-mono-tabular text-accent mr-1.5">
+                    {tBi(locale, `Câu ${qIdx + 1}.`, `Q${qIdx + 1}.`)}
+                  </span>
                   {q.question}
                 </div>
                 <Badge variant="muted" className="shrink-0 text-[10px]">
@@ -150,14 +165,20 @@ export function InteractiveQuizCard({
                   )}
                 >
                   <div className="font-semibold text-foreground">
-                    {isCorrect ? "Correct!" : "Explanation:"}
+                    {isCorrect
+                      ? tBi(locale, "Chính xác!", "Correct!")
+                      : tBi(locale, "Giải thích:", "Explanation:")}
                   </div>
                   <p className="text-muted-foreground leading-relaxed">{q.explanation}</p>
                   {chosen && !isCorrect && (
                     <p className="text-[11px] text-warning leading-relaxed">
-                      Why selected option falls short:{" "}
+                      {tBi(locale, "Vì sao đáp án này sai:", "Why selected option falls short:")}{" "}
                       {q.options.find((o) => o.id === chosen)?.whyWrong ??
-                        "Review the mechanism described above."}
+                        tBi(
+                          locale,
+                          "Xem lại cơ chế được mô tả ở trên.",
+                          "Review the mechanism described above.",
+                        )}
                     </p>
                   )}
                 </div>

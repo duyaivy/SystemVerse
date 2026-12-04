@@ -1,4 +1,7 @@
 import { GlossaryTermSchema, type GlossaryTerm } from "@/content/schemas/lesson";
+import { GLOSSARY_VI_OVERLAYS } from "@/content/learning/vi/glossary";
+import { applyGlossaryViOverlay } from "@/content/learning/vi/types";
+import type { Locale } from "@/lib/i18n";
 
 const RAW_GLOSSARY_TERMS: readonly GlossaryTerm[] = [
   {
@@ -775,12 +778,26 @@ export const GLOSSARY: ReadonlyArray<GlossaryTerm> = RAW_GLOSSARY_TERMS.map((ter
   GlossaryTermSchema.parse(term),
 );
 
+export const GLOSSARY_VI: ReadonlyArray<GlossaryTerm> = GLOSSARY.map((term) =>
+  GlossaryTermSchema.parse(
+    applyGlossaryViOverlay(term, GLOSSARY_VI_OVERLAYS[term.id]),
+  ),
+);
+
 export const GLOSSARY_MAP: ReadonlyMap<string, GlossaryTerm> = new Map(
   GLOSSARY.map((term) => [term.id, term]),
 );
 
-export function getGlossaryTermsByIds(ids: ReadonlyArray<string>): readonly GlossaryTerm[] {
+export const GLOSSARY_MAP_VI: ReadonlyMap<string, GlossaryTerm> = new Map(
+  GLOSSARY_VI.map((term) => [term.id, term]),
+);
+
+export function getGlossaryTermsByIds(
+  ids: ReadonlyArray<string>,
+  locale: Locale = "en",
+): readonly GlossaryTerm[] {
+  const map = locale === "vi" ? GLOSSARY_MAP_VI : GLOSSARY_MAP;
   return ids
-    .map((id) => GLOSSARY_MAP.get(id))
+    .map((id) => map.get(id))
     .filter((t): t is GlossaryTerm => t !== undefined);
 }

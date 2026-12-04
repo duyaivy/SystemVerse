@@ -19,7 +19,9 @@ import type { SimulationSnapshot } from "@/engine/types";
 import { TopologyCanvasPreview } from "@/components/lab/TopologyCanvasPreview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { tBi } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/stores/localeStore";
 import { PacketVisualPool } from "./lib/packetPool";
 import {
   adaptSnapshotToScene,
@@ -37,6 +39,24 @@ import type {
   ViewportMode,
 } from "./types";
 
+function ViewportLoadingIndicator(): React.JSX.Element {
+  const locale = useLocale();
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-background text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 font-mono-tabular">
+        <Box className="h-4 w-4 animate-pulse text-accent" aria-hidden="true" />
+        <span>
+          {tBi(
+            locale,
+            "Đang khởi tạo khung nhìn hạ tầng 3D...",
+            "Initializing 3D Infrastructure Viewport...",
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 const LazyInfrastructureSceneCanvas = dynamic(
   () =>
     import("./InfrastructureSceneCanvas").then(
@@ -44,14 +64,7 @@ const LazyInfrastructureSceneCanvas = dynamic(
     ),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-background text-xs text-muted-foreground">
-        <div className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 font-mono-tabular">
-          <Box className="h-4 w-4 animate-pulse text-accent" aria-hidden="true" />
-          <span>Initializing 3D Infrastructure Viewport...</span>
-        </div>
-      </div>
-    ),
+    loading: () => <ViewportLoadingIndicator />,
   },
 );
 
@@ -129,6 +142,7 @@ export function SceneViewportShell({
   onReducedMotionChange,
   className,
 }: SceneViewportShellProps): React.JSX.Element {
+  const locale = useLocale();
   const [mounted, setMounted] = React.useState(false);
   const [webglAvailable, setWebglAvailable] = React.useState(true);
   const [webglFailed, setWebglFailed] = React.useState(false);
@@ -262,7 +276,11 @@ export function SceneViewportShell({
       {/* Top Viewport Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/90 px-3 py-1.5 text-[11px]">
         {/* View Mode Switcher */}
-        <div className="flex items-center gap-1" role="group" aria-label="Viewport Display Mode">
+        <div
+          className="flex items-center gap-1"
+          role="group"
+          aria-label={tBi(locale, "Chế độ hiển thị khung nhìn", "Viewport Display Mode")}
+        >
           <Button
             type="button"
             size="sm"
@@ -272,8 +290,12 @@ export function SceneViewportShell({
             className="h-6 px-2 text-[11px]"
             title={
               !webglAvailable || webglFailed
-                ? "WebGL unavailable — using 2D/Text fallback"
-                : "3D Isometric View"
+                ? tBi(
+                    locale,
+                    "WebGL không khả dụng — đang dùng chế độ dự phòng 2D/Văn bản",
+                    "WebGL unavailable — using 2D/Text fallback",
+                  )
+                : tBi(locale, "Góc nhìn 3D Isometric", "3D Isometric View")
             }
           >
             <Box className="mr-1 h-3 w-3" aria-hidden="true" />
@@ -297,13 +319,13 @@ export function SceneViewportShell({
             className="h-6 px-2 text-[11px]"
           >
             <ListTree className="mr-1 h-3 w-3" aria-hidden="true" />
-            <span>Text</span>
+            <span>{tBi(locale, "Văn bản", "Text")}</span>
           </Button>
 
           {(!webglAvailable || webglFailed) && (
             <Badge variant="warning" className="ml-1 gap-1 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
-              <span>WebGL Fallback</span>
+              <span>{tBi(locale, "Dự phòng WebGL", "WebGL Fallback")}</span>
             </Badge>
           )}
         </div>
@@ -318,10 +340,10 @@ export function SceneViewportShell({
                 variant={cameraPreset === "isometric" ? "secondary" : "ghost"}
                 onClick={() => onCameraPresetChange("isometric")}
                 className="h-6 px-2 text-[11px]"
-                title="Isometric View (Key 1)"
+                title={tBi(locale, "Góc nhìn Isometric (Phím 1)", "Isometric View (Key 1)")}
               >
                 <Compass className="mr-1 h-3 w-3" aria-hidden="true" />
-                <span>Iso</span>
+                <span>{tBi(locale, "Mặc định", "Isometric")}</span>
               </Button>
               <Button
                 type="button"
@@ -329,10 +351,10 @@ export function SceneViewportShell({
                 variant={cameraPreset === "top_down" ? "secondary" : "ghost"}
                 onClick={() => onCameraPresetChange("top_down")}
                 className="h-6 px-2 text-[11px]"
-                title="Top-Down View (Key 2)"
+                title={tBi(locale, "Góc nhìn từ trên xuống (Phím 2)", "Top-Down View (Key 2)")}
               >
                 <Eye className="mr-1 h-3 w-3" aria-hidden="true" />
-                <span>Top</span>
+                <span>{tBi(locale, "Từ trên", "Top-Down")}</span>
               </Button>
               <Button
                 type="button"
@@ -340,10 +362,10 @@ export function SceneViewportShell({
                 variant={cameraPreset === "fit" ? "secondary" : "ghost"}
                 onClick={() => onCameraPresetChange("fit")}
                 className="h-6 px-2 text-[11px]"
-                title="Fit To Scene (Key F)"
+                title={tBi(locale, "Tập trung toàn cảnh (Phím F)", "Fit To Scene (Key F)")}
               >
                 <Maximize2 className="mr-1 h-3 w-3" aria-hidden="true" />
-                <span>Fit</span>
+                <span>{tBi(locale, "Tập trung", "Focus")}</span>
               </Button>
               <Button
                 type="button"
@@ -351,7 +373,8 @@ export function SceneViewportShell({
                 variant="ghost"
                 onClick={onResetCamera}
                 className="h-6 px-2 text-[11px]"
-                title="Reset Camera (Key R)"
+                aria-label={tBi(locale, "Đặt lại góc nhìn", "Reset Camera")}
+                title={tBi(locale, "Đặt lại góc nhìn (Phím R)", "Reset Camera (Key R)")}
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
               </Button>
@@ -360,16 +383,18 @@ export function SceneViewportShell({
 
           <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
             <Sparkles className="h-3 w-3 text-accent" aria-hidden="true" />
-            <span className="sr-only">Graphics Quality</span>
+            <span className="sr-only">
+              {tBi(locale, "Chất lượng đồ họa", "Graphics Quality")}
+            </span>
             <select
-              aria-label="Graphics Quality"
+              aria-label={tBi(locale, "Chất lượng đồ họa", "Graphics Quality")}
               value={quality}
               onChange={(e) => onQualityChange(e.target.value as GraphicsQuality)}
               className="h-6 rounded border border-border bg-surface-elevated px-1.5 text-[10px] text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <option value="low">Low</option>
-              <option value="balanced">Balanced</option>
-              <option value="high">High</option>
+              <option value="low">{tBi(locale, "Thấp", "Low")}</option>
+              <option value="balanced">{tBi(locale, "Cân bằng", "Balanced")}</option>
+              <option value="high">{tBi(locale, "Cao", "High")}</option>
             </select>
           </label>
 
@@ -380,10 +405,18 @@ export function SceneViewportShell({
             onClick={() => onReducedMotionChange(!reducedMotion)}
             className="h-6 px-2 text-[10px]"
             aria-pressed={reducedMotion}
-            title="Toggle reduced-motion mode"
+            title={tBi(
+              locale,
+              "Bật/tắt chế độ giảm chuyển động",
+              "Toggle reduced-motion mode",
+            )}
           >
             <Focus className="mr-1 h-3 w-3" aria-hidden="true" />
-            <span>{reducedMotion ? "Motion: Reduced" : "Motion: Full"}</span>
+            <span>
+              {reducedMotion
+                ? tBi(locale, "Chuyển động: Giảm", "Motion: Reduced")
+                : tBi(locale, "Chuyển động: Đầy đủ", "Motion: Full")}
+            </span>
           </Button>
         </div>
       </div>
@@ -448,8 +481,13 @@ export function SceneViewportShell({
               <span>{hoveredNode.label}</span>
             </div>
             <div className="mt-1 flex items-center gap-3 font-mono-tabular text-[10px] text-muted-foreground">
-              <span>Util: {Math.round(hoveredNode.utilization * 100)}%</span>
-              <span>Queue: {hoveredNode.queueDepth}/{hoveredNode.maxQueueDepth}</span>
+              <span>
+                {tBi(locale, "Tải", "Util")}: {Math.round(hoveredNode.utilization * 100)}%
+              </span>
+              <span>
+                {tBi(locale, "Hàng đợi", "Queue")}: {hoveredNode.queueDepth}/
+                {hoveredNode.maxQueueDepth}
+              </span>
               <span>OK: {hoveredNode.processedCount}</span>
             </div>
           </div>
@@ -458,14 +496,22 @@ export function SceneViewportShell({
         {/* Packet Sampling Transparency Notice */}
         {packetFrame.isSampled && (
           <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded border border-border bg-surface/90 px-2 py-1 font-mono-tabular text-[10px] text-muted-foreground">
-            Visual packets sampled ({packetFrame.renderedCount}/{packetFrame.totalActiveInEngine} rendered, stride {packetFrame.samplingStride}x) · Telemetry exact
+            {tBi(
+              locale,
+              `Đang lấy mẫu gói tin trực quan (${packetFrame.renderedCount}/${packetFrame.totalActiveInEngine} hiển thị, bước ${packetFrame.samplingStride}x) · Telemetry chính xác`,
+              `Visual packets sampled (${packetFrame.renderedCount}/${packetFrame.totalActiveInEngine} rendered, stride ${packetFrame.samplingStride}x) · Telemetry exact`,
+            )}
           </div>
         )}
       </div>
 
       {/* Bottom Accessible Node Strip + Semantic State Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Topology Nodes">
+        <div
+          className="flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label={tBi(locale, "Các node Topology", "Topology Nodes")}
+        >
           {adaptedScene.nodes.map((node) => {
             const token = getNodeVisualToken(node.visualState);
             return (
@@ -500,10 +546,10 @@ export function SceneViewportShell({
 
         {/* Non-Color-Only Semantic Legend */}
         <div className="hidden items-center gap-2.5 font-mono-tabular text-[10px] text-muted-foreground xl:flex">
-          <span className="text-success">✓ Healthy</span>
-          <span className="text-warning">▲ Overloaded</span>
-          <span className="text-danger">✕ Offline</span>
-          <span className="text-accent">↻ Recovering</span>
+          <span className="text-success">✓ {tBi(locale, "Khỏe mạnh", "Healthy")}</span>
+          <span className="text-warning">▲ {tBi(locale, "Quá tải", "Overloaded")}</span>
+          <span className="text-danger">✕ {tBi(locale, "Ngoại tuyến", "Offline")}</span>
+          <span className="text-accent">↻ {tBi(locale, "Đang phục hồi", "Recovering")}</span>
         </div>
       </div>
     </div>

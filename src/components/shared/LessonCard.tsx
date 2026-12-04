@@ -1,9 +1,14 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { Clock, ArrowRight } from "lucide-react";
 import type { LessonFixture } from "@/content/fixtures/curriculum";
+import { getLessons } from "@/content/fixtures/curriculumVi";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface LessonCardProps {
@@ -12,9 +17,18 @@ export interface LessonCardProps {
 }
 
 export function LessonCard({ lesson, className }: LessonCardProps): React.JSX.Element {
+  const locale = useLocale();
+  const localizedLesson = React.useMemo(
+    () =>
+      getLessons(locale).find(
+        (l) => l.slug === lesson.slug && l.trackSlug === lesson.trackSlug,
+      ) ?? lesson,
+    [lesson, locale],
+  );
+
   return (
     <Link
-      href={`/learn/${lesson.trackSlug}/${lesson.slug}`}
+      href={`/learn/${localizedLesson.trackSlug}/${localizedLesson.slug}`}
       className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
     >
       <Card
@@ -25,26 +39,29 @@ export function LessonCard({ lesson, className }: LessonCardProps): React.JSX.El
       >
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <DifficultyBadge difficulty={lesson.difficulty} />
+            <DifficultyBadge difficulty={localizedLesson.difficulty} />
             <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-mono-tabular">
               <Clock className="h-3 w-3" aria-hidden="true" />
-              <span>{lesson.estimatedMinutes}m</span>
+              <span>
+                {localizedLesson.estimatedMinutes}
+                {tBi(locale, " phút", "m")}
+              </span>
             </div>
           </div>
 
           <h3 className="text-sm font-semibold tracking-tight text-foreground group-hover:text-accent transition-colors line-clamp-1">
-            {lesson.title}
+            {localizedLesson.title}
           </h3>
 
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-            {lesson.summary}
+            {localizedLesson.summary}
           </p>
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-border text-[11px] text-muted-foreground">
-          <span className="font-mono-tabular font-medium">Lab: {lesson.labSlug}</span>
+          <span className="font-mono-tabular font-medium">Lab: {localizedLesson.labSlug}</span>
           <span className="flex items-center gap-1 font-medium text-foreground group-hover:text-accent transition-colors">
-            Start Lesson
+            {tBi(locale, "Mở bài", "Start Lesson")}
             <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
         </div>

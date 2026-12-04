@@ -12,7 +12,9 @@ import {
 import type { SceneEdgeViewModel, SceneNodeViewModel, SceneVisualState } from "./types";
 import { getNodeVisualToken } from "./lib/visualSemantics";
 import { Badge } from "@/components/ui/badge";
+import { tBi, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/stores/localeStore";
 
 export interface TextTopologyFallbackProps {
   readonly nodes: ReadonlyArray<SceneNodeViewModel>;
@@ -35,6 +37,19 @@ function getStateIcon(state: SceneVisualState): React.JSX.Element {
   }
 }
 
+function getStateLabel(state: SceneVisualState, locale: Locale): string {
+  switch (state) {
+    case "healthy":
+      return tBi(locale, "Khỏe mạnh", "Healthy");
+    case "overloaded":
+      return tBi(locale, "Quá tải", "Overloaded");
+    case "offline":
+      return tBi(locale, "Ngoại tuyến", "Offline");
+    case "recovering":
+      return tBi(locale, "Đang phục hồi", "Recovering");
+  }
+}
+
 /**
  * Accessible textual & structured fallback view for non-WebGL browsers,
  * screen-reader navigation, or compact inspection.
@@ -45,27 +60,41 @@ export function TextTopologyFallback({
   onSelectNode,
   className,
 }: TextTopologyFallbackProps): React.JSX.Element {
+  const locale = useLocale();
+
   return (
     <div
       className={cn(
         "h-full w-full overflow-y-auto bg-background p-4 text-xs",
         className,
       )}
-      aria-label="Textual Topology Inspector View"
+      aria-label={tBi(
+        locale,
+        "Chế độ kiểm tra Topology dạng văn bản",
+        "Textual Topology Inspector View",
+      )}
     >
       <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
         <div className="flex items-center gap-2 font-medium text-foreground">
           <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
-          <span>Structured Topology State (Non-WebGL Accessible View)</span>
+          <span>
+            {tBi(
+              locale,
+              "Trạng thái Topology có cấu trúc (Chế độ không cần WebGL)",
+              "Structured Topology State (Non-WebGL Accessible View)",
+            )}
+          </span>
         </div>
         <span className="font-mono-tabular text-[11px] text-muted-foreground">
-          {nodes.length} nodes · {edges.length} links
+          {nodes.length} {tBi(locale, "node", "nodes")} · {edges.length}{" "}
+          {tBi(locale, "liên kết", "links")}
         </span>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {nodes.map((node) => {
           const token = getNodeVisualToken(node.visualState);
+          const stateLabel = getStateLabel(node.visualState, locale);
           return (
             <button
               key={node.id}
@@ -97,26 +126,32 @@ export function TextTopologyFallback({
                 >
                   {getStateIcon(node.visualState)}
                   <span>
-                    {token.glyph} {token.label}
+                    {token.glyph} {stateLabel}
                   </span>
                 </Badge>
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 font-mono-tabular text-[10px]">
                 <div className="rounded bg-surface-elevated/70 px-1.5 py-1">
-                  <span className="block text-muted-foreground">Load</span>
+                  <span className="block text-muted-foreground">
+                    {tBi(locale, "Tải", "Load")}
+                  </span>
                   <span className="font-semibold text-foreground">
                     {Math.round(node.utilization * 100)}%
                   </span>
                 </div>
                 <div className="rounded bg-surface-elevated/70 px-1.5 py-1">
-                  <span className="block text-muted-foreground">Queue</span>
+                  <span className="block text-muted-foreground">
+                    {tBi(locale, "Hàng đợi", "Queue")}
+                  </span>
                   <span className="font-semibold text-foreground">
                     {node.queueDepth}/{node.maxQueueDepth}
                   </span>
                 </div>
                 <div className="rounded bg-surface-elevated/70 px-1.5 py-1">
-                  <span className="block text-muted-foreground">Processed</span>
+                  <span className="block text-muted-foreground">
+                    {tBi(locale, "Đã xử lý", "Processed")}
+                  </span>
                   <span className="font-semibold text-foreground">
                     {node.processedCount}
                   </span>
@@ -129,7 +164,11 @@ export function TextTopologyFallback({
 
       <div className="mt-4">
         <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Network Links & In-Flight Traffic
+          {tBi(
+            locale,
+            "Liên kết mạng & Lưu lượng đang truyền",
+            "Network Links & In-Flight Traffic",
+          )}
         </h3>
         <div className="space-y-1.5">
           {edges.map((edge) => (
@@ -143,7 +182,9 @@ export function TextTopologyFallback({
                 <span>{edge.targetId}</span>
               </div>
               <div className="flex items-center gap-3 text-muted-foreground">
-                <span>In-Flight: {edge.inFlightCount}</span>
+                <span>
+                  {tBi(locale, "Đang truyền:", "In-Flight:")} {edge.inFlightCount}
+                </span>
                 <span
                   className={cn(
                     !edge.enabled
@@ -154,10 +195,14 @@ export function TextTopologyFallback({
                   )}
                 >
                   {!edge.enabled
-                    ? "✕ PARTITIONED"
+                    ? tBi(locale, "✕ BỊ PHÂN MẢNH", "✕ PARTITIONED")
                     : edge.isDegraded
-                      ? `▲ ${edge.latencyMultiplier.toFixed(1)}x LATENCY`
-                      : "✓ ACTIVE"}
+                      ? tBi(
+                          locale,
+                          `▲ ĐỘ TRỄ ${edge.latencyMultiplier.toFixed(1)}x`,
+                          `▲ ${edge.latencyMultiplier.toFixed(1)}x LATENCY`,
+                        )
+                      : tBi(locale, "✓ HOẠT ĐỘNG", "✓ ACTIVE")}
                 </span>
               </div>
             </div>

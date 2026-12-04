@@ -15,7 +15,9 @@ import type {
   TopologyEdgeFixture,
 } from "@/content/fixtures/curriculum";
 import { Badge } from "@/components/ui/badge";
+import { tBi, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/stores/localeStore";
 
 export interface TopologyCanvasPreviewProps {
   readonly nodes: readonly TopologyNodeFixture[];
@@ -44,6 +46,20 @@ function getNodeKindIcon(kind: TopologyNodeFixture["kind"]): React.JSX.Element {
   }
 }
 
+function getNodeStatusLabel(
+  status: TopologyNodeFixture["status"],
+  locale: Locale,
+): string {
+  switch (status) {
+    case "healthy":
+      return tBi(locale, "Khỏe mạnh", "Healthy");
+    case "degraded":
+      return tBi(locale, "Suy giảm", "Degraded");
+    case "failed":
+      return tBi(locale, "Ngừng hoạt động", "Failed");
+  }
+}
+
 export function TopologyCanvasPreview({
   nodes,
   edges,
@@ -52,6 +68,7 @@ export function TopologyCanvasPreview({
   isPlaying,
   className,
 }: TopologyCanvasPreviewProps): React.JSX.Element {
+  const locale = useLocale();
   const nodeMap = React.useMemo(() => {
     return new Map<string, TopologyNodeFixture>(nodes.map((n) => [n.id, n]));
   }, [nodes]);
@@ -62,7 +79,11 @@ export function TopologyCanvasPreview({
         "relative h-full w-full min-h-[420px] select-none overflow-hidden bg-background bg-tech-grid border border-border rounded-md",
         className,
       )}
-      aria-label="Interactive Topology 2D Schematic"
+      aria-label={tBi(
+        locale,
+        "Sơ đồ cấu trúc mạng 2D tương tác",
+        "Interactive Topology 2D Schematic",
+      )}
     >
       {/* Top-left Technical Architecture Notice Badge */}
       <div className="absolute top-3 left-3 z-20">
@@ -71,7 +92,7 @@ export function TopologyCanvasPreview({
           className="bg-surface/90 backdrop-blur-xs border-border text-[11px] font-mono-tabular text-muted-foreground shadow-xs"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-accent mr-1" aria-hidden="true" />
-          2D Schematic Preview · 3D R3F Engine scheduled for Phase 04
+          {tBi(locale, "Sơ đồ 2D · Động cơ 3D R3F", "2D Schematic")}
         </Badge>
       </div>
 
@@ -157,7 +178,7 @@ export function TopologyCanvasPreview({
             {isPartitioned ? (
               <span className="flex items-center gap-1 rounded border border-danger/60 bg-danger-muted/90 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-danger shadow-xs">
                 <Ban className="h-2.5 w-2.5" aria-hidden="true" />
-                <span>PARTITIONED</span>
+                <span>{tBi(locale, "BỊ PHÂN MẢNH", "PARTITIONED")}</span>
               </span>
             ) : (
               <span
@@ -181,6 +202,7 @@ export function TopologyCanvasPreview({
         const isHealthy = node.status === "healthy";
         const isDegraded = node.status === "degraded";
         const isFailed = node.status === "failed";
+        const statusLabel = getNodeStatusLabel(node.status, locale);
 
         return (
           <button
@@ -192,7 +214,11 @@ export function TopologyCanvasPreview({
               top: `${node.y}%`,
             }}
             aria-pressed={isSelected}
-            aria-label={`${node.label}, ${node.kind}, status: ${node.status}, ${node.metrics.rps} RPS, ${node.metrics.p95LatencyMs} milliseconds p95 latency`}
+            aria-label={tBi(
+              locale,
+              `${node.label}, ${node.kind}, trạng thái: ${statusLabel}, ${node.metrics.rps} RPS, độ trễ p95 ${node.metrics.p95LatencyMs} mili-giây`,
+              `${node.label}, ${node.kind}, status: ${statusLabel}, ${node.metrics.rps} RPS, ${node.metrics.p95LatencyMs} milliseconds p95 latency`,
+            )}
             className={cn(
               "absolute -translate-x-1/2 -translate-y-1/2 z-20",
               "group flex flex-col items-start gap-1 rounded-md border p-2 text-left transition-all",

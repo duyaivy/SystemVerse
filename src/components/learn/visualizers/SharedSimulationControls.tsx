@@ -11,6 +11,8 @@ import {
   StepForward,
 } from "lucide-react";
 import type { SimEventEntry } from "@/engine";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,8 @@ export function SharedSimulationControls({
   onReset,
   onSpeedChange,
 }: SharedSimulationControlsProps): React.JSX.Element {
+  const locale = useLocale();
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-elevated/50 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -80,10 +84,14 @@ export function SharedSimulationControls({
           variant={playing ? "secondary" : "default"}
           onClick={onTogglePlay}
           className="h-7 gap-1 px-2.5 text-[11px]"
-          aria-label={playing ? "Pause simulation" : "Play simulation"}
+          aria-label={
+            playing
+              ? tBi(locale, "Tạm dừng mô phỏng", "Pause simulation")
+              : tBi(locale, "Chạy mô phỏng", "Play simulation")
+          }
         >
           {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          {playing ? "Pause" : "Play"}
+          {playing ? tBi(locale, "Tạm dừng", "Pause") : tBi(locale, "Chạy", "Play")}
         </Button>
 
         <Button
@@ -92,10 +100,10 @@ export function SharedSimulationControls({
           variant="outline"
           onClick={onStep}
           className="h-7 gap-1 px-2 text-[11px]"
-          aria-label="Step simulation"
+          aria-label={tBi(locale, "Tiến một bước mô phỏng", "Step simulation")}
         >
           <StepForward className="h-3 w-3" />
-          Step
+          {tBi(locale, "Bước", "Step")}
         </Button>
 
         <div className="flex items-center rounded border border-border bg-background/70 p-0.5">
@@ -123,10 +131,10 @@ export function SharedSimulationControls({
           variant="outline"
           onClick={onReset}
           className="h-7 gap-1 px-2 text-[11px]"
-          aria-label="Reset simulation"
+          aria-label={tBi(locale, "Đặt lại mô phỏng", "Reset simulation")}
         >
           <RotateCcw className="h-3 w-3" />
-          Reset
+          {tBi(locale, "Đặt lại", "Reset")}
         </Button>
       </div>
     </div>
@@ -179,15 +187,20 @@ export function SimulationEventLogPanel({
   logs,
   maxVisible = 6,
 }: SimulationEventLogPanelProps): React.JSX.Element {
+  const locale = useLocale();
   const recent = logs.slice(-maxVisible).reverse();
   return (
     <div className="rounded border border-border bg-background/60 p-2.5 space-y-1.5">
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <span>Cause &amp; Effect Event Log</span>
-        <span className="font-mono-tabular">{logs.length} events</span>
+        <span>{tBi(locale, "Nhật ký sự kiện Nhân-Quả", "Cause & Effect Event Log")}</span>
+        <span className="font-mono-tabular">
+          {logs.length} {tBi(locale, "sự kiện", "events")}
+        </span>
       </div>
       {recent.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">No events recorded yet.</p>
+        <p className="text-[11px] text-muted-foreground">
+          {tBi(locale, "Chưa có sự kiện nào được ghi nhận.", "No events recorded yet.")}
+        </p>
       ) : (
         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
           {recent.map((entry) => (

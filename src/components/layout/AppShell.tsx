@@ -4,10 +4,13 @@ import * as React from "react";
 import { Menu, Search } from "lucide-react";
 import { CollapsibleSidebar } from "./CollapsibleSidebar";
 import { Breadcrumbs } from "./Breadcrumbs";
+import { LocaleToggle } from "./LocaleToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { CommandPalette } from "./CommandPalette";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { getUiDictionary } from "@/content/i18n/ui";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface AppShellProps {
@@ -15,6 +18,8 @@ export interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps): React.JSX.Element {
+  const locale = useLocale();
+  const ui = getUiDictionary(locale);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = React.useState(false);
@@ -44,7 +49,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
               variant="ghost"
               size="icon"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open mobile menu"
+              aria-label={ui.appShell.openMobileMenu}
               className="md:hidden h-8 w-8 text-muted-foreground hover:text-foreground"
             >
               <Menu className="h-4 w-4" />
@@ -58,12 +63,12 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Phase 01 Badge */}
+            {/* Phase Badge */}
             <Badge
               variant="accent"
               className="hidden lg:inline-flex text-[10px] font-mono-tabular font-medium"
             >
-              Phase 01 Preview
+              {ui.appShell.phaseBadge}
             </Badge>
 
             {/* Command Palette Trigger */}
@@ -72,14 +77,17 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
               size="sm"
               onClick={() => setCommandPaletteOpen(true)}
               className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground border-border bg-surface-elevated/50 flex items-center gap-1.5"
-              aria-label="Open command palette"
+              aria-label={ui.appShell.openCommandPalette}
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search...</span>
+              <span className="hidden sm:inline">{ui.appShell.searchButton}</span>
               <kbd className="hidden sm:inline-block font-mono-tabular text-[10px] text-muted-foreground px-1 py-0.2 rounded bg-surface border border-border">
                 ⌘K
               </kbd>
             </Button>
+
+            {/* Locale Toggle */}
+            <LocaleToggle />
 
             {/* Theme Toggle */}
             <ThemeToggle />

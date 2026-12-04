@@ -10,8 +10,39 @@
 | **03** | Interactive 3D Rendering Engine | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest 88/88 pass (12/12 files), `next build` pass, Playwright 18/18 pass |
 | **04** | Learning Engine and 32 Fundamental Labs | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **100/100 pass (15/15 files)**, `next build` pass (104/104 static/SSG pages), Playwright **22/22 pass** |
 | **05** | 32 Distributed Systems Labs | **Complete** | 2026-11-29 | `lint` pass, `typecheck` pass, Vitest **121/121 pass (16/16 files)**, `next build` pass (172/172 static/SSG pages), Playwright **23/23 pass** |
-| **06** | 32 Advanced Architecture Labs *(Active Phase)* | **Complete** | 2026-11-30 | `lint` pass, `typecheck` pass, Vitest **152/152 pass (17/17 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **23/23 pass** |
+| **06** | 32 Advanced Architecture Labs | **Complete** | 2026-11-30 | `lint` pass, `typecheck` pass, Vitest **152/152 pass (17/17 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **23/23 pass** |
+| **06B** | Full Vietnamese (`vi` Default) + Bilingual (`en` Switchable) Localization | **Complete** | 2026-12-04 | `lint` pass, `typecheck` pass, Vitest **168/168 pass (18/18 files)**, `next build` pass (**240/240** static/SSG pages), Playwright **24/24 pass** |
 | **07+** | Database/Auth Persistence, 12 Case Studies & Recharts | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 06B — Full Vietnamese (`vi` Default) & Bilingual (`en`) Localization
+
+- **Date:** 2026-12-04
+- **Execution Mode & Model Routing Honesty:**
+  - **Lead Planner & Integrator (`Gemini 4 Neon`):** Designed bilingual architecture (`src/lib/i18n.ts`, `src/stores/localeStore.ts`, `LocaleProvider`, `LocaleToggle`, `src/content/i18n/ui.ts`, `src/content/learning/vi/types.ts`, `src/content/learning/summary.ts`), integrated `tracks.ts`, `glossary.ts`, `registry.ts`, `navIndex.ts`, verified build/E2E/unit gates, and updated docs.
+  - **Curriculum & Glossary Translation (`vi-translator` subagents, `Model: flash`, 14 disjoint parallel workers across Batches 2A/2B/2C):** Translated 100% of all 96 lessons (`src/content/learning/vi/track01.ts`..`track12.ts`), 12 track descriptions (`tracksMeta.ts`), 96 glossary entries (`glossary.ts`), and curriculum fixtures (`src/content/fixtures/curriculumVi.ts`).
+  - **UI, Pages, Lab/3D Scene & 11 Visualizers (`bilingual-ui-specialist` subagents, `Model: flash`, 8 disjoint parallel workers across Batches 3A/3B):** Localized all 12 App Router routes, landing page, layout chrome, command palette, search/filters, lab workspace, 3D viewport/text fallback UI, lesson player, quiz, DES embed, and all 11 domain visualizers with SSR-safe `vi` default and live `en` switching.
+  - **Testing (`testing-specialist` subagents, `Model: flash`, 2 disjoint parallel workers):** Updated and expanded Vitest (`tests/unit/`) and Playwright E2E (`tests/e2e/`) suites for bilingual `vi`/`en` verification and 100% Vietnamese overlay coverage auditing.
+
+### Key Deliverables Completed
+
+- **Bilingual Core (`vi` default, `en` switchable):**
+  - `src/lib/i18n.ts`: `DEFAULT_LOCALE = "vi"`, both `"vi"` and `"en"` active in `SUPPORTED_LOCALES`, plus `tBi(locale, vi, en)`.
+  - `src/stores/localeStore.ts`, `src/components/layout/LocaleProvider.tsx`, `src/components/layout/LocaleToggle.tsx`: SSR-safe Zustand persistence (`systemverse:locale:v1`) synchronizing `document.documentElement.lang` with zero hydration mismatches.
+  - `src/app/layout.tsx`, `src/server/env.ts`, `.env.example`, `src/content/i18n/ui.ts`: Root `<html lang="vi">`, Vietnamese metadata, and typed UI dictionary.
+- **100% Curriculum & Fixture Localization (`src/content/`):**
+  - `src/content/learning/vi/types.ts` + `track01.ts`..`track12.ts` + `tracksMeta.ts` + `glossary.ts` + `index.ts`: Verified **96/96 lessons**, **12/12 tracks**, and **96/96 glossary terms** pass `LessonDefinitionSchema` / `CurriculumTrackSchema` / `GlossaryTermSchema` and `auditLessonViOverlayCoverage` with **0 coverage gaps**.
+  - `src/content/fixtures/curriculumVi.ts`: 1:1 Vietnamese counterparts for flagship tracks, lessons, labs, challenges, chaos scenarios, and interview prompts.
+  - `src/content/learning/navIndex.ts` & `src/content/learning/summary.ts`: Lightweight `titleVi` and `LocalizedLessonCardSummary` keeping `/learn` and `/labs` RSC bundles compact.
+- **Full UI, App Routes, 3D Viewport & 11 Visualizers:**
+  - All 12 routes, error/not-found boundaries, `AppShell`, `CommandPalette` (searches both Vietnamese and English titles), `SettingsControlsClient` (live `Tiếng Việt` ↔ `English` buttons), `LabWorkspaceClient`, `SceneViewportShell`, `TextTopologyFallback`, `LessonPlayerClient`, `InteractiveQuizCard`, `DesLessonLabEmbed`, and all 11 specialized visualizers switch live between Vietnamese and English.
+- **Verification Results (2026-12-04):**
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — **18/18 test files, 168/168 tests passed** (including `localeStore.test.ts` [5], `learningRegistry.test.ts` [8], `curriculum.test.ts` [19], `components.test.tsx` [10], `env.test.ts` [8])
+  - `pnpm build` (`BypassSandbox: true` for Google Fonts fetch): **Passed** — **240/240** static/SSG pages + `/api/health`
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **24/24 Chromium E2E tests passed** (including `/settings` `vi` ↔ `en` reload persistence with 0 page/hydration errors)
 
 ---
 

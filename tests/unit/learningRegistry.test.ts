@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import {
+  FUNDAMENTAL_TRACKS,
+  FUNDAMENTAL_TRACKS_VI,
+  getFundamentalTracks,
+} from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
-import { GLOSSARY } from "@/content/glossary";
+import { GLOSSARY, GLOSSARY_VI, getGlossaryTermsByIds } from "@/content/glossary";
 import {
   PUBLISHED_FUNDAMENTAL_LESSONS,
+  PUBLISHED_FUNDAMENTAL_LESSONS_VI,
   getAdjacentFundamentalLessons,
   getFundamentalLessonsByTrackSlug,
+  getPublishedFundamentalLessons,
   searchFundamentalLessons,
   validateLessonCollectionIntegrity,
 } from "@/content/learning/registry";
+import {
+  ALL_LESSON_VI_OVERLAYS,
+  auditLessonViOverlayCoverage,
+} from "@/content/learning/vi";
 import {
   buildDesPresetScenario,
   evaluateDesChallenge,
@@ -33,6 +43,10 @@ describe("Learning Engine & Systems Labs Validation", () => {
       Array.from({ length: 96 }, (_, idx) => idx + 1),
     );
 
+    const viTitleById = new Map(
+      PUBLISHED_FUNDAMENTAL_LESSONS_VI.map((l) => [l.id, l.title]),
+    );
+
     expect(FUNDAMENTAL_LESSON_NAV_INDEX).toEqual(
       PUBLISHED_FUNDAMENTAL_LESSONS.map((l) => ({
         id: l.id,
@@ -40,9 +54,53 @@ describe("Learning Engine & Systems Labs Validation", () => {
         slug: l.slug,
         trackSlug: l.trackSlug,
         title: l.title,
+        titleVi: viTitleById.get(l.id) ?? "",
         estimatedMinutes: l.estimatedMinutes,
       })),
     );
+  });
+
+  it("validates bilingual Vietnamese registry parity, 100% lesson overlay coverage, tracks, and glossary", () => {
+    expect(PUBLISHED_FUNDAMENTAL_LESSONS_VI).toHaveLength(96);
+    expect(getPublishedFundamentalLessons("vi")).toBe(PUBLISHED_FUNDAMENTAL_LESSONS_VI);
+    expect(getPublishedFundamentalLessons("en")).toBe(PUBLISHED_FUNDAMENTAL_LESSONS);
+
+    const viReport = validateLessonCollectionIntegrity(PUBLISHED_FUNDAMENTAL_LESSONS_VI);
+    expect(viReport.errors).toEqual([]);
+    expect(viReport.valid).toBe(true);
+
+    const coverageGaps = auditLessonViOverlayCoverage(
+      PUBLISHED_FUNDAMENTAL_LESSONS,
+      ALL_LESSON_VI_OVERLAYS,
+    );
+    expect(coverageGaps).toEqual([]);
+
+    expect(FUNDAMENTAL_TRACKS_VI).toHaveLength(12);
+    expect(FUNDAMENTAL_TRACKS_VI.map((t) => t.id)).toEqual(
+      FUNDAMENTAL_TRACKS.map((t) => t.id),
+    );
+    expect(FUNDAMENTAL_TRACKS_VI.map((t) => t.slug)).toEqual(
+      FUNDAMENTAL_TRACKS.map((t) => t.slug),
+    );
+    expect(FUNDAMENTAL_TRACKS_VI.map((t) => t.order)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    ]);
+    for (const track of FUNDAMENTAL_TRACKS_VI) {
+      expect(track.title.trim().length).toBeGreaterThan(0);
+      expect(track.description.trim().length).toBeGreaterThan(0);
+    }
+    expect(getFundamentalTracks("vi")).toBe(FUNDAMENTAL_TRACKS_VI);
+    expect(getFundamentalTracks("en")).toBe(FUNDAMENTAL_TRACKS);
+
+    expect(GLOSSARY_VI).toHaveLength(GLOSSARY.length);
+    expect(GLOSSARY_VI.map((g) => g.id)).toEqual(GLOSSARY.map((g) => g.id));
+    for (const term of GLOSSARY_VI) {
+      expect(term.term.trim().length).toBeGreaterThan(0);
+      expect(term.definition.trim().length).toBeGreaterThan(0);
+      expect(term.analogyOrExample.trim().length).toBeGreaterThan(0);
+    }
+    const sampleViTerms = getGlossaryTermsByIds(["rtt", "consistent-hashing"], "vi");
+    expect(sampleViTerms).toHaveLength(2);
   });
 
   it("validates central technical glossary terms cleanly", () => {

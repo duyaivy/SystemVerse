@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Plus, Minus, ShieldCheck, AlertTriangle } from "lucide-react";
 import { ConsistentHashRing, fnv1a32 } from "@/engine";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,7 @@ export function ConsistentHashRingVisualizer({
   challengePassed,
   onChallengePassed,
 }: ConsistentHashRingVisualizerProps): React.JSX.Element {
+  const locale = useLocale();
   const [activeNodes, setActiveNodes] = React.useState<readonly string[]>([
     "shard-a",
     "shard-b",
@@ -98,9 +101,12 @@ export function ConsistentHashRingVisualizer({
     <div className="rounded-md border border-border bg-surface p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <Badge variant="accent">Consistent Hash Ring (0 .. 2³²-1)</Badge>
+          <Badge variant="accent">
+            {tBi(locale, "Vòng Consistent Hash (0 .. 2³²-1)", "Consistent Hash Ring (0 .. 2³²-1)")}
+          </Badge>
           <span className="font-mono-tabular text-[11px] text-muted-foreground">
-            {activeNodes.length} Shards × {vnodes} VNodes = {analysis.ring.ringPoints.length} Ring Points
+            {activeNodes.length} Shards × {vnodes} vnodes = {analysis.ring.ringPoints.length}{" "}
+            {tBi(locale, "điểm trên vòng", "Ring Points")}
           </span>
         </div>
 
@@ -114,7 +120,7 @@ export function ConsistentHashRingVisualizer({
             className="h-7 gap-1 px-2 text-xs"
           >
             <Minus className="h-3 w-3" />
-            Remove Shard
+            {tBi(locale, "Xóa Shard", "Remove Shard")}
           </Button>
           <Button
             type="button"
@@ -125,7 +131,7 @@ export function ConsistentHashRingVisualizer({
             className="h-7 gap-1 px-2 text-xs"
           >
             <Plus className="h-3 w-3" />
-            Add Shard
+            {tBi(locale, "Thêm Shard", "Add Shard")}
           </Button>
         </div>
       </div>
@@ -137,7 +143,11 @@ export function ConsistentHashRingVisualizer({
             viewBox="0 0 220 220"
             className="h-52 w-52"
             role="img"
-            aria-label="Consistent Hashing Ring Topology"
+            aria-label={tBi(
+              locale,
+              "Cấu trúc liên kết vòng Consistent Hash",
+              "Consistent Hashing Ring Topology",
+            )}
           >
             <circle cx={110} cy={110} r={82} fill="none" stroke="rgba(148,163,184,0.28)" strokeWidth={2} />
             {analysis.ring.ringPoints.slice(0, 160).map((pt) => {
@@ -163,7 +173,7 @@ export function ConsistentHashRingVisualizer({
               textAnchor="middle"
               className="fill-slate-300 text-[10px] font-mono"
             >
-              key owner:
+              {tBi(locale, "chủ sở hữu key:", "key owner:")}
             </text>
             <text
               x={110}
@@ -171,7 +181,7 @@ export function ConsistentHashRingVisualizer({
               textAnchor="middle"
               className="fill-cyan-400 text-[12px] font-bold font-mono"
             >
-              {analysis.probeOwner ?? "none"}
+              {analysis.probeOwner ?? tBi(locale, "không có", "none")}
             </text>
           </svg>
         </div>
@@ -179,7 +189,9 @@ export function ConsistentHashRingVisualizer({
         {/* Right Controls & Skew Breakdown */}
         <div className="md:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium text-muted-foreground">Virtual Nodes/Shard:</span>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {tBi(locale, "Số vnodes / Shard:", "Virtual Nodes/Shard:")}
+            </span>
             {[1, 4, 8, 16, 32].map((count) => (
               <Button
                 key={count}
@@ -196,7 +208,7 @@ export function ConsistentHashRingVisualizer({
 
           <div className="flex items-center gap-2">
             <label htmlFor="hash-probe-key" className="text-[11px] text-muted-foreground whitespace-nowrap">
-              Lookup Key:
+              {tBi(locale, "Key tra cứu:", "Lookup Key:")}
             </label>
             <input
               id="hash-probe-key"
@@ -210,15 +222,21 @@ export function ConsistentHashRingVisualizer({
           {/* Comparison stats */}
           <div className="grid grid-cols-3 gap-2 font-mono-tabular text-[11px]">
             <div className="rounded border border-border bg-background/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Ring Key Movement</div>
+              <div className="text-[10px] text-muted-foreground">
+                {tBi(locale, "Dịch chuyển Key trên vòng", "Ring Key Movement")}
+              </div>
               <div className="font-semibold text-success">{analysis.consistentMovedPct}%</div>
             </div>
             <div className="rounded border border-border bg-background/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Naive mod N Churn</div>
+              <div className="text-[10px] text-muted-foreground">
+                {tBi(locale, "Xáo trộn mod N ngây thơ", "Naive mod N Churn")}
+              </div>
               <div className="font-semibold text-danger">{analysis.naiveMovedPct}%</div>
             </div>
             <div className="rounded border border-border bg-background/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Max Shard Skew</div>
+              <div className="text-[10px] text-muted-foreground">
+                {tBi(locale, "Độ lệch Shard tối đa", "Max Shard Skew")}
+              </div>
               <div className={cn("font-semibold", analysis.maxSkewPct > 35 ? "text-warning" : "text-accent")}>
                 ±{analysis.maxSkewPct}%
               </div>
@@ -271,10 +289,16 @@ export function ConsistentHashRingVisualizer({
         )}
         <div>
           <div className="font-medium text-foreground">
-            {challengePassed ? "Ring Rebalance Challenge Passed" : "Challenge: Scale Out Without Rehash Storm"}
+            {challengePassed
+              ? tBi(locale, "Đã vượt qua thử thách cân bằng lại vòng Hash", "Ring Rebalance Challenge Passed")
+              : tBi(locale, "Thử thách: Mở rộng Shard mà không gây bão Rehash", "Challenge: Scale Out Without Rehash Storm")}
           </div>
           <p className="text-[11px]">
-            Add a 4th shard and raise Virtual Nodes to at least 16 so consistent ring key migration stays {"<= 35%"} (versus ~75% under naive modulo hashing).
+            {tBi(
+              locale,
+              "Thêm Shard thứ 4 và tăng số vnodes lên tối thiểu 16 để tỷ lệ di chuyển key trên vòng giữ ở mức <= 35% (so với ~75% khi dùng modulo ngây thơ).",
+              "Add a 4th shard and raise Virtual Nodes to at least 16 so consistent ring key migration stays <= 35% (versus ~75% under naive modulo hashing).",
+            )}
           </p>
         </div>
       </div>

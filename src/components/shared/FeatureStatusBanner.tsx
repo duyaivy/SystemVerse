@@ -1,6 +1,10 @@
+"use client";
+
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Info, Sparkles, AlertCircle } from "lucide-react";
+import { tBi } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
 export interface FeatureStatusBannerProps {
@@ -16,24 +20,25 @@ export function FeatureStatusBanner({
   description,
   className,
 }: FeatureStatusBannerProps): React.JSX.Element {
+  const locale = useLocale();
   const config = {
     preview: {
       badgeVariant: "accent" as const,
-      badgeLabel: "Phase 01 Preview",
+      badgeLabel: tBi(locale, "Xem trước", "Phase 01 Preview"),
       icon: Sparkles,
       iconColor: "text-accent",
       borderClass: "border-accent/30 bg-accent-muted/20",
     },
     fixture: {
       badgeVariant: "warning" as const,
-      badgeLabel: "Fixture Data",
+      badgeLabel: tBi(locale, "Dữ liệu mẫu", "Fixture Data"),
       icon: Info,
       iconColor: "text-warning",
       borderClass: "border-warning/30 bg-warning-muted/20",
     },
     planned: {
       badgeVariant: "muted" as const,
-      badgeLabel: "Planned",
+      badgeLabel: tBi(locale, "Dự kiến", "Planned"),
       icon: AlertCircle,
       iconColor: "text-muted-foreground",
       borderClass: "border-border bg-surface-elevated/40",

@@ -4,9 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Home } from "lucide-react";
-import { TRACKS, LESSONS, LABS } from "@/content/fixtures/curriculum";
-import { FUNDAMENTAL_TRACKS } from "@/content/learning/tracks";
+import { getLabs, getLessons, getTracks } from "@/content/fixtures/curriculumVi";
+import { getUiDictionary } from "@/content/i18n/ui";
+import { getFundamentalTracks } from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
+import { tBi, type Locale } from "@/lib/i18n";
+import { useLocale } from "@/stores/localeStore";
 
 interface BreadcrumbItem {
   readonly label: string;
@@ -14,47 +17,37 @@ interface BreadcrumbItem {
   readonly isLast: boolean;
 }
 
-function resolveSegmentLabel(segment: string): string {
-  // Check known static segments
-  const staticLabels: Record<string, string> = {
-    dashboard: "Dashboard",
-    learn: "Learn",
-    labs: "Labs",
-    playground: "Playground",
-    challenges: "Challenges",
-    chaos: "Chaos Lab",
-    interview: "Interview Prep",
-    settings: "Settings",
-  };
-
-  if (staticLabels[segment]) {
-    return staticLabels[segment]!;
+function resolveSegmentLabel(segment: string, locale: Locale): string {
+  const ui = getUiDictionary(locale);
+  const staticLabel = ui.breadcrumbs[segment];
+  if (staticLabel) {
+    return staticLabel;
   }
 
-  const fTrack = FUNDAMENTAL_TRACKS.find((t) => t.slug === segment);
+  const fTrack = getFundamentalTracks(locale).find((t) => t.slug === segment);
   if (fTrack) {
     return fTrack.title;
   }
 
   const fLesson = FUNDAMENTAL_LESSON_NAV_INDEX.find((l) => l.slug === segment);
   if (fLesson) {
-    return fLesson.title;
+    return locale === "vi" ? fLesson.titleVi : fLesson.title;
   }
 
   // Check track slugs
-  const track = TRACKS.find((t) => t.slug === segment);
+  const track = getTracks(locale).find((t) => t.slug === segment);
   if (track) {
     return track.title;
   }
 
   // Check lesson slugs
-  const lesson = LESSONS.find((l) => l.slug === segment);
+  const lesson = getLessons(locale).find((l) => l.slug === segment);
   if (lesson) {
     return lesson.title;
   }
 
   // Check lab slugs
-  const lab = LABS.find((lb) => lb.slug === segment);
+  const lab = getLabs(locale).find((lb) => lb.slug === segment);
   if (lab) {
     return lab.title;
   }
@@ -68,6 +61,8 @@ function resolveSegmentLabel(segment: string): string {
 
 export function Breadcrumbs(): React.JSX.Element | null {
   const pathname = usePathname();
+  const locale = useLocale();
+  const ui = getUiDictionary(locale);
 
   // If at root or invalid path, don't show or show simple Home
   const segments = pathname.split("/").filter(Boolean);
@@ -82,23 +77,28 @@ export function Breadcrumbs(): React.JSX.Element | null {
   segments.forEach((seg, index) => {
     accumulatedPath += `/${seg}`;
     items.push({
-      label: resolveSegmentLabel(seg),
+      label: resolveSegmentLabel(seg, locale),
       href: accumulatedPath,
       isLast: index === segments.length - 1,
     });
   });
 
+  const dashboardLabel = ui.breadcrumbs.dashboard ?? "Dashboard";
+
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center text-xs text-muted-foreground">
+    <nav
+      aria-label={tBi(locale, "Điều hướng đường dẫn", "Breadcrumb")}
+      className="flex items-center text-xs text-muted-foreground"
+    >
       <ol className="flex items-center gap-1.5 flex-wrap">
         <li>
           <Link
             href="/dashboard"
             className="flex items-center hover:text-foreground transition-colors p-0.5 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-            title="SystemVerse Dashboard"
+            title={tBi(locale, "Tổng quan SystemVerse", "SystemVerse Dashboard")}
           >
             <Home className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="sr-only">Dashboard</span>
+            <span className="sr-only">{dashboardLabel}</span>
           </Link>
         </li>
 
