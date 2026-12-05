@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -21,6 +22,7 @@ import type {
   GlossaryTerm,
   LessonDefinition,
 } from "@/content/schemas/lesson";
+import type { LessonNavLink } from "@/content/learning/registry";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
@@ -32,22 +34,44 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
-import { DesLessonLabEmbed } from "./DesLessonLabEmbed";
-import { StepVisualizerHost } from "./visualizers/StepVisualizerHost";
 import { InteractiveQuizCard } from "./InteractiveQuizCard";
 import { cn } from "@/lib/utils";
+
+const DesLessonLabEmbed = dynamic(
+  () => import("./DesLessonLabEmbed").then((m) => m.DesLessonLabEmbed),
+  {
+    ssr: true,
+    loading: () => (
+      <div className="flex min-h-[360px] items-center justify-center rounded-md border border-border bg-surface p-6 text-xs text-muted-foreground">
+        <span className="animate-pulse">Loading simulation lab...</span>
+      </div>
+    ),
+  },
+);
+
+const StepVisualizerHost = dynamic(
+  () => import("./visualizers/StepVisualizerHost").then((m) => m.StepVisualizerHost),
+  {
+    ssr: true,
+    loading: () => (
+      <div className="flex min-h-[320px] items-center justify-center rounded-md border border-border bg-surface p-6 text-xs text-muted-foreground">
+        <span className="animate-pulse">Loading interactive visualizer...</span>
+      </div>
+    ),
+  },
+);
 
 export interface LessonPlayerClientProps {
   readonly trackVi: CurriculumTrack;
   readonly trackEn: CurriculumTrack;
   readonly lessonVi: LessonDefinition;
   readonly lessonEn: LessonDefinition;
-  readonly prerequisitesVi: ReadonlyArray<LessonDefinition>;
-  readonly prerequisitesEn: ReadonlyArray<LessonDefinition>;
-  readonly prevLessonVi?: LessonDefinition;
-  readonly prevLessonEn?: LessonDefinition;
-  readonly nextLessonVi?: LessonDefinition;
-  readonly nextLessonEn?: LessonDefinition;
+  readonly prerequisitesVi: ReadonlyArray<LessonNavLink>;
+  readonly prerequisitesEn: ReadonlyArray<LessonNavLink>;
+  readonly prevLessonVi?: LessonNavLink;
+  readonly prevLessonEn?: LessonNavLink;
+  readonly nextLessonVi?: LessonNavLink;
+  readonly nextLessonEn?: LessonNavLink;
   readonly glossaryTermsVi: ReadonlyArray<GlossaryTerm>;
   readonly glossaryTermsEn: ReadonlyArray<GlossaryTerm>;
 }
@@ -312,6 +336,22 @@ export function LessonPlayerClient({
         <div
           role="tablist"
           aria-label={tBi(locale, "Các mục nội dung bài học", "Lesson Content Tabs")}
+          onKeyDown={(e) => {
+            const order: ReadonlyArray<LessonTab> = [
+              "theory",
+              "guided",
+              "challenge-quiz",
+              "glossary",
+            ];
+            const idx = order.indexOf(activeTab);
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setActiveTab(order[(idx + 1) % order.length]!);
+            } else if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setActiveTab(order[(idx - 1 + order.length) % order.length]!);
+            }
+          }}
           className="flex flex-wrap items-center gap-1 border-b border-border pb-1"
         >
           {(
@@ -355,9 +395,12 @@ export function LessonPlayerClient({
             return (
               <button
                 key={tab.id}
+                id={`lesson-tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-controls={`lesson-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-t border-b-2 px-3 py-2 text-xs font-medium transition-colors",
@@ -375,7 +418,12 @@ export function LessonPlayerClient({
 
         {/* TAB 1: Theory & Architecture */}
         {activeTab === "theory" && (
-          <div className="space-y-4">
+          <div
+            role="tabpanel"
+            id="lesson-panel-theory"
+            aria-labelledby="lesson-tab-theory"
+            className="space-y-4"
+          >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {lesson.theorySections.map((sec) => (
                 <Card key={sec.id}>
@@ -564,7 +612,12 @@ export function LessonPlayerClient({
 
         {/* TAB 2: Guided Steps & Interactive Experiments */}
         {activeTab === "guided" && (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div
+            role="tabpanel"
+            id="lesson-panel-guided"
+            aria-labelledby="lesson-tab-guided"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">
@@ -724,7 +777,12 @@ export function LessonPlayerClient({
 
         {/* TAB 3: Practical Challenge & Quiz */}
         {activeTab === "challenge-quiz" && (
-          <div className="space-y-6">
+          <div
+            role="tabpanel"
+            id="lesson-panel-challenge-quiz"
+            aria-labelledby="lesson-tab-challenge-quiz"
+            className="space-y-6"
+          >
             <Card className={cn(challengePassed && "border-success/50 bg-success-muted/10")}>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -783,6 +841,7 @@ export function LessonPlayerClient({
               questions={lesson.quiz}
               selectedAnswers={selectedQuizAnswers}
               submittedScore={submittedScore}
+              seedPrefix={lesson.id}
               onSelectAnswer={(qId, optId) => selectQuizAnswer(lesson.id, qId, optId)}
               onSubmitQuiz={(score, total) => submitQuiz(lesson.id, score, total)}
             />
@@ -791,7 +850,12 @@ export function LessonPlayerClient({
 
         {/* TAB 4: Glossary & References */}
         {activeTab === "glossary" && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div
+            role="tabpanel"
+            id="lesson-panel-glossary"
+            aria-labelledby="lesson-tab-glossary"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2"
+          >
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">

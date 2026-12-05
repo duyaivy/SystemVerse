@@ -16,7 +16,59 @@
 | **08** | Interactive Architecture Playground (3D/2D Sandbox, Validation, Traces & Sharing) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **211/211 pass (26/26 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **30/30 pass** |
 | **09** | 12 Real-World System Design Case Studies (Comparison Mode & Multi-Solution Challenges) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **216/216 pass (27/27 files)**, `next build` pass (**259/259** static/SSG pages + API/dynamic), Playwright **33/33 pass** |
 | **10** | Chaos Engineering Lab (17 Fault Modes, 12 Scenarios) & System Design Interview Mode (20 Exercises, Transparent Rubric) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **225/225 pass (29/29 files)**, `next build` pass (**291/291** static/SSG pages + API/dynamic), Playwright **36/36 pass** |
-| **11+** | Live Learning DB Auto-Sync & Production PostgreSQL CI Hardening | Pending | — | Queued next pending user approval |
+| **11** | Performance, Security & Quality Audit (Track A Targeted Hardening) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **242/242 pass (32/32 files)**, `next build` pass (**291/291** SSG + API/dynamic; -63.6% lesson bundle), Playwright **38/38 pass** (CSP + Chromium rAF telemetry) |
+| **12** | Production Readiness & `v1.0.0` Public Release Preparation | **Complete** | 2026-12-05 | `db:validate` + `db:generate` pass, `lint` pass, `typecheck` pass, Vitest **248/248 pass (33/33 files)**, `next build` pass (**295/295** SSG + API/dynamic; `0` client secret leaks), Playwright **41/41 pass** (SEO, `/privacy`, headers, `58.4` avg FPS) |
+| **12+** | Track B Roadmap: InstancedMesh 3D Nodes, Live Learning DB Auto-Sync, Auth.js GA / Zod v4 Upgrades & Redis Rate Limiting | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 12 — Production Readiness & `v1.0.0` Public Release
+
+- **Date:** 2026-12-05
+- **Execution Mode & Model Routing Honesty:**
+  - Executed via Two-Phase Planning/Execution session (`Gemini 4 Neon` planning & review; fast execution turn carrying out approved plan; zero subagents invoked).
+- **Key Deliverables Completed:**
+  - **Deployment & Connection Pooling:** Added [`vercel.json`](../vercel.json), bumped [`package.json`](../package.json) to `1.0.0` with `test:unit`, `test:integration`, and `audit:deps` scripts, added `directUrl = env("DIRECT_URL")` in [`prisma/schema.prisma`](../prisma/schema.prisma), expanded [`.env.example`](../.env.example), and added `DIRECT_URL`, `LOG_LEVEL`, `ERROR_MONITORING_DSN`, and `getProductionReadinessChecks` in [`src/server/env.ts`](../src/server/env.ts).
+  - **Observability, Security & Health Hardening:** Created [`src/server/logger.ts`](../src/server/logger.ts), [`src/server/errorMonitoring.ts`](../src/server/errorMonitoring.ts), [`src/lib/clientErrorReporting.ts`](../src/lib/clientErrorReporting.ts); wired `reportServerError` in [`src/server/errors.ts`](../src/server/errors.ts); added `RateLimitStore` interface + `setRateLimitStore` in [`src/server/rateLimit.ts`](../src/server/rateLimit.ts); hardened [`src/app/api/health/route.ts`](../src/app/api/health/route.ts) to return strictly `{ status, service, timestamp }` with `Cache-Control: no-store`; added `X-DNS-Prefetch-Control: off` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` in [`next.config.ts`](../next.config.ts).
+  - **Error Boundaries, Privacy, Accessibility & SEO:** Created [`src/app/global-error.tsx`](../src/app/global-error.tsx), [`src/app/(platform)/privacy/page.tsx`](../src/app/(platform)/privacy/page.tsx), [`src/components/platform/PrivacyViewClient.tsx`](../src/components/platform/PrivacyViewClient.tsx), [`src/lib/siteConfig.ts`](../src/lib/siteConfig.ts), [`src/app/opengraph-image.tsx`](../src/app/opengraph-image.tsx), [`src/app/robots.ts`](../src/app/robots.ts), [`src/app/sitemap.ts`](../src/app/sitemap.ts); added skip-to-content links in `AppShell.tsx` and `LandingPageClient.tsx`; updated `v1.0.0` branding and `robots: noindex` on `/signin`, `/settings`, `/shared/[token]`.
+  - **CI/CD & Security Workflows:** Upgraded [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and added [`.github/workflows/security.yml`](../.github/workflows/security.yml).
+  - **Screenshots, Portfolio & Release Docs:** Captured 6 `1440x900` production screenshots (`docs/screenshots/*.png`), rewrote [`README.md`](../README.md), and authored `docs/DEPLOYMENT.md`, `docs/PORTFOLIO_CASE_STUDY.md`, `docs/ARCHITECTURE_WALKTHROUGH.md`, `docs/DEMO_SCRIPT.md`, `docs/INTERVIEW_TALKING_POINTS.md`, `docs/RELEASE_NOTES_v1.0.0.md`, `docs/PRODUCTION_READINESS_REPORT.md`, and `ADR-011` (`docs/DECISIONS.md`).
+- **Verification Results (2026-12-05):**
+  - `DATABASE_URL=... DIRECT_URL=... npm run db:validate && npm run db:generate`: **Passed**
+  - `npm run lint`: **Passed** (`0` errors, `0` warnings)
+  - `npm run typecheck`: **Passed** (`0` errors)
+  - `npm run test:unit`: **Passed** — **28/28 files, 220/220 tests passed**
+  - `npm run test:integration`: **Passed** — **5/5 files, 28/28 tests passed** (Combined Vitest: **33/33 files, 248/248 tests**)
+  - `npm run build`: **Passed** — **295/295** static/SSG + API/dynamic routes, `ZERO_SECRET_LEAKS` in `.next/static/chunks/`
+  - `npm run test:e2e` (`BypassSandbox: true`): **Passed** — **41/41 Chromium E2E tests passed** (`0` page/hydration/CSP errors; `/playground` `58.4 avg FPS`, `/labs/load-balancer-tail-latency` `58.4 avg FPS`, `16.7 ms` p50)
+
+---
+
+## Phase 11 — Performance, Security & Quality Audit (Track A)
+
+- **Date:** 2026-12-05
+- **Hardware & Browser:** Apple M3 Pro (`11` cores, `36 GB` RAM / `38,654,705,664` bytes), `macOS 26.5.1 (25F80)`, `Node v24.18.0`, `pnpm 11.24.0`, `Playwright 1.65.1` (`chromium-1255`).
+- **Execution Mode & Model Routing Honesty:**
+  - **Independent Read-Only Audit Subagents (`research`, `Model: flash`, mapped as Hydrogen specialists per `GEMINI.md`):**
+    - `fc48138a` (`Simulation & Worker Performance Auditor`): audited `src/engine/`, `src/workers/`, Chaos/Case Study runners (`SIM-01..09`).
+    - `9d6bd2a9` (`Backend Security Auditor`): audited Auth.js, API routes, Zod validation, CSRF, quotas, headers, and secrets (`SEC-01..10`, `T-SEC-01`).
+    - `312ddc93` (`Frontend & 3D Performance Auditor`): audited App Router bundles, client components, accessibility, and R3F/Three.js GPU lifecycle (`FE-01..11`).
+    - `8963ab06` (`Content Quality & Localization Auditor`): audited all 96 labs, 34 presets, 12 case studies, 12 chaos scenarios, 20 interview exercises, and `vi`/`en` parity (`CON-01..07`).
+  - **Lead Planner, Execution & Final Verification (Two-phase Neon Planning + Execution turns):** Reproduced baseline defects empirically, gained user approval for **Track A** (targeted high-impact safe fixes), implemented and verified every fix, captured post-fix DES/bundle/Chromium benchmarks, added 17 unit regression tests + security/FPS E2E spec, and authored `docs/PERFORMANCE_REPORT.md`, `docs/SECURITY_AUDIT.md`, and `docs/QUALITY_REPORT.md`.
+
+### Key Deliverables Completed
+
+- **Audit & Compliance Documentation:**
+  - [`docs/PERFORMANCE_REPORT.md`](./PERFORMANCE_REPORT.md) — Empirical pre/post DES benchmarks, route JS chunk drops (`-63.6%` on `/learn/[track]/[lesson]`, `-47.4%` on `/labs/[slug]`), Chromium frame-time telemetry, 3D/FE optimizations, and Track B backlog.
+  - [`docs/SECURITY_AUDIT.md`](./SECURITY_AUDIT.md) — Remediation log (`SEC-01..SEC-10`, `T-SEC-01`), CSRF/CSP/validation/quota/replay-DoS hardening, `pnpm audit` analysis, and Track B upgrade queue.
+  - [`docs/QUALITY_REPORT.md`](./QUALITY_REPORT.md) — Lesson #12/#17 calibration, unbiased FNV-1a+Mulberry32 MCQ shuffling (`src/lib/shuffleOptions.ts`), 20/20 interview `modelSolution` `100/100` calibration, Dashboard migration to 12 real tracks, Chaos/Case-Study/VI copy fixes, and full verification matrix.
+- **Verification Results (2026-12-05):**
+  - `DATABASE_URL="postgresql://..." pnpm exec prisma validate`: **Passed** (`Prisma 6.19.3`)
+  - `pnpm lint`: **Passed** (`0` errors, `0` warnings)
+  - `pnpm typecheck`: **Passed** (`0` errors)
+  - `pnpm test`: **Passed** — **32/32 test files, 242/242 tests passed** (adds `tests/unit/audit/{engineReliabilityRegression.test.ts,securityHardeningRegression.test.ts,contentAndUiRegression.test.tsx}`)
+  - `pnpm build`: **Passed** — **291/291** static/SSG pages + API/dynamic routes, `0` leaked server secret values or connection strings across `98` client chunks
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **38/38 Chromium E2E tests passed** (adds `tests/e2e/audit-security-perf.spec.ts` checking CSP/security headers + sampling `/playground` at `43.6 avg FPS` / `16.70 ms p50` and `/labs/load-balancer-tail-latency` at `42.7 avg FPS` / `16.70 ms p50` under headless software WebGL)
 
 ---
 

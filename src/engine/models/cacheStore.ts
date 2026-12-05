@@ -153,6 +153,10 @@ export class DeterministicCacheStore {
     return this.put(key, nowMs, { dirty: false, isNullSentinel });
   }
 
+  public abortOriginFetch(key: string): void {
+    this.inFlightOriginMissKeys.delete(key);
+  }
+
   public put(
     key: string,
     nowMs: SimTimeMs,

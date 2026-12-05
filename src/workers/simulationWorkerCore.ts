@@ -216,23 +216,41 @@ export class SimulationWorkerController {
       return;
     }
 
-    const nowWallMs = this.timers.now();
-    const wallElapsed = Math.max(0, nowWallMs - this.lastWallTickMs);
-    this.lastWallTickMs = nowWallMs;
+    try {
+      const nowWallMs = this.timers.now();
+      const wallElapsed = Math.max(0, nowWallMs - this.lastWallTickMs);
+      this.lastWallTickMs = nowWallMs;
 
-    const scaledVirtualAdvance = wallElapsed * this.engine.playbackSpeed;
-    const boundedAdvance = Math.min(
-      this.maxVirtualAdvancePerBatchMs,
-      scaledVirtualAdvance,
-    );
+      const speed = this.engine.playbackSpeed;
+      const scaledVirtualAdvance = wallElapsed * speed;
+      const effectiveMaxAdvance = Math.min(
+        2000,
+        Math.max(
+          this.maxVirtualAdvancePerBatchMs,
+          Math.round(this.batchIntervalMs * speed * 1.5),
+        ),
+      );
+      const boundedAdvance = Math.min(
+        effectiveMaxAdvance,
+        scaledVirtualAdvance,
+      );
 
-    if (boundedAdvance > 0) {
-      this.engine.step(boundedAdvance);
-    }
+      if (boundedAdvance > 0) {
+        this.engine.step(boundedAdvance);
+      }
 
-    if (nowWallMs - this.lastSnapshotEmitMs >= this.snapshotThrottleMs) {
-      this.flushEvents();
-      this.emitSnapshot(this.engine, false, nowWallMs);
+      if (nowWallMs - this.lastSnapshotEmitMs >= this.snapshotThrottleMs) {
+        this.flushEvents();
+        this.emitSnapshot(this.engine, false, nowWallMs);
+      }
+    } catch (error) {
+      this.stopBatchLoop();
+      this.engine?.pause();
+      this.postMessage({
+        type: "ERROR",
+        message:
+          error instanceof Error ? error.message : "Simulation execution error.",
+      });
     }
   }
 

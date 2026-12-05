@@ -35,6 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import type { InterviewExerciseDefinition } from "@/content/schemas/interview";
 import { tBi } from "@/lib/i18n";
+import { shuffleOptionsDeterministically } from "@/lib/shuffleOptions";
 import {
   computeCapacityEstimate,
   evaluateCapacityEstimate,
@@ -867,7 +868,10 @@ export function InterviewStudioClient({
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="space-y-1.5">
-                    {q.options.map((opt) => {
+                    {shuffleOptionsDeterministically(
+                      q.options,
+                      `${exercise.id}:${q.id}`,
+                    ).map((opt) => {
                       const picked = selected === opt.id;
                       return (
                         <button

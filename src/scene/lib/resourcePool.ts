@@ -13,6 +13,8 @@ export interface SharedSceneResources {
   readonly sphereGeo: THREE.SphereGeometry;
   readonly packetSphereGeo: THREE.SphereGeometry;
   readonly basePedestalGeo: THREE.BoxGeometry;
+  readonly edgeConeGeo: THREE.ConeGeometry;
+  readonly unitPlaneGeo: THREE.PlaneGeometry;
   readonly baseBodyMat: THREE.MeshStandardMaterial;
   readonly darkChassisMat: THREE.MeshStandardMaterial;
   readonly metalTrimMat: THREE.MeshStandardMaterial;
@@ -28,6 +30,8 @@ export function createSharedSceneResources(): SharedSceneResources {
   const sphereGeo = new THREE.SphereGeometry(0.45, 16, 12);
   const packetSphereGeo = new THREE.SphereGeometry(0.11, 10, 10);
   const basePedestalGeo = new THREE.BoxGeometry(1.42, 0.14, 1.42);
+  const edgeConeGeo = new THREE.ConeGeometry(0.08, 0.18, 3);
+  const unitPlaneGeo = new THREE.PlaneGeometry(1, 1);
 
   const baseBodyMat = new THREE.MeshStandardMaterial({
     color: "#111b2e",
@@ -56,6 +60,8 @@ export function createSharedSceneResources(): SharedSceneResources {
     sphereGeo,
     packetSphereGeo,
     basePedestalGeo,
+    edgeConeGeo,
+    unitPlaneGeo,
     baseBodyMat,
     darkChassisMat,
     metalTrimMat,
@@ -68,6 +74,8 @@ export function createSharedSceneResources(): SharedSceneResources {
       sphereGeo.dispose();
       packetSphereGeo.dispose();
       basePedestalGeo.dispose();
+      edgeConeGeo.dispose();
+      unitPlaneGeo.dispose();
       baseBodyMat.dispose();
       darkChassisMat.dispose();
       metalTrimMat.dispose();

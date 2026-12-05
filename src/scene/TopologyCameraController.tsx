@@ -61,9 +61,23 @@ export function TopologyCameraController({
   const animatingRef = React.useRef(false);
   const goalPosRef = React.useRef(new THREE.Vector3(8, 8, 9));
   const goalTargetRef = React.useRef(new THREE.Vector3(0, 0, 0));
+  const boundsRef = React.useRef(bounds);
+  boundsRef.current = bounds;
+  const lastTriggerRef = React.useRef<{
+    readonly preset: CameraPreset;
+    readonly resetNonce: number;
+  } | null>(null);
 
   React.useEffect(() => {
-    const goal = computePresetGoal(preset, bounds);
+    const prev = lastTriggerRef.current;
+    const triggeredByUserOrMount =
+      prev === null || prev.preset !== preset || prev.resetNonce !== resetNonce;
+    if (!triggeredByUserOrMount) {
+      return;
+    }
+    lastTriggerRef.current = { preset, resetNonce };
+
+    const goal = computePresetGoal(preset, boundsRef.current);
     goalPosRef.current.copy(goal.position);
     goalTargetRef.current.copy(goal.target);
 
@@ -80,7 +94,7 @@ export function TopologyCameraController({
     }
 
     animatingRef.current = true;
-  }, [preset, resetNonce, bounds, reducedMotion, camera]);
+  }, [preset, resetNonce, reducedMotion, camera]);
 
   useFrame((_state, delta) => {
     if (!animatingRef.current) return;

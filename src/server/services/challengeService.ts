@@ -72,12 +72,7 @@ export class ChallengeService {
 
       const engine = new SimulationEngine(built.config);
       engine.play();
-      const stepMs = 100;
-      const totalSteps = Math.ceil(replay.durationMs / stepMs);
-      let snapshot = engine.getSnapshot();
-      for (let i = 0; i < totalSteps; i += 1) {
-        snapshot = engine.step(stepMs);
-      }
+      const snapshot = engine.runUntil(replay.durationMs);
 
       const evalResult = evaluateDesChallenge(snapshot, spec.challengeCriteria, {
         strategy: replay.overrides.strategy ?? built.defaultStrategy,
@@ -136,6 +131,7 @@ export class ChallengeService {
         verificationStatus: evalResult.passed ? "VERIFIED_PASS" : "VERIFIED_FAIL",
         clientClaimedPass: Boolean(input.clientClaimedPass),
         serverVerifiedPass: evalResult.passed,
+        requiresServerVerification: true,
         verificationNotes: evalResult.passed
           ? "Server deterministic DES replay satisfied all SLA challenge criteria."
           : "Server deterministic DES replay did not satisfy all SLA challenge criteria.",
@@ -161,6 +157,7 @@ export class ChallengeService {
       verificationStatus: "UNVERIFIED",
       clientClaimedPass: Boolean(input.clientClaimedPass),
       serverVerifiedPass: false,
+      requiresServerVerification: lesson.visualization.kind === "des_topology",
       verificationNotes:
         "Recorded as unverified client telemetry; no server-side simulation verification was performed.",
       source,

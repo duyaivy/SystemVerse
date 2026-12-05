@@ -88,6 +88,13 @@ export function LandingPageClient(): React.JSX.Element {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-accent-foreground"
+      >
+        {tBi(locale, "Chuyển đến nội dung chính", "Skip to main content")}
+      </a>
+
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -97,7 +104,7 @@ export function LandingPageClient(): React.JSX.Element {
             </span>
             <span className="text-sm">SystemVerse</span>
             <Badge variant="accent" className="hidden sm:inline-flex">
-              Phase 06 · 96 Labs
+              v1.0.0 · 96 Labs
             </Badge>
           </Link>
 
@@ -136,7 +143,7 @@ export function LandingPageClient(): React.JSX.Element {
         </div>
       </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {/* Hero Section */}
         <section className="border-b border-border bg-tech-grid">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
@@ -552,13 +559,18 @@ export function LandingPageClient(): React.JSX.Element {
               "SystemVerse · Learn Systems. Build Systems. Break Systems.",
             )}
           </span>
-          <span className="font-mono-tabular">
-            {tBi(
-              locale,
-              "Phase 06 · Song ngữ Tiếng Việt (mặc định) & English",
-              "Phase 06 · Bilingual Tiếng Việt (default) & English",
-            )}
-          </span>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="hover:text-foreground transition-colors">
+              {tBi(locale, "Quyền riêng tư & Dữ liệu", "Privacy & Data")}
+            </Link>
+            <span className="font-mono-tabular">
+              {tBi(
+                locale,
+                "v1.0.0 · Song ngữ Tiếng Việt (mặc định) & English",
+                "v1.0.0 · Bilingual Tiếng Việt (default) & English",
+              )}
+            </span>
+          </div>
         </div>
       </footer>
     </div>

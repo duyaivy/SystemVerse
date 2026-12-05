@@ -1,21 +1,17 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Phase 07 Auth Boundaries, Sign-In, Settings Sync & Bilingual Parity", () => {
-  test("GET /api/health reports phase 07 and authConfigured boolean", async ({
+  test("GET /api/health returns minimal status payload without internal environment details", async ({
     request,
   }) => {
     const res = await request.get("/api/health");
     expect(res.status()).toBe(200);
-    const body = (await res.json()) as {
-      status: string;
-      phase: string;
-      databaseConfigured: boolean;
-      authConfigured: boolean;
-    };
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.status).toBe("ok");
-    expect(body.phase).toBe("10");
-    expect(typeof body.databaseConfigured).toBe("boolean");
-    expect(typeof body.authConfigured).toBe("boolean");
+    expect(body.service).toBe("systemverse");
+    expect(typeof body.timestamp).toBe("string");
+    expect(body).not.toHaveProperty("databaseConfigured");
+    expect(body).not.toHaveProperty("authConfigured");
   });
 
   test("Protected /api/v1 endpoints enforce HTTP 401 when unauthenticated", async ({

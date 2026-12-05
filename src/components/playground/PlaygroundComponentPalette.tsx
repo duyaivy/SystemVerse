@@ -94,7 +94,7 @@ function matchesQuery(
   return fields.some((field) => field.toLowerCase().includes(query));
 }
 
-export function PlaygroundComponentPalette({
+export const PlaygroundComponentPalette = React.memo(function PlaygroundComponentPalette({
   selectedCount,
   onAddComponent,
   onCreateGroup,
@@ -520,4 +520,4 @@ export function PlaygroundComponentPalette({
       </div>
     </aside>
   );
-}
+});

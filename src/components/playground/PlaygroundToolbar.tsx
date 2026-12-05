@@ -157,7 +157,7 @@ function getAutosaveMeta(
   };
 }
 
-export function PlaygroundToolbar({
+export const PlaygroundToolbar = React.memo(function PlaygroundToolbar({
   status,
   speed,
   seed,
@@ -824,4 +824,4 @@ export function PlaygroundToolbar({
       </div>
     </header>
   );
-}
+});

@@ -35,7 +35,7 @@ export const TRACK_11_VI: Readonly<Record<string, LessonViOverlay>> = {
           "Mỗi tổ hợp giá trị metric label duy nhất sẽ cấp phát một time series hoàn toàn mới trong RAM của Prometheus/TSDB.",
         body: "Time-series database đánh chỉ mục mọi bộ `(metric_name, label_key=label_value)` duy nhất thành một active series trong bộ nhớ. Nếu bạn gắn `status_code=200|504` (`2` giá trị) và `route=/checkout` (`1` giá trị), bạn chỉ lưu `2` active series ngay cả ở mức 1,000,000 RPS. Nếu một lập trình viên vô tình thêm `user_id` hoặc `request_id` làm metric label, mỗi request sẽ tạo ra một series mới tinh—gây ra **cardinality explosion** làm OOM hệ thống giám sát ngay giữa lúc lưu lượng tăng đột biến! Hãy đặt các ID có cardinality cao vào **structured logs** và **trace span attributes**, tuyệt đối không đặt vào metric labels.",
         keyPoints: [
-          "Bounded metric labels: `service`, `method`, `route_template` (`/orders/:id`), `status_class` (`2xx`/`5xx`).",
+          "Nhãn metric giới hạn giá trị (bounded): `service`, `method`, `route_template` (`/orders/:id`), `status_class` (`2xx`/`5xx`).",
           "Các metric label bị cấm: `user_id`, `request_id`, chuỗi query URL thô, địa chỉ IP, thông báo lỗi không giới hạn.",
           "Khi chịu tải cao, việc ghi log đồng bộ không đệm ra đĩa/stdout có thể block luồng ứng dụng—hãy dùng cơ chế đẩy log bất đồng bộ không chặn (async non-blocking).",
         ],
@@ -1445,7 +1445,7 @@ export const TRACK_11_VI: Readonly<Record<string, LessonViOverlay>> = {
     ],
     theorySections: {
       "docker-four-concepts": {
-        heading: "Registry vs. OCI Image vs. Container Runtime vs. Container",
+        heading: "So sánh Registry, OCI Image, Container Runtime và Container",
         summary:
           "Container KHÔNG phải là một VM nhẹ—nó là một tiến trình Linux được cô lập dùng chung host kernel.",
         body: "Sự chính xác kỹ thuật bắt đầu bằng việc tách bạch bốn khái niệm thường bị đánh đồng: (1) **Container Registry** (Docker Hub, ECR, GHCR) là dịch vụ phân phối blob & manifest qua HTTP/OCI lưu trữ các layer định địa chỉ theo nội dung (`sha256:...`). (2) **OCI Image** là một hệ thống tệp phân tầng tar bất biến + cấu hình JSON (`ENTRYPOINT`, `ENV`) được cache cục bộ. (3) **Container Runtime** gồm một daemon bậc cao (`containerd`) thực hiện pull image và ủy quyền cho runtime OCI bậc thấp (`runc`) gọi các syscall của Linux kernel (`clone`, `unshare`, `pivot_root`). (4) **Container** là một tiến trình đang chạy sống trên host với một upper layer OverlayFS cho phép ghi mỏng của riêng nó.",
@@ -1795,7 +1795,7 @@ export const TRACK_11_VI: Readonly<Record<string, LessonViOverlay>> = {
     ],
     theorySections: {
       "k8s-planes-and-components": {
-        heading: "Control Plane vs. Worker Nodes vs. Workloads",
+        heading: "Phân tách Control Plane, Worker Nodes và Workloads",
         summary:
           "Control Plane quản lý trạng thái cụm và lập lịch; Worker Nodes chạy Pods và chuyển tiếp lưu lượng data-plane.",
         body: "Một cụm Kubernetes phân tách rạch ròi ba tầng: (1) **Control Plane**: `kube-apiserver` (cổng duy nhất xác thực & phục vụ trạng thái cụm), `etcd` (kho KV phân tán chạy Raft lưu mọi đối tượng cụm), `kube-scheduler` (gắn các Pod chưa lập lịch vào các Worker Node khả thi) và `kube-controller-manager` (chạy các vòng lặp đối chiếu như đảm bảo số lượng replica của `Deployment` khớp mong muốn). (2) **Worker Nodes**: `kubelet` (tác nhân trên node theo dõi `apiserver` và chỉ thị `containerd` chạy Pods), `kube-proxy` (duy trì quy tắc iptables/IPVS cho địa chỉ IP ảo của `Service`) và container runtime. (3) **Workloads**: `Pod` (đơn vị triển khai nhỏ nhất gồm các container đồng vị trí), `ReplicaSet`/`Deployment` (quản lý replica/rollout theo khai báo) và `Service` (điểm đầu cuối ảo ổn định).",

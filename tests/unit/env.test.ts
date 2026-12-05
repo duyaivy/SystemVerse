@@ -3,7 +3,7 @@ import { ZodError } from "zod";
 
 vi.mock("server-only", () => ({}));
 
-import { validateEnvObject } from "@/server/env";
+import { getProductionReadinessChecks, validateEnvObject } from "@/server/env";
 
 describe("Server environment validation (validateEnvObject)", () => {
   it("applies default values when optional variables are omitted", () => {
@@ -94,5 +94,33 @@ describe("Server environment validation (validateEnvObject)", () => {
     });
     expect(parsed.AUTH_GITHUB_ID).toBe("gh-id");
     expect(parsed.AUTH_DEV_CREDENTIALS_ENABLED).toBe("true");
+  });
+
+  it("rejects empty DIRECT_URL and validates LOG_LEVEL and ERROR_MONITORING_DSN", () => {
+    expect(() => validateEnvObject({ DIRECT_URL: "" })).toThrow(ZodError);
+    expect(() => validateEnvObject({ LOG_LEVEL: "verbose" })).toThrow(ZodError);
+
+    const parsed = validateEnvObject({
+      NODE_ENV: "production",
+      NEXT_PUBLIC_APP_URL: "https://systemverse.example.com",
+      DATABASE_URL: "postgresql://pooler:pass@db.example.com:6543/systemverse?pgbouncer=true",
+      DIRECT_URL: "postgresql://direct:pass@db.example.com:5432/systemverse",
+      AUTH_SECRET: "super-secret-token-value-1234567890",
+      AUTH_GITHUB_ID: "gh-id",
+      AUTH_GITHUB_SECRET: "gh-secret",
+      LOG_LEVEL: "warn",
+      ERROR_MONITORING_DSN: "https://ingest.example.com/123",
+    });
+
+    expect(parsed.DIRECT_URL).toContain("5432");
+    expect(parsed.LOG_LEVEL).toBe("warn");
+    expect(parsed.ERROR_MONITORING_DSN).toBe("https://ingest.example.com/123");
+
+    const checks = getProductionReadinessChecks(parsed);
+    expect(checks.readyForCloudAuth).toBe(true);
+    expect(checks.hasDirectUrl).toBe(true);
+    expect(checks.devCredentialsDisabled).toBe(true);
+    expect(checks.hasHttpsAppUrl).toBe(true);
+    expect(checks.warnings).toEqual([]);
   });
 });

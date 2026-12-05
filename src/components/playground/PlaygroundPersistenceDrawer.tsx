@@ -185,6 +185,51 @@ export function PlaygroundPersistenceDrawer({
   const [importErrors, setImportErrors] = React.useState<ReadonlyArray<string>>(
     [],
   );
+  const importModalRef = React.useRef<HTMLDivElement>(null);
+  const importTextareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const prevImportFocusRef = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (!importModalOpen) {
+      if (prevImportFocusRef.current) {
+        prevImportFocusRef.current.focus();
+        prevImportFocusRef.current = null;
+      }
+      return;
+    }
+    prevImportFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = setTimeout(() => {
+      importTextareaRef.current?.focus();
+    }, 30);
+
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseImportModal();
+      } else if (e.key === "Tab" && importModalRef.current) {
+        const focusables = importModalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [importModalOpen, onCloseImportModal]);
 
   const effectiveInspectId = inspectedArchId ?? activeArchId;
 
@@ -1679,6 +1724,7 @@ export function PlaygroundPersistenceDrawer({
       {/* Untrusted JSON Import Modal */}
       {importModalOpen && (
         <div
+          ref={importModalRef}
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
@@ -1733,6 +1779,7 @@ export function PlaygroundPersistenceDrawer({
               </div>
 
               <textarea
+                ref={importTextareaRef}
                 rows={10}
                 value={importText}
                 onChange={(e) => handleValidateImport(e.target.value)}

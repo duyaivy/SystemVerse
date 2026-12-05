@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { handleRouteError } from "@/server/errors";
-import { PAYLOAD_LIMITS, parseJsonBodyWithLimit } from "@/server/http";
+import {
+  assertSameOriginRequest,
+  PAYLOAD_LIMITS,
+  parseJsonBodyWithLimit,
+} from "@/server/http";
 import { enforceRateLimit } from "@/server/rateLimit";
 import { defaultArchitectureService } from "@/server/services/architectureService";
 import { UpdateShareSchema } from "@/server/validation/architecture";
@@ -11,6 +15,7 @@ export async function PATCH(
   context: { params: Promise<{ shareId: string }> },
 ): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
     enforceRateLimit(`shares:patch:${user.id}`, 30, 60_000);
     const { shareId } = await context.params;
@@ -31,10 +36,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ shareId: string }> },
 ): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
     enforceRateLimit(`shares:delete:${user.id}`, 30, 60_000);
     const { shareId } = await context.params;

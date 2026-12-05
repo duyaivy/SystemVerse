@@ -702,7 +702,7 @@ export const TRACK_07_VI: Readonly<Record<string, LessonViOverlay>> = {
         ],
       },
       "sd-client-vs-server-side": {
-        heading: "Client-Side Discovery Cache vs. Server-Side Active Probing",
+        heading: "Cache Discovery phía Client vs. Kiểm tra Chủ động phía Server",
         summary:
           "Cache phía client cắt giảm một chặng proxy nhưng có rủi ro định tuyến tới IP chết trong cache đến khi hết TTL; router phía server tập trung việc probe chủ động.",
         body: "Trong **Client-Side Discovery**, bên gọi truy vấn registry, cache danh sách endpoint cục bộ (ví dụ `clientCacheTtlMs = 5000 ms`) và tự chạy thuật toán chọn round-robin trong tiến trình. Tuy nhanh và phi tập trung, lớp cache cục bộ đó tạo ra tầng dữ liệu cũ thứ hai: ngay cả khi registry nhận ra `instance-2` không khỏe mạnh, các client vẫn tiếp tục gọi vào `instance-2` cho tới khi cache 5,000 ms cục bộ hết hạn (hoặc cơ chế passive circuit-breaking đẩy nó ra). Trong **Server-Side Discovery** (như router Envoy/ALB/kube-proxy), client gọi tới một IP ảo hoặc tên DNS duy nhất, và Load Balancer thực hiện các kiểm tra sức khỏe chủ động liên tục với pool—loại bỏ `instance-2` đã crash ngay lập tức mà không cần chờ cache của client hay lease TTL kéo dài của registry.",

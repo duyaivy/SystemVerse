@@ -499,13 +499,15 @@ const BLUEPRINTS: ReadonlyArray<LessonExerciseBlueprint> = [
         { id: "gw1", kind: "api_gateway", label: "Ingest Gateway", position: { x: 26, y: 50 }, config: { maxConcurrency: 48, maxQueueDepth: 120, processingLatencyMs: 3, rateLimitEnabled: true, rateLimitCapacity: 150, rateLimitRefillPerSec: 120 } },
         { id: "mq1", kind: "message_broker", label: "Webhook Broker + DLQ", position: { x: 46, y: 50 }, config: { maxConcurrency: 32, maxQueueDepth: 300, processingLatencyMs: 4, partitionCount: 8, consumerCount: 4, deliverySemantics: "at_least_once", maxDeliveryAttempts: 3, dlqEnabled: true, strategy: "least_connections" } },
         { id: "w1", kind: "worker", label: "Delivery Worker Pool", position: { x: 66, y: 50 }, config: { maxConcurrency: 24, maxQueueDepth: 120, processingLatencyMs: 15 } },
-        { id: "ext1", kind: "external_service", label: "Partner Endpoints", position: { x: 88, y: 50 }, config: { maxConcurrency: 32, maxQueueDepth: 120, processingLatencyMs: 25, failureProbability: 0.04, isTerminal: true } },
+        { id: "ext1", kind: "external_service", label: "Partner Endpoints", position: { x: 88, y: 34 }, config: { maxConcurrency: 32, maxQueueDepth: 120, processingLatencyMs: 25, failureProbability: 0.04, isTerminal: true } },
+        { id: "db1", kind: "sql_database", label: "Webhook Audit DB", position: { x: 88, y: 74 }, config: { maxConcurrency: 24, maxQueueDepth: 80, processingLatencyMs: 6, isTerminal: true } },
       ],
       connections: [
         { id: "e1", sourceId: "c1", targetId: "gw1", baseLatencyMs: 4 },
         { id: "e2", sourceId: "gw1", targetId: "mq1", baseLatencyMs: 3 },
         { id: "e3", sourceId: "mq1", targetId: "w1", baseLatencyMs: 3 },
         { id: "e4", sourceId: "w1", targetId: "ext1", baseLatencyMs: 8 },
+        { id: "e5", sourceId: "w1", targetId: "db1", baseLatencyMs: 4 },
       ],
     },
     benchmarkRps: 50,
@@ -665,7 +667,7 @@ const BLUEPRINTS: ReadonlyArray<LessonExerciseBlueprint> = [
     ],
     nonFunctional: [
       { id: "nfr-1", label: { vi: "Độ trễ p95 < 95ms với tỷ lệ hit cao cho truy vấn lặp", en: "p95 < 95ms with hot-query & prefix cache shielding" }, metricTarget: "< 95ms", isCore: true },
-      { id: "nfr-2", label: { vi: "Near real-time indexing (1–5s)", en: "Near real-time indexing (1–5s)" }, isCore: true },
+      { id: "nfr-2", label: { vi: "Đánh chỉ mục gần thời gian thực (1–5 giây)", en: "Near real-time indexing (1–5s)" }, isCore: true },
       { id: "nfr-3", label: { vi: "Khả dụng >= 99.9%", en: "Availability >= 99.9%" }, metricTarget: "99.9%", isCore: true },
       { id: "nfr-4", label: { vi: "Giao dịch tài chính ACID đa ngân hàng", en: "Cross-bank ACID settlement" }, isCore: false },
     ],
@@ -713,6 +715,7 @@ const BLUEPRINTS: ReadonlyArray<LessonExerciseBlueprint> = [
     referenceEndpoints: [
       { id: "ep1", method: "GET", path: "/api/v1/search?q={query}&page=1", summary: { vi: "Tìm kiếm toàn văn phân trang", en: "Full-text ranked search query" }, requestSummary: "Query: q, filters, cursor", responseSummary: "200 OK { hits, totalEstimated, tookMs }", idempotencyOrAuthNote: { vi: "Public rate-limited + query cache", en: "Rate-limited + cached hot queries" } },
       { id: "ep2", method: "GET", path: "/api/v1/autocomplete?prefix={p}", summary: { vi: "Gợi ý top-10 tiền tố tức thì", en: "Top-10 prefix autocomplete suggestions" }, requestSummary: "Query: prefix (min 2 chars)", responseSummary: "200 OK { suggestions: [...] }", idempotencyOrAuthNote: { vi: "Edge/Redis LFU cache + client debounce", en: "Edge/Redis LFU cache + client debouncing" } },
+      { id: "ep3", method: "POST", path: "/api/v1/documents/index", summary: { vi: "Đẩy tài liệu vào pipeline đánh chỉ mục", en: "Submit document updates for async indexing" }, requestSummary: "{ docId, title, body, updatedAt }", responseSummary: "202 Accepted { indexJobId }", idempotencyOrAuthNote: { vi: "Service JWT + monotonic docVersion upsert", en: "Service JWT + docVersion idempotency check" } },
     ],
     referenceEntities: [
       { id: "dm1", name: "inverted_index_postings", storageEngine: "Elasticsearch / OpenSearch Segments", partitionOrIndexKey: "SHARD BY hash(doc_id) -> per-shard inverted term dictionary", fields: [{ name: "term", type: "KEYWORD", constraint: "FST INDEXED" }, { name: "postings", type: "COMPRESSED_DOC_IDS", constraint: "BM25 FREQ/POS" }, { name: "doc_id", type: "UUID", constraint: "ROUTING KEY" }], accessPattern: { vi: "Scatter-gather theo term trên các shard phân hoạch theo document_id", en: "Scatter-gather term postings across document-partitioned index shards" } },

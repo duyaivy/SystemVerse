@@ -255,10 +255,11 @@ export class InMemoryChallengeRepository implements ChallengeRepository {
 
     const key = `${data.userId}::${data.lessonId}`;
     const existing = this.state.progress.get(key);
+    const canCreditClientClaim = !data.requiresServerVerification;
     const nextPassed =
       (existing?.challengePassed ?? false) ||
       data.serverVerifiedPass ||
-      data.clientClaimedPass;
+      (canCreditClientClaim && data.clientClaimedPass);
     const nextVerified =
       (existing?.challengeVerified ?? false) || data.serverVerifiedPass;
 
@@ -497,6 +498,7 @@ export class InMemoryArchitectureRepository implements ArchitectureRepository {
 
   async resolvePublicShareByToken(
     shareToken: string,
+    options?: { readonly incrementViewCount?: boolean },
   ): Promise<PublicSharedArchitectureDto | null> {
     const share = [...this.state.shares.values()].find(
       (s) => s.shareToken === shareToken,
@@ -526,11 +528,15 @@ export class InMemoryArchitectureRepository implements ArchitectureRepository {
       }
     }
 
-    const updatedShare: SharedArchitectureRecord = {
-      ...share,
-      viewCount: share.viewCount + 1,
-    };
-    this.state.shares.set(share.id, updatedShare);
+    const incrementViewCount = options?.incrementViewCount ?? true;
+    const nextViewCount = incrementViewCount ? share.viewCount + 1 : share.viewCount;
+    if (incrementViewCount) {
+      const updatedShare: SharedArchitectureRecord = {
+        ...share,
+        viewCount: nextViewCount,
+      };
+      this.state.shares.set(share.id, updatedShare);
+    }
 
     return {
       shareToken: share.shareToken,
@@ -542,7 +548,7 @@ export class InMemoryArchitectureRepository implements ArchitectureRepository {
       allowFork: share.allowFork,
       versionNumber: verNum,
       document: doc,
-      viewCount: updatedShare.viewCount,
+      viewCount: nextViewCount,
       createdAtIso: share.createdAt.toISOString(),
     };
   }

@@ -5,29 +5,105 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  quality:
+    name: Lint, Typecheck & Tests
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/systemverse?schema=public
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/systemverse?schema=public
+      NEXT_PUBLIC_DEFAULT_LOCALE: vi
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - name: Install dependencies
+
+      - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
-      - name: Lint
+
+      - name: Validate Prisma schema
+        run: pnpm db:validate
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Run ESLint
         run: pnpm lint
-      - name: Typecheck
+
+      - name: Run TypeScript typecheck
         run: pnpm typecheck
-      - name: Unit tests
-        run: pnpm test
-      - name: Production build
+
+      - name: Run unit tests
+        run: pnpm test:unit
+
+      - name: Run integration tests
+        run: pnpm test:integration
+
+  build-and-e2e:
+    name: Production Build & E2E Smoke
+    runs-on: ubuntu-latest
+    needs: [quality]
+    env:
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_DEFAULT_LOCALE: vi
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Build production bundle
         run: pnpm build
-      - name: Install Playwright browsers
+
+      - name: Verify zero server secrets in client chunks
+        run: |
+          if grep -rnE "postgresql://|postgres_dev_password|AUTH_GITHUB_SECRET|AUTH_GOOGLE_SECRET|ERROR_MONITORING_DSN" .next/static/chunks/; then
+            echo "ERROR: Potential server secret or connection string leaked into client chunks."
+            exit 1
+          fi
+
+      - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: E2E tests
+
+      - name: Run Playwright E2E smoke tests
         run: pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

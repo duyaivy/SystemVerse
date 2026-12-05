@@ -71,7 +71,10 @@ export class ConsistentHashRing {
         vnodeIndex: v,
       });
     }
-    this.points.sort((a, b) => a.hash - b.hash || a.nodeId.localeCompare(b.nodeId));
+    this.points.sort(
+      (a, b) =>
+        a.hash - b.hash || (a.nodeId < b.nodeId ? -1 : a.nodeId > b.nodeId ? 1 : 0),
+    );
   }
 
   public removeNode(nodeId: NodeId): void {
@@ -156,6 +159,8 @@ export class ConsistentHashRing {
 export class ConsistentHashBalancer implements LoadBalancerAlgorithm {
   public readonly strategy: LoadBalancingStrategy = "consistent_hash";
   private seq = 0;
+  private cachedTargetsKey = "";
+  private cachedRing: ConsistentHashRing | null = null;
 
   public selectTarget(
     targets: ReadonlyArray<LoadBalancerTarget>,
@@ -165,17 +170,29 @@ export class ConsistentHashBalancer implements LoadBalancerAlgorithm {
     const healthyTargets = targets.filter((t) => t.healthy);
     if (healthyTargets.length === 0) return undefined;
 
-    const ring = new ConsistentHashRing(
-      16,
-      healthyTargets.map((t) => t.nodeId),
-    );
+    let targetsKey = "";
+    for (let i = 0; i < healthyTargets.length; i += 1) {
+      if (i > 0) targetsKey += "\u0000";
+      targetsKey += healthyTargets[i]!.nodeId;
+    }
+
+    if (!this.cachedRing || this.cachedTargetsKey !== targetsKey) {
+      this.cachedRing = new ConsistentHashRing(
+        16,
+        healthyTargets.map((t) => t.nodeId),
+      );
+      this.cachedTargetsKey = targetsKey;
+    }
+
     const key = `session-${this.seq % 64}`;
     this.seq += 1;
-    const chosenNodeId = ring.getNodeForKey(key);
+    const chosenNodeId = this.cachedRing.getNodeForKey(key);
     return healthyTargets.find((t) => t.nodeId === chosenNodeId) ?? healthyTargets[0];
   }
 
   public reset(): void {
     this.seq = 0;
+    this.cachedTargetsKey = "";
+    this.cachedRing = null;
   }
 }

@@ -3132,7 +3132,7 @@ export const CASE_STUDIES_BATCH_03: ReadonlyArray<CaseStudyDefinition> = [
       {
         id: "ta-read-write",
         metric: { vi: "Tỷ lệ Đọc / Tạo bài viết", en: "Feed Read / Post Write Ratio" },
-        value: "100 : 1 (cực kỳ lệch về đọc)",
+        value: "100 : 1",
         rationale: {
           vi: "Người dùng mở bảng tin hàng chục lần mỗi ngày nhưng chỉ đăng trung bình vài bài một tuần.",
           en: "Users refresh their home feed dozens of times daily while authoring relatively few posts.",

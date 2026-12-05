@@ -34,8 +34,10 @@ describe("Prisma schema & initial PostgreSQL migration structure", () => {
     });
   }
 
-  it("uses postgresql datasource provider and enforces unique/cascade constraints", () => {
-    expect(schema).toContain('provider = "postgresql"');
+  it("uses postgresql datasource provider with directUrl and enforces unique/cascade constraints", () => {
+    expect(schema).toContain('provider  = "postgresql"');
+    expect(schema).toContain('url       = env("DATABASE_URL")');
+    expect(schema).toContain('directUrl = env("DIRECT_URL")');
     expect(schema).toContain("@@unique([userId, lessonId])");
     expect(schema).toContain("@@unique([userId, slug])");
     expect(schema).toContain("@@unique([architectureId, versionNumber])");

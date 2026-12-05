@@ -3,10 +3,12 @@
 import * as React from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
+import type { SharedSceneResources } from "../lib/resourcePool";
 import type { SceneRegionViewModel } from "../types";
 
 export interface RegionBoundaryProps {
   readonly region: SceneRegionViewModel;
+  readonly resources?: SharedSceneResources;
 }
 
 /**
@@ -15,6 +17,7 @@ export interface RegionBoundaryProps {
  */
 export function RegionBoundary({
   region,
+  resources,
 }: RegionBoundaryProps): React.JSX.Element {
   const [cx, cy, cz] = region.center;
   const [width, depth] = region.size;
@@ -76,11 +79,13 @@ export function RegionBoundary({
     <group>
       {/* Subtle translucent ground zone plane */}
       <mesh
+        geometry={resources?.unitPlaneGeo}
         position={[cx, cy + 0.004, cz]}
         rotation={[-Math.PI / 2, 0, 0]}
+        scale={resources ? [width, depth, 1] : [1, 1, 1]}
         receiveShadow
       >
-        <planeGeometry args={[width, depth]} />
+        {!resources && <planeGeometry args={[width, depth]} />}
         <meshBasicMaterial
           color={region.accentHex}
           transparent

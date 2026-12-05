@@ -86,6 +86,26 @@ function CaptureBridge({
   return null;
 }
 
+function WebGLContextLostGuard({
+  onContextLost,
+}: {
+  readonly onContextLost?: () => void;
+}): null {
+  const gl = useThree((s) => s.gl);
+  React.useEffect(() => {
+    const canvas = gl.domElement;
+    const handleLost = (event: Event): void => {
+      event.preventDefault();
+      onContextLost?.();
+    };
+    canvas.addEventListener("webglcontextlost", handleLost, false);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", handleLost, false);
+    };
+  }, [gl, onContextLost]);
+  return null;
+}
+
 export const Playground3DCanvas = React.forwardRef<
   Playground3DCanvasHandle,
   Playground3DCanvasProps
@@ -155,6 +175,65 @@ export const Playground3DCanvas = React.forwardRef<
   }, [inspectedTraceId, snapshot]);
 
   const selectedSet = React.useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+
+  const staticBounds = React.useMemo(() => {
+    const mockNodes: SceneNodeViewModel[] = document.nodes.map((docNode, idx) => {
+      const rawX = docNode.position?.x ?? 18 + (idx % 5) * 16;
+      const rawY = docNode.position?.y ?? 24 + Math.floor(idx / 5) * 20;
+      const catalog = getComponentCatalogItem(docNode.kind);
+      return {
+        id: docNode.id,
+        kind: catalog.sceneKind,
+        label: docNode.label,
+        position: projectSchematicToWorld(rawX, rawY),
+        status: "healthy",
+        visualState: "healthy",
+        utilization: 0,
+        queueDepth: 0,
+        maxQueueDepth: docNode.config?.maxQueueDepth ?? 64,
+        activeRequests: 0,
+        maxConcurrency: docNode.config?.maxConcurrency ?? 1,
+        processedCount: 0,
+        rejectedCount: 0,
+        failedCount: 0,
+        isBackpressured: false,
+        isSelected: false,
+        isHovered: false,
+        isConnectedToSelected: false,
+      };
+    });
+    return computeSceneBounds(mockNodes);
+  }, [document.nodes]);
+
+  const staticEdgeGeometry = React.useMemo(() => {
+    const posById = new Map<string, Vec3Tuple>();
+    document.nodes.forEach((docNode, idx) => {
+      const rawX = docNode.position?.x ?? 18 + (idx % 5) * 16;
+      const rawY = docNode.position?.y ?? 24 + Math.floor(idx / 5) * 20;
+      posById.set(docNode.id, projectSchematicToWorld(rawX, rawY));
+    });
+    return document.connections
+      .map((conn): SceneEdgeViewModel | null => {
+        const from = posById.get(conn.sourceId);
+        const to = posById.get(conn.targetId);
+        if (!from || !to) return null;
+        return {
+          id: conn.id,
+          sourceId: conn.sourceId,
+          targetId: conn.targetId,
+          from,
+          to,
+          enabled: conn.enabled ?? true,
+          inFlightCount: 0,
+          packetLossRate: conn.packetLossRate ?? 0,
+          latencyMultiplier: 1,
+          isHighlighted: false,
+          isDegraded: false,
+          isPartitioned: conn.enabled === false,
+        };
+      })
+      .filter((e): e is SceneEdgeViewModel => e !== null);
+  }, [document.nodes, document.connections]);
 
   const sceneData = React.useMemo(() => {
     const posById = new Map<string, Vec3Tuple>();
@@ -270,8 +349,7 @@ export const Playground3DCanvas = React.forwardRef<
       })
       .filter((r): r is SceneRegionViewModel => r !== null);
 
-    const bounds = computeSceneBounds(nodes);
-    return { nodes, edges, regions, bounds };
+    return { nodes, edges, regions };
   }, [
     document,
     snapshot,
@@ -298,11 +376,11 @@ export const Playground3DCanvas = React.forwardRef<
     }
     return pool.buildFrame(
       snapshot.activePackets,
-      sceneData.edges,
+      staticEdgeGeometry,
       snapshot.recentEvents,
       qualitySettings.maxVisualPackets,
     );
-  }, [snapshot, sceneData.edges, qualitySettings.maxVisualPackets]);
+  }, [snapshot, staticEdgeGeometry, qualitySettings.maxVisualPackets]);
 
   const handlePlanePointerMove = (e: ThreeEvent<PointerEvent>): void => {
     if (!draggingNodeId) return;
@@ -332,7 +410,6 @@ export const Playground3DCanvas = React.forwardRef<
         antialias: qualitySettings.antialias,
         powerPreference: "high-performance",
         alpha: false,
-        preserveDrawingBuffer: true,
       }}
       camera={{ position: [9, 8.5, 10], fov: 42, near: 0.1, far: 120 }}
       onPointerMissed={() => {
@@ -340,15 +417,9 @@ export const Playground3DCanvas = React.forwardRef<
         handlePlanePointerUp();
       }}
       onPointerUp={handlePlanePointerUp}
-      onCreated={({ gl }) => {
-        const handleLost = (event: Event): void => {
-          event.preventDefault();
-          onContextLost?.();
-        };
-        gl.domElement.addEventListener("webglcontextlost", handleLost, false);
-      }}
       className="h-full w-full"
     >
+      <WebGLContextLostGuard onContextLost={onContextLost} />
       <color attach="background" args={["#060a14"]} />
       <fog attach="fog" args={["#060a14", 22, 48]} />
       <AdaptiveDpr pixelated />
@@ -393,13 +464,13 @@ export const Playground3DCanvas = React.forwardRef<
       <TopologyCameraController
         preset={cameraPreset}
         resetNonce={cameraResetNonce}
-        bounds={sceneData.bounds}
+        bounds={staticBounds}
         reducedMotion={reducedMotion}
         controlsEnabled={!draggingNodeId}
       />
 
       {sceneData.regions.map((region) => (
-        <RegionBoundary key={region.id} region={region} />
+        <RegionBoundary key={region.id} region={region} resources={resources} />
       ))}
 
       {sceneData.edges.map((edge) => (

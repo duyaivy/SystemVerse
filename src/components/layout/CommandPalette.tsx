@@ -62,6 +62,8 @@ export function CommandPalette({
   const [query, setQuery] = React.useState("");
   const [selectedIndex, setSelectedIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const previousActiveRef = React.useRef<HTMLElement | null>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
 
   const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -96,13 +98,23 @@ export function CommandPalette({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, setOpen]);
 
-  // Focus input on open
+  // Focus input on open + restore previous focus on close + cancel pending timer on unmount
   React.useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
+    if (!isOpen) {
+      if (previousActiveRef.current) {
+        previousActiveRef.current.focus();
+        previousActiveRef.current = null;
+      }
+      return;
     }
+    previousActiveRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 50);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [isOpen]);
 
   const categoryLabels = React.useMemo<Record<CommandCategory, string>>(
@@ -415,9 +427,27 @@ export function CommandPalette({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={tBi(locale, "Bảng lệnh", "Command Palette")}
+      onKeyDown={(e) => {
+        if (e.key !== "Tab" || !dialogRef.current) return;
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 px-4"
     >
       {/* Backdrop */}

@@ -160,6 +160,32 @@ export function SceneViewportShell({
 
   const layout = React.useMemo(() => buildLayoutFromFixture(lab), [lab]);
 
+  const staticBounds = React.useMemo(() => {
+    const entries = Object.values(layout);
+    if (entries.length === 0) {
+      return { center: [0, 0, 0] as const, radius: 8 };
+    }
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    for (const entry of entries) {
+      const pos = entry.position;
+      if (pos[0] < minX) minX = pos[0];
+      if (pos[0] > maxX) maxX = pos[0];
+      if (pos[2] < minZ) minZ = pos[2];
+      if (pos[2] > maxZ) maxZ = pos[2];
+    }
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const dx = Math.max(4, maxX - minX + 4);
+    const dz = Math.max(4, maxZ - minZ + 4);
+    return {
+      center: [cx, 0, cz] as const,
+      radius: Math.sqrt(dx * dx + dz * dz) * 0.55,
+    };
+  }, [layout]);
+
   const adaptedScene = React.useMemo(
     () =>
       adaptSnapshotToScene({
@@ -423,6 +449,14 @@ export function SceneViewportShell({
 
       {/* Main Spatial Viewport Area */}
       <div className="relative flex-1 min-h-[340px]">
+        {effectiveMode === "3d" && !mounted && (
+          <div className="flex h-full min-h-[340px] w-full flex-col items-center justify-center gap-2 bg-[#060a14] text-xs text-slate-300">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+            <span>
+              {tBi(locale, "Đang chuẩn bị khung cảnh 3D...", "Preparing 3D topology scene...")}
+            </span>
+          </div>
+        )}
         {effectiveMode === "3d" && mounted && (
           <SceneErrorBoundary
             onError={() => setWebglFailed(true)}
@@ -442,7 +476,7 @@ export function SceneViewportShell({
               edges={adaptedScene.edges}
               regions={adaptedScene.regions}
               packetFrame={packetFrame}
-              bounds={adaptedScene.bounds}
+              bounds={staticBounds}
               cameraPreset={cameraPreset}
               cameraResetNonce={cameraResetNonce}
               quality={quality}

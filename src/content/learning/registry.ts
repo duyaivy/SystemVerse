@@ -59,6 +59,24 @@ export const PUBLISHED_FUNDAMENTAL_LESSONS_VI: ReadonlyArray<LessonDefinition> =
     ),
   );
 
+export interface LessonNavLink {
+  readonly id: string;
+  readonly trackSlug: string;
+  readonly slug: string;
+  readonly number: number;
+  readonly title: string;
+}
+
+export function toLessonNavLink(lesson: LessonDefinition): LessonNavLink {
+  return {
+    id: lesson.id,
+    trackSlug: lesson.trackSlug,
+    slug: lesson.slug,
+    number: lesson.number,
+    title: lesson.title,
+  };
+}
+
 export function getPublishedFundamentalLessons(
   locale: Locale = "en",
 ): ReadonlyArray<LessonDefinition> {

@@ -1,20 +1,94 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import type { VisualizationSpec } from "@/content/schemas/lesson";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
-import { ProtocolTimelineVisualizer } from "./ProtocolTimelineVisualizer";
-import { ConsistentHashRingVisualizer } from "./ConsistentHashRingVisualizer";
-import { StorageIndexVisualizer } from "./StorageIndexVisualizer";
-import { TransactionConcurrencyVisualizer } from "./TransactionConcurrencyVisualizer";
-import { MessagingStreamingVisualizer } from "./MessagingStreamingVisualizer";
-import { DistributedDataVisualizer } from "./DistributedDataVisualizer";
-import { MicroservicesPatternVisualizer } from "./MicroservicesPatternVisualizer";
-import { DistributedAlgorithmsStorageVisualizer } from "./DistributedAlgorithmsStorageVisualizer";
-import { SecurityArchitectureVisualizer } from "./SecurityArchitectureVisualizer";
-import { ObservabilityInfraVisualizer } from "./ObservabilityInfraVisualizer";
-import { LargeScaleArchitectureVisualizer } from "./LargeScaleArchitectureVisualizer";
+
+function VisualizerLoadingPlaceholder(): React.JSX.Element {
+  return (
+    <div className="flex min-h-[320px] items-center justify-center rounded-md border border-border bg-surface p-6 text-xs text-muted-foreground">
+      <span className="animate-pulse">Loading visualizer module...</span>
+    </div>
+  );
+}
+
+const ProtocolTimelineVisualizer = dynamic(
+  () =>
+    import("./ProtocolTimelineVisualizer").then(
+      (m) => m.ProtocolTimelineVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const ConsistentHashRingVisualizer = dynamic(
+  () =>
+    import("./ConsistentHashRingVisualizer").then(
+      (m) => m.ConsistentHashRingVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const StorageIndexVisualizer = dynamic(
+  () =>
+    import("./StorageIndexVisualizer").then((m) => m.StorageIndexVisualizer),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const TransactionConcurrencyVisualizer = dynamic(
+  () =>
+    import("./TransactionConcurrencyVisualizer").then(
+      (m) => m.TransactionConcurrencyVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const MessagingStreamingVisualizer = dynamic(
+  () =>
+    import("./MessagingStreamingVisualizer").then(
+      (m) => m.MessagingStreamingVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const DistributedDataVisualizer = dynamic(
+  () =>
+    import("./DistributedDataVisualizer").then(
+      (m) => m.DistributedDataVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const MicroservicesPatternVisualizer = dynamic(
+  () =>
+    import("./MicroservicesPatternVisualizer").then(
+      (m) => m.MicroservicesPatternVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const DistributedAlgorithmsStorageVisualizer = dynamic(
+  () =>
+    import("./DistributedAlgorithmsStorageVisualizer").then(
+      (m) => m.DistributedAlgorithmsStorageVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const SecurityArchitectureVisualizer = dynamic(
+  () =>
+    import("./SecurityArchitectureVisualizer").then(
+      (m) => m.SecurityArchitectureVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const ObservabilityInfraVisualizer = dynamic(
+  () =>
+    import("./ObservabilityInfraVisualizer").then(
+      (m) => m.ObservabilityInfraVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
+const LargeScaleArchitectureVisualizer = dynamic(
+  () =>
+    import("./LargeScaleArchitectureVisualizer").then(
+      (m) => m.LargeScaleArchitectureVisualizer,
+    ),
+  { ssr: true, loading: VisualizerLoadingPlaceholder },
+);
 
 export interface StepVisualizerHostProps {
   readonly spec: Extract<VisualizationSpec, { readonly kind: "step_visualizer" }>;

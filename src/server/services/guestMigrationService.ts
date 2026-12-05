@@ -83,17 +83,15 @@ export class GuestMigrationService {
         });
 
       if (hasAllQuizAnswers) {
-        const quizResult = await this.learningService.submitQuizAttempt(
+        await this.learningService.submitQuizAttempt(
           userId,
           {
             lessonId: lesson.id,
             answers: entry.quizSelectedAnswers,
           },
           "GUEST_MIGRATION",
+          { skipAchievementEvaluation: true },
         );
-        for (const code of quizResult.unlockedAchievements) {
-          newlyUnlocked.add(code);
-        }
         quizzesRegraded += 1;
       }
 
@@ -112,6 +110,7 @@ export class GuestMigrationService {
           verificationStatus: "UNVERIFIED",
           clientClaimedPass: true,
           serverVerifiedPass: false,
+          requiresServerVerification: lesson.visualization.kind === "des_topology",
           verificationNotes:
             "Migrated from guest browser storage; unverified until re-run on server DES replay.",
           source: "GUEST_MIGRATION",

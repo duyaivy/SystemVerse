@@ -22,19 +22,14 @@ const CORNER_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-0.82, 0.82],
 ];
 
-/**
- * Renders non-intrusive isometric selection, hover, and neighbor-connection
- * brackets/halos around a node pedestal using shared pooled geometries.
- */
-export function SelectionOutline({
+function SelectionOutlineActive({
   isSelected,
   isHovered,
-  isConnected,
   resources,
   accentHex = "#22d3ee",
   reducedMotion = false,
   scale = 1,
-}: SelectionOutlineProps): React.JSX.Element | null {
+}: SelectionOutlineProps): React.JSX.Element {
   const groupRef = React.useRef<THREE.Group | null>(null);
   const ringMatRef = React.useRef<THREE.MeshBasicMaterial | null>(null);
 
@@ -55,10 +50,6 @@ export function SelectionOutline({
         0.78 + Math.sin(state.clock.elapsedTime * 3.6) * 0.14;
     }
   });
-
-  if (!isSelected && !isHovered && !isConnected) {
-    return null;
-  }
 
   const color = isSelected
     ? "#22d3ee"
@@ -119,4 +110,18 @@ export function SelectionOutline({
         })}
     </group>
   );
+}
+
+/**
+ * Renders non-intrusive isometric selection, hover, and neighbor-connection
+ * brackets/halos around a node pedestal using shared pooled geometries.
+ * Only mounts the useFrame hook when the node is active.
+ */
+export function SelectionOutline(
+  props: SelectionOutlineProps,
+): React.JSX.Element | null {
+  if (!props.isSelected && !props.isHovered && !props.isConnected) {
+    return null;
+  }
+  return <SelectionOutlineActive {...props} />;
 }

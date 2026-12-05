@@ -129,10 +129,11 @@ export function NetworkEdge({
         </group>
       ) : (
         <mesh
+          geometry={resources?.edgeConeGeo}
           position={midpoint}
           rotation={[Math.PI / 2, 0, -directionYaw]}
         >
-          <coneGeometry args={[0.08, 0.18, 3]} />
+          {!resources && <coneGeometry args={[0.08, 0.18, 3]} />}
           <meshBasicMaterial
             color={color}
             transparent

@@ -549,7 +549,7 @@ export const CHAOS_SCENARIOS_BATCH_03: ReadonlyArray<ChaosScenarioDefinition> = 
     },
     steadyState: {
       description: {
-        vi: "Sau khi tầng phụ thuộc gặp bão retry và lỗi dây chuyền, giữ khả năng phục hồi p95 <= 160ms và error rate cuối phiên <= 35% (hoặc isolate qua fallback) thay vì sập 100%.",
+        vi: "Sau khi tầng phụ thuộc gặp bão retry và lỗi dây chuyền, giữ khả năng phục hồi p95 <= 160ms và error rate cuối phiên <= 20% (cách ly qua fallback) thay vì sập 100%.",
         en: "Contain retry storms and cascading crashes so fallback keeps p95 <= 160ms and steady-state error rate <= 20% instead of 100% collapse.",
       },
       hypothesis: {
@@ -640,7 +640,7 @@ export const CHAOS_SCENARIOS_BATCH_03: ReadonlyArray<ChaosScenarioDefinition> = 
     ],
     rootCauseAnalysis: {
       symptomSummary: {
-        vi: "Retry cố định không backoff khuếch đại lưu lượng vào PSP đang lỗi 25%, sau đó sập dây chuyền làm 100% request chết hẳn.",
+        vi: "Retry cố định không backoff khuếch đại lưu lượng vào PSP đang lỗi 5%, sau đó sập dây chuyền làm 100% request chết hẳn.",
         en: "Unjittered retries amplify load against a failing PSP, followed by a sequential cascade wiping out the entire call path.",
       },
       diagnosticQuestion: {

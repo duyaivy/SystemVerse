@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
@@ -14,7 +15,16 @@ import type {
 } from "@/lib/backendContracts";
 
 const devCredentialsInputSchema = z.object({
-  email: z.string().trim().email().max(160),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .transform((v) => v.normalize("NFC").toLowerCase())
+    .pipe(z.string().email())
+    .refine(
+      (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && /^[\x21-\x7e]+$/.test(v),
+      "Email must be a valid ASCII address.",
+    ),
   name: z.string().trim().min(2).max(80).optional(),
 });
 
@@ -108,9 +118,11 @@ function createNextAuthInstance() {
     );
   }
 
+  const ephemeralFallbackSecret = randomBytes(32).toString("hex");
+
   const config: NextAuthConfig = {
     ...(prisma ? { adapter: PrismaAdapter(prisma) } : {}),
-    secret: env.AUTH_SECRET ?? "development-unconfigured-placeholder-secret-32chars",
+    secret: env.AUTH_SECRET ?? ephemeralFallbackSecret,
     session: {
       strategy: devCredentialsEnabled || !prisma ? "jwt" : "database",
     },
@@ -162,8 +174,11 @@ export async function getCurrentUser(): Promise<AuthenticatedUserSummary | null>
 
   try {
     const session = await auth();
-    const sessionUserId = session?.user?.id;
-    if (!sessionUserId) {
+    if (!session || typeof session !== "object" || "error" in session) {
+      return null;
+    }
+    const sessionUserId = session.user?.id;
+    if (typeof sessionUserId !== "string" || sessionUserId.length === 0) {
       return null;
     }
 

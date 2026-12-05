@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/server/errors";
 import {
   defaultArchitectureRepository,
   type ArchitectureRepository,
@@ -22,6 +22,10 @@ import type {
   UpdateArchitectureInput,
   UpdateShareInput,
 } from "@/server/validation/architecture";
+
+export const MAX_ARCHITECTURES_PER_USER = 50;
+export const MAX_SHARES_PER_USER = 20;
+export const MAX_VERSIONS_PER_ARCHITECTURE = 100;
 
 function computeDocumentChecksum(document: ArchitectureDocument): string {
   return createHash("sha256").update(JSON.stringify(document)).digest("hex");
@@ -75,6 +79,13 @@ export class ArchitectureService {
     readonly architecture: SavedArchitectureDto;
     readonly unlockedAchievements: ReadonlyArray<string>;
   }> {
+    const existingCount = await this.repo.countUserArchitectures(userId);
+    if (existingCount >= MAX_ARCHITECTURES_PER_USER) {
+      throw new ConflictError(
+        `Maximum saved architectures quota (${MAX_ARCHITECTURES_PER_USER}) reached.`,
+      );
+    }
+
     const checksum = computeDocumentChecksum(input.document);
     const architecture = await this.repo.createWithInitialVersion({
       userId,
@@ -99,7 +110,15 @@ export class ArchitectureService {
     architectureId: string,
     input: UpdateArchitectureInput,
   ): Promise<SavedArchitectureDto> {
-    await this.requireOwnership(userId, architectureId);
+    const existing = await this.requireOwnership(userId, architectureId);
+    if (
+      input.document &&
+      existing.currentVersion >= MAX_VERSIONS_PER_ARCHITECTURE
+    ) {
+      throw new ConflictError(
+        `Maximum version history limit (${MAX_VERSIONS_PER_ARCHITECTURE}) reached for this architecture.`,
+      );
+    }
     const checksum = input.document
       ? computeDocumentChecksum(input.document)
       : undefined;
@@ -137,7 +156,12 @@ export class ArchitectureService {
     architectureId: string,
     versionNumber: number,
   ): Promise<SavedArchitectureDto> {
-    await this.requireOwnership(userId, architectureId);
+    const existing = await this.requireOwnership(userId, architectureId);
+    if (existing.currentVersion >= MAX_VERSIONS_PER_ARCHITECTURE) {
+      throw new ConflictError(
+        `Maximum version history limit (${MAX_VERSIONS_PER_ARCHITECTURE}) reached for this architecture.`,
+      );
+    }
     const target = await this.repo.findVersion(architectureId, versionNumber);
     if (!target) {
       throw new NotFoundError(
@@ -170,6 +194,12 @@ export class ArchitectureService {
     readonly unlockedAchievements: ReadonlyArray<string>;
   }> {
     const architecture = await this.requireOwnership(userId, architectureId);
+    const activeShares = await this.repo.countUserShares(userId);
+    if (activeShares >= MAX_SHARES_PER_USER) {
+      throw new ConflictError(
+        `Maximum active share links quota (${MAX_SHARES_PER_USER}) reached.`,
+      );
+    }
     if (input.pinnedVersion !== undefined && input.pinnedVersion !== null) {
       const version = await this.repo.findVersion(
         architectureId,
@@ -265,7 +295,9 @@ export class ArchitectureService {
     readonly architecture: SavedArchitectureDto;
     readonly unlockedAchievements: ReadonlyArray<string>;
   }> {
-    const shared = await this.repo.resolvePublicShareByToken(shareToken);
+    const shared = await this.repo.resolvePublicShareByToken(shareToken, {
+      incrementViewCount: false,
+    });
     if (!shared) {
       throw new NotFoundError(
         "Shared architecture was not found, has been revoked, or is private.",

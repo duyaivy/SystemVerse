@@ -37,11 +37,28 @@ export interface SignInClientProps {
   readonly callbackUrl?: string;
 }
 
+export function sanitizeCallbackUrl(rawUrl?: string): string {
+  if (!rawUrl || typeof rawUrl !== "string") {
+    return "/settings";
+  }
+  const trimmed = rawUrl.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    /[\x00-\x1f\x7f]/.test(trimmed)
+  ) {
+    return "/settings";
+  }
+  return trimmed;
+}
+
 export function SignInClient({
   currentUser,
   authStatus,
   callbackUrl = "/settings",
 }: SignInClientProps): React.JSX.Element {
+  const safeCallbackUrl = sanitizeCallbackUrl(callbackUrl);
   const locale = useLocale();
   const router = useRouter();
   const [devEmail, setDevEmail] = React.useState("learner@systemverse.local");
@@ -53,7 +70,7 @@ export function SignInClient({
     setErrorMessage(null);
     setSubmitting(provider);
     try {
-      await signIn(provider, { callbackUrl });
+      await signIn(provider, { callbackUrl: safeCallbackUrl });
     } catch {
       setErrorMessage(
         tBi(
@@ -89,7 +106,7 @@ export function SignInClient({
         setSubmitting(null);
         return;
       }
-      router.push(callbackUrl);
+      router.push(safeCallbackUrl);
       router.refresh();
     } catch {
       setErrorMessage(

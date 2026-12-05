@@ -182,7 +182,7 @@ export const CASE_STUDIES_BATCH_04: ReadonlyArray<CaseStudyDefinition> = [
           vi: "Tốc độ truy vấn Metadata API",
           en: "Metadata Read/Write QPS",
         },
-        formula: "50,000 playback starts/min + manifest lookups",
+        formula: "~833 starts/s × ~3x peak × ~3 metadata/manifest calls",
         result: "~8,000 QPS peak (95% reads)",
         note: {
           vi: "Dễ dàng phục vụ bằng Read-Through Cache kết hợp SQL Primary + Read Replica.",

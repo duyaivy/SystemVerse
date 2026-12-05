@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   title: "Cài đặt & Trạng thái Nền tảng",
   description:
     "Cấu hình giao diện, ngôn ngữ hiển thị, đồng bộ tài khoản PostgreSQL và kiểm tra trạng thái các phân hệ của SystemVerse.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function SettingsPage(): Promise<React.JSX.Element> {

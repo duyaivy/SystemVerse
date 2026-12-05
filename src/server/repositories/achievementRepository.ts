@@ -25,34 +25,44 @@ export interface AchievementRepository {
 }
 
 export class PrismaAchievementRepository implements AchievementRepository {
+  private static catalogSyncPromise: Promise<void> | null = null;
+
   constructor(private readonly getDb: () => PrismaClient = getPrismaClient) {}
 
   async ensureCatalogSynced(): Promise<void> {
-    const db = this.getDb();
-    for (const def of ACHIEVEMENT_CATALOG) {
-      await db.achievement.upsert({
-        where: { code: def.code },
-        update: {
-          titleVi: def.titleVi,
-          titleEn: def.titleEn,
-          descriptionVi: def.descriptionVi,
-          descriptionEn: def.descriptionEn,
-          category: def.category,
-          points: def.points,
-          schemaVersion: def.schemaVersion,
-        },
-        create: {
-          code: def.code,
-          titleVi: def.titleVi,
-          titleEn: def.titleEn,
-          descriptionVi: def.descriptionVi,
-          descriptionEn: def.descriptionEn,
-          category: def.category,
-          points: def.points,
-          schemaVersion: def.schemaVersion,
-        },
+    if (!PrismaAchievementRepository.catalogSyncPromise) {
+      const db = this.getDb();
+      PrismaAchievementRepository.catalogSyncPromise = (async () => {
+        for (const def of ACHIEVEMENT_CATALOG) {
+          await db.achievement.upsert({
+            where: { code: def.code },
+            update: {
+              titleVi: def.titleVi,
+              titleEn: def.titleEn,
+              descriptionVi: def.descriptionVi,
+              descriptionEn: def.descriptionEn,
+              category: def.category,
+              points: def.points,
+              schemaVersion: def.schemaVersion,
+            },
+            create: {
+              code: def.code,
+              titleVi: def.titleVi,
+              titleEn: def.titleEn,
+              descriptionVi: def.descriptionVi,
+              descriptionEn: def.descriptionEn,
+              category: def.category,
+              points: def.points,
+              schemaVersion: def.schemaVersion,
+            },
+          });
+        }
+      })().catch((err) => {
+        PrismaAchievementRepository.catalogSyncPromise = null;
+        throw err;
       });
     }
+    return PrismaAchievementRepository.catalogSyncPromise;
   }
 
   async listForUser(userId: string): Promise<AchievementDto[]> {

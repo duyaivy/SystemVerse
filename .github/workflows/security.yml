@@ -1,0 +1,59 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-and-dependency-audit:
+    name: Tracked Secret Check & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env or private key files are tracked
+        run: |
+          TRACKED_ENV=$(git ls-files '.env' '.env.local' '.env.*.local' '*.pem' '*.key')
+          if [ -n "$TRACKED_ENV" ]; then
+            echo "ERROR: Sensitive environment or key files are tracked in Git:"
+            echo "$TRACKED_ENV"
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Capture full dependency audit report artifact
+        run: |
+          mkdir -p reports
+          pnpm audit --json > reports/pnpm-audit.json || true
+
+      - name: Enforce production dependency audit (high/critical)
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Upload dependency audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pnpm-audit-report
+          path: reports/pnpm-audit.json
+          retention-days: 14

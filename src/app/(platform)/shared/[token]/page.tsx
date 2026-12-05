@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   title: "Kiến trúc được Chia sẻ",
   description:
     "Xem bản thiết kế kiến trúc hệ thống chỉ đọc được chia sẻ trên SystemVerse.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function SharedArchitecturePage({

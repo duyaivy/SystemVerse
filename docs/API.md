@@ -62,7 +62,7 @@ All API error responses return JSON:
 ### Health & Auth
 | Method | Path | Auth | Purpose |
 | :--- | :--- | :---: | :--- |
-| `GET` | `/api/health` | Public | Service health, default locale, `databaseConfigured`, `authConfigured` |
+| `GET` | `/api/health` | Public | Minimal non-sensitive liveness response (`{ status, service, timestamp }`, `Cache-Control: no-store`) |
 | `GET/POST` | `/api/auth/[...nextauth]` | Public | Auth.js v5 OAuth/session/CSRF handlers (returns `503` if DB/secret unconfigured) |
 
 ### Account & Preferences

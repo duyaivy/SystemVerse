@@ -114,7 +114,13 @@ function buildLatencyDistribution(
 }
 
 function buildArrivalPattern(cfg: ArchitectureNodeConfig): ArrivalPattern {
-  const rps = Math.max(1, cfg.rps ?? 80);
+  const rawRps = typeof cfg.rps === "number" && Number.isFinite(cfg.rps) ? cfg.rps : 80;
+  const rps = Math.min(10_000, Math.max(1, rawRps));
+  const rawBurstRps =
+    typeof cfg.burstRps === "number" && Number.isFinite(cfg.burstRps)
+      ? cfg.burstRps
+      : rps * 3;
+  const burstRps = Math.min(10_000, Math.max(rps, rawBurstRps));
   switch (cfg.arrivalKind) {
     case "constant":
       return { kind: "constant", rps };
@@ -122,7 +128,7 @@ function buildArrivalPattern(cfg: ArchitectureNodeConfig): ArrivalPattern {
       return {
         kind: "burst",
         baseRps: rps,
-        burstRps: Math.max(rps, cfg.burstRps ?? rps * 3),
+        burstRps,
         burstEveryMs: cfg.burstEveryMs ?? 4000,
         burstDurationMs: cfg.burstDurationMs ?? 1000,
       };
@@ -131,7 +137,7 @@ function buildArrivalPattern(cfg: ArchitectureNodeConfig): ArrivalPattern {
         kind: "step",
         phases: [
           { atMs: 0, rps },
-          { atMs: 2500, rps: Math.round(rps * 1.5) },
+          { atMs: 2500, rps: Math.min(10_000, Math.round(rps * 1.5)) },
           { atMs: 5000, rps },
         ],
       };

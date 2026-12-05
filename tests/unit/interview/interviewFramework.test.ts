@@ -124,7 +124,7 @@ describe("Phase 10 System Design Interview Mode Framework & 20 Exercises", () =>
             .flatMap((c) => c.checks)
             .filter((ch) => !ch.passed),
         )}`,
-      ).toBeGreaterThanOrEqual(85);
+      ).toBe(100);
     }
 
     expect(difficulties.has("beginner")).toBe(true);

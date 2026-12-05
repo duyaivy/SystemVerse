@@ -69,6 +69,7 @@ const UI_VI: UiDictionary = {
     settings: "Cài đặt",
     signin: "Đăng nhập",
     shared: "Chia sẻ",
+    privacy: "Quyền riêng tư",
   },
   difficulty: {
     beginner: "Cơ bản",
@@ -82,7 +83,7 @@ const UI_VI: UiDictionary = {
     toggleSidebar: "Thu gọn/mở rộng thanh bên",
     searchButton: "Tìm kiếm...",
     openCommandPalette: "Mở bảng lệnh",
-    phaseBadge: "Phase 10 · Chaos & Interview",
+    phaseBadge: "v1.0.0 · Sẵn sàng Phát hành",
   },
 };
 
@@ -118,6 +119,7 @@ const UI_EN: UiDictionary = {
     settings: "Settings",
     signin: "Sign In",
     shared: "Shared",
+    privacy: "Privacy",
   },
   difficulty: {
     beginner: "Beginner",
@@ -131,7 +133,7 @@ const UI_EN: UiDictionary = {
     toggleSidebar: "Toggle sidebar",
     searchButton: "Search...",
     openCommandPalette: "Open command palette",
-    phaseBadge: "Phase 10 · Chaos & Interview",
+    phaseBadge: "v1.0.0 · Production Ready",
   },
 };
 

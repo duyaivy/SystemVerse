@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { reportClientError } from "@/lib/clientErrorReporting";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 
@@ -17,7 +18,10 @@ export default function RootError({
   const locale = useLocale();
 
   useEffect(() => {
-    console.error("Application boundary error:", error);
+    reportClientError(error, {
+      boundary: "root",
+      digest: error.digest,
+    });
   }, [error]);
 
   return (

@@ -38,6 +38,8 @@ export class MetricsCollector {
 
   private latencySamples: number[] = [];
   private latencyWriteIndex = 0;
+  private cachedSortedLatencies: number[] = [];
+  private latenciesDirty = true;
   private totalLatencySumMs = 0;
   private totalSuccessLatencyCount = 0;
 
@@ -135,7 +137,10 @@ export class MetricsCollector {
         ? this.totalLatencySumMs / this.totalSuccessLatencyCount
         : 0;
 
-    const sortedLatencies = [...this.latencySamples].sort((a, b) => a - b);
+    if (this.latenciesDirty) {
+      this.cachedSortedLatencies = [...this.latencySamples].sort((a, b) => a - b);
+      this.latenciesDirty = false;
+    }
 
     return {
       simTimeMs: nowMs,
@@ -152,11 +157,35 @@ export class MetricsCollector {
       errorRate,
       windowErrorRate,
       averageLatencyMs,
-      p50LatencyMs: calculatePercentile(sortedLatencies, 0.5),
-      p95LatencyMs: calculatePercentile(sortedLatencies, 0.95),
-      p99LatencyMs: calculatePercentile(sortedLatencies, 0.99),
+      p50LatencyMs: calculatePercentile(this.cachedSortedLatencies, 0.5),
+      p95LatencyMs: calculatePercentile(this.cachedSortedLatencies, 0.95),
+      p99LatencyMs: calculatePercentile(this.cachedSortedLatencies, 0.99),
       modeledNodeUtilization,
       utilizationAssumptionNote: MODELED_UTILIZATION_NOTE,
+    };
+  }
+
+  public getWindowLatencyPercentiles(nowMs: SimTimeMs): {
+    readonly sampleCount: number;
+    readonly p95LatencyMs: number;
+    readonly p99LatencyMs: number;
+  } {
+    this.pruneWindows(nowMs);
+    const windowLatencies: number[] = [];
+    for (let i = this.completedHead; i < this.completedWindow.length; i += 1) {
+      const sample = this.completedWindow[i];
+      if (sample && sample.outcome === "succeeded") {
+        windowLatencies.push(sample.latencyMs);
+      }
+    }
+    if (windowLatencies.length === 0) {
+      return { sampleCount: 0, p95LatencyMs: 0, p99LatencyMs: 0 };
+    }
+    windowLatencies.sort((a, b) => a - b);
+    return {
+      sampleCount: windowLatencies.length,
+      p95LatencyMs: calculatePercentile(windowLatencies, 0.95),
+      p99LatencyMs: calculatePercentile(windowLatencies, 0.99),
     };
   }
 
@@ -167,6 +196,8 @@ export class MetricsCollector {
     this.completedHead = 0;
     this.latencySamples = [];
     this.latencyWriteIndex = 0;
+    this.cachedSortedLatencies = [];
+    this.latenciesDirty = true;
     this.totalLatencySumMs = 0;
     this.totalSuccessLatencyCount = 0;
     this.totalRequests = 0;
@@ -177,6 +208,7 @@ export class MetricsCollector {
   }
 
   private pushLatencySample(latencyMs: number): void {
+    this.latenciesDirty = true;
     if (this.latencySamples.length < this.maxLatencySamples) {
       this.latencySamples.push(latencyMs);
       return;

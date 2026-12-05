@@ -95,20 +95,21 @@ export type WorkerEvent =
 
 export interface WorkerRuntimeOptions {
   /**
-   * Wall-clock interval for advancing virtual batches when running (default 25ms).
+   * Wall-clock interval for advancing virtual batches when running (default 120ms).
    * Note: virtual clock progression = tickElapsedMs * speed, bounded to avoid stalls.
    */
   readonly batchIntervalMs?: number;
   /**
-   * Minimum wall-clock interval between posted SNAPSHOT_BATCH messages (default 50ms = 20 Hz).
+   * Minimum wall-clock interval between posted SNAPSHOT_BATCH messages (default 120ms).
    */
   readonly snapshotThrottleMs?: number;
   /**
-   * Maximum virtual ms advanced in a single wall-clock batch to prevent spiral-of-death.
+   * Baseline maximum virtual ms advanced in a single wall-clock batch (default 250ms,
+   * scaled proportionally with speed up to 2000ms to prevent spiral-of-death).
    */
   readonly maxVirtualAdvancePerBatchMs?: number;
   /**
-   * Maximum events retained in outbound EVENT_BATCH before oldest events are dropped.
+   * Maximum events retained in outbound EVENT_BATCH before oldest events are dropped (default 250).
    */
   readonly maxBufferedEvents?: number;
 }

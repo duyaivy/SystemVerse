@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, signOut } from "@/server/auth";
+import { sanitizeActionError } from "@/server/errors";
 import { defaultAccountService } from "@/server/services/accountService";
 import {
   DeleteAccountSchema,
@@ -31,7 +32,7 @@ export async function updateProfileAction(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Failed to update profile.",
+      error: sanitizeActionError(error, "Failed to update profile."),
     };
   }
 }
@@ -48,8 +49,7 @@ export async function updatePreferencesAction(
   } catch (error) {
     return {
       ok: false,
-      error:
-        error instanceof Error ? error.message : "Failed to update preferences.",
+      error: sanitizeActionError(error, "Failed to update preferences."),
     };
   }
 }
@@ -72,7 +72,7 @@ export async function deleteAccountAction(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Failed to delete account.",
+      error: sanitizeActionError(error, "Failed to delete account."),
     };
   }
 }

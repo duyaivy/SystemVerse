@@ -324,6 +324,9 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
   }, [documentModel.nodes, selectedConnection]);
 
   const textFallbackModel = React.useMemo(() => {
+    if (effectiveViewMode !== "text") {
+      return { nodes: [] as SceneNodeViewModel[], edges: [] as SceneEdgeViewModel[] };
+    }
     const posMap = new Map<string, readonly [number, number, number]>();
     const selectedSet = new Set(store.selectedNodeIds);
     const nodes: SceneNodeViewModel[] = documentModel.nodes.map((n, idx) => {
@@ -381,6 +384,7 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
     }
     return { nodes, edges };
   }, [
+    effectiveViewMode,
     documentModel,
     store.snapshot,
     store.selectedNodeIds,
@@ -388,34 +392,43 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
     store.selectedConnectionId,
   ]);
 
-  const handleAddComponent = (
-    kind: ArchitectureNodeKind,
-    xPct?: number,
-    yPct?: number,
-  ): void => {
-    store.dispatchCommand({
-      type: "ADD_NODE",
-      kind,
-      ...(xPct !== undefined && yPct !== undefined
-        ? { position: { x: xPct, y: yPct } }
-        : {}),
-      snapToGrid: store.snapToGrid,
-    });
-  };
+  const handleAddComponent = React.useCallback(
+    (kind: ArchitectureNodeKind, xPct?: number, yPct?: number): void => {
+      const s = usePlaygroundStore.getState();
+      s.dispatchCommand({
+        type: "ADD_NODE",
+        kind,
+        ...(xPct !== undefined && yPct !== undefined
+          ? { position: { x: xPct, y: yPct } }
+          : {}),
+        snapToGrid: s.snapToGrid,
+      });
+    },
+    [],
+  );
 
-  const handleCreateGroup = (kind: "region" | "cluster"): void => {
-    if (store.selectedNodeIds.length === 0) return;
-    const count = (documentModel.groups ?? []).length + 1;
-    store.dispatchCommand({
-      type: "CREATE_GROUP",
-      kind,
-      label:
-        kind === "region"
-          ? tBi(locale, `Vùng Region ${count}`, `Region ${count}`)
-          : tBi(locale, `Cụm Cluster ${count}`, `Cluster ${count}`),
-      memberNodeIds: store.selectedNodeIds,
-    });
-  };
+  const handleCreateGroup = React.useCallback(
+    (kind: "region" | "cluster"): void => {
+      const s = usePlaygroundStore.getState();
+      if (s.selectedNodeIds.length === 0) return;
+      const doc = s.history.present;
+      const count = (doc.groups ?? []).length + 1;
+      s.dispatchCommand({
+        type: "CREATE_GROUP",
+        kind,
+        label:
+          kind === "region"
+            ? tBi(locale, `Vùng Region ${count}`, `Region ${count}`)
+            : tBi(locale, `Cụm Cluster ${count}`, `Cluster ${count}`),
+        memberNodeIds: s.selectedNodeIds,
+      });
+    },
+    [locale],
+  );
+
+  const handleSelectTemplateCallback = React.useCallback((id: string): void => {
+    usePlaygroundStore.getState().loadTemplate(id);
+  }, []);
 
   const handleExportJson = (): void => {
     const json = serializeArchitectureDocument(documentModel, {
@@ -578,9 +591,9 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
         >
           <PlaygroundComponentPalette
             selectedCount={store.selectedNodeIds.length}
-            onAddComponent={(kind) => handleAddComponent(kind)}
+            onAddComponent={handleAddComponent}
             onCreateGroup={handleCreateGroup}
-            onSelectTemplate={(id) => store.loadTemplate(id)}
+            onSelectTemplate={handleSelectTemplateCallback}
           />
         </aside>
 
@@ -616,7 +629,33 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
             </div>
 
             {effectiveViewMode === "3d" && (
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <div
+                  role="group"
+                  aria-label={tBi(locale, "Chất lượng đồ họa 3D", "3D Graphics Quality")}
+                  className="mr-1 inline-flex items-center rounded border border-border bg-background/60 p-0.5"
+                >
+                  {(["low", "balanced", "high"] as const).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => store.setGraphicsQuality(q)}
+                      aria-pressed={store.graphicsQuality === q}
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-[10px] font-medium capitalize transition-colors",
+                        store.graphicsQuality === q
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {q === "low"
+                        ? tBi(locale, "Thấp", "Low")
+                        : q === "balanced"
+                          ? tBi(locale, "Vừa", "Med")
+                          : tBi(locale, "Cao", "High")}
+                    </button>
+                  ))}
+                </div>
                 <Button
                   type="button"
                   size="sm"
@@ -682,6 +721,13 @@ export function ArchitecturePlaygroundClient(): React.JSX.Element {
               }
             }}
           >
+            {effectiveViewMode === "3d" && !mounted && (
+              <div className="flex h-full min-h-[420px] items-center justify-center bg-[#060a14] text-xs text-slate-300">
+                <span className="animate-pulse">
+                  {tBi(locale, "Đang tải khung cảnh 3D Playground...", "Loading 3D Playground...")}
+                </span>
+              </div>
+            )}
             {effectiveViewMode === "3d" && mounted && (
               <Playground3DErrorBoundary
                 onError={() => setWebglFailed(true)}

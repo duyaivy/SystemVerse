@@ -168,7 +168,7 @@ export const CASE_STUDIES_BATCH_01: ReadonlyArray<CaseStudyDefinition> = [
         id: "cap-cache-mem",
         category: "memory",
         label: { vi: "RAM Cache cho 20% Hot Keys/ngày", en: "Cache Memory for Daily 20% Hot Keys" },
-        formula: "(3,860 × 86,400) × 0.2 × 500 B / ~10 avg hits",
+        formula: "(3,860 × 86,400) × 0.2 × 500 B / ~5 avg hits",
         result: "~6.7 GB active working set",
         note: {
           vi: "Tập nóng trong ngày nằm gọn trong một cụm Redis nhỏ (16-32 GB RAM có replication).",

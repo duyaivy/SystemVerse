@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import type { ApiErrorBody } from "@/lib/backendContracts";
+import { reportServerError } from "@/server/errorMonitoring";
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -84,7 +85,10 @@ export function formatZodIssues(error: ZodError): string[] {
   });
 }
 
-export function handleRouteError(error: unknown): NextResponse<ApiErrorBody> {
+export function handleRouteError(
+  error: unknown,
+  context?: { readonly route?: string; readonly requestId?: string },
+): NextResponse<ApiErrorBody> {
   if (error instanceof AppError) {
     const headers: Record<string, string> = {};
     if (error instanceof RateLimitError) {
@@ -140,6 +144,12 @@ export function handleRouteError(error: unknown): NextResponse<ApiErrorBody> {
     }
   }
 
+  reportServerError(error, {
+    route: context?.route,
+    requestId: context?.requestId,
+    component: "api-route-handler",
+  });
+
   return NextResponse.json(
     {
       error: {
@@ -149,4 +159,31 @@ export function handleRouteError(error: unknown): NextResponse<ApiErrorBody> {
     },
     { status: 500 },
   );
+}
+
+/**
+ * Returns a safe, client-facing error message for Server Actions without leaking
+ * internal Prisma, PostgreSQL, or runtime stack details.
+ */
+export function sanitizeActionError(
+  error: unknown,
+  fallbackMessage: string,
+): string {
+  if (error instanceof AppError) {
+    return error.message;
+  }
+  if (error instanceof ZodError) {
+    const issues = formatZodIssues(error);
+    return issues.length > 0 ? issues.join("; ") : "Request validation failed.";
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      return "A conflicting record with this identifier already exists.";
+    }
+    if (error.code === "P2025") {
+      return "Target record does not exist.";
+    }
+    return fallbackMessage;
+  }
+  return fallbackMessage;
 }

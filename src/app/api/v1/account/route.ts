@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireUser, signOut } from "@/server/auth";
 import { handleRouteError } from "@/server/errors";
-import { PAYLOAD_LIMITS, parseJsonBodyWithLimit } from "@/server/http";
+import {
+  assertSameOriginRequest,
+  PAYLOAD_LIMITS,
+  parseJsonBodyWithLimit,
+} from "@/server/http";
 import { enforceRateLimit } from "@/server/rateLimit";
 import { defaultAccountService } from "@/server/services/accountService";
 import {
@@ -21,6 +25,7 @@ export async function GET(): Promise<NextResponse> {
 
 export async function PATCH(request: Request): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
     enforceRateLimit(`account:patch:${user.id}`, 60, 60_000);
     const body = await parseJsonBodyWithLimit(
@@ -51,6 +56,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
 
 export async function DELETE(request: Request): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
     enforceRateLimit(`account:delete:${user.id}`, 5, 60_000);
     const body = await parseJsonBodyWithLimit(

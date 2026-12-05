@@ -80,6 +80,7 @@ export class LearningService {
     userId: string,
     input: SubmitQuizAttemptInput,
     source: "LIVE" | "GUEST_MIGRATION" = "LIVE",
+    options?: { readonly skipAchievementEvaluation?: boolean },
   ): Promise<{
     readonly attempt: QuizAttemptDto;
     readonly progress: LessonProgressDto;
@@ -146,7 +147,9 @@ export class LearningService {
       source,
     });
 
-    const unlockedAchievements = await this.achievements.evaluateAndAwardForUser(userId);
+    const unlockedAchievements = options?.skipAchievementEvaluation
+      ? []
+      : await this.achievements.evaluateAndAwardForUser(userId);
     return { attempt, progress, unlockedAchievements };
   }
 }

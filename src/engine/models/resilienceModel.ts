@@ -310,21 +310,23 @@ export interface IdempotencyStatsSnapshot {
 }
 
 /**
- * Educational in-memory idempotency key store.
+ * Educational bounded in-memory idempotency key store.
  *
  * Model assumption & limitation:
- * Tracks all seen keys in an unbounded in-memory Map per node to illustrate
- * cached replay vs duplicate side-effect amplification on retries. Does not model
- * distributed lock leases, TTL key expiration, or persistent storage failures.
+ * Tracks seen keys in a bounded FIFO/insertion-ordered in-memory Map per node
+ * (`maxTrackedKeys`, default 4096) to illustrate cached replay vs duplicate
+ * side-effect amplification on retries without unbounded heap growth.
  */
 export class IdempotencyKeyStore {
   private readonly seenKeys = new Map<string, IdempotencyRecord>();
+  private readonly maxTrackedKeys: number;
   private enabled: boolean;
   private idempotencyHits = 0;
   private duplicateSideEffects = 0;
 
-  constructor(enabled = true) {
+  constructor(enabled = true, maxTrackedKeys = 4096) {
     this.enabled = enabled;
+    this.maxTrackedKeys = Math.max(1, Math.floor(maxTrackedKeys));
   }
 
   public isEnabled(): boolean {
@@ -356,6 +358,13 @@ export class IdempotencyKeyStore {
         duplicateRequest: true,
         action: "duplicate_side_effect",
       };
+    }
+
+    if (this.seenKeys.size >= this.maxTrackedKeys) {
+      const oldestKey = this.seenKeys.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.seenKeys.delete(oldestKey);
+      }
     }
 
     this.seenKeys.set(idempotencyKey, {

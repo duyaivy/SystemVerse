@@ -39,26 +39,20 @@ function attachErrorCollectors(page: Page): {
 }
 
 test.describe("Phase 01 API, Routing, and Interactive Shell (Bilingual VI Default)", () => {
-  test("GET /api/health returns HTTP 200 with expected service metadata and default vi locale", async ({
+  test("GET /api/health returns HTTP 200 with minimal non-sensitive service metadata", async ({
     request,
   }) => {
     const response = await request.get("/api/health");
     expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
 
-    const payload = (await response.json()) as {
-      status: string;
-      service: string;
-      phase: string;
-      environment: string;
-      locale: string;
-      databaseConfigured: boolean;
-    };
+    const payload = (await response.json()) as Record<string, unknown>;
     expect(payload.status).toBe("ok");
     expect(payload.service).toBe("systemverse");
-    expect(payload.phase).toBe("10");
-    expect(["development", "test", "production"]).toContain(payload.environment);
-    expect(["vi", "en"]).toContain(payload.locale);
-    expect(typeof payload.databaseConfigured).toBe("boolean");
+    expect(typeof payload.timestamp).toBe("string");
+    expect(payload).not.toHaveProperty("environment");
+    expect(payload).not.toHaveProperty("databaseConfigured");
+    expect(payload).not.toHaveProperty("authConfigured");
   });
 
   test("Landing page / renders Vietnamese hero, 12-track roadmap, lab preview cards, and CTA links", async ({
@@ -169,6 +163,7 @@ test.describe("Phase 01 API, Routing, and Interactive Shell (Bilingual VI Defaul
   }) => {
     const { pageErrors, hydrationErrors } = attachErrorCollectors(page);
     await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
 
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Bảng lệnh" });

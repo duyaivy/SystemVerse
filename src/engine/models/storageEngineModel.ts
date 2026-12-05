@@ -582,7 +582,7 @@ export class LsmTreeStorageModel {
       this.memtable[existingIdx] = entry;
     } else {
       this.memtable.push(entry);
-      this.memtable.sort((a, b) => a.key.localeCompare(b.key));
+      this.memtable.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     }
 
     this.nextLogId = appendLog(
@@ -601,7 +601,9 @@ export class LsmTreeStorageModel {
 
   public flushMemtable(): void {
     if (this.memtable.length === 0) return;
-    const sorted = [...this.memtable].sort((a, b) => a.key.localeCompare(b.key));
+    const sorted = [...this.memtable].sort((a, b) =>
+      a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
+    );
     const table: SsTableRun = {
       id: `SST-L0-${this.tableSeq}`,
       level: 0,
@@ -656,7 +658,7 @@ export class LsmTreeStorageModel {
     const canDropTombstones = this.sstables.every((t) => t.level <= 1);
     const compactedEntries = Array.from(latestByKey.values())
       .filter((e) => !(canDropTombstones && e.tombstone))
-      .sort((a, b) => a.key.localeCompare(b.key));
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
     const targetLevel: 1 | 2 = this.strategy === "leveled" ? 1 : l1Tables.length >= 2 ? 2 : 1;
     const kept = this.sstables.filter((t) => !mergeCandidates.includes(t));

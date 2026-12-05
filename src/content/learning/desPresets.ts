@@ -298,7 +298,7 @@ export function buildDesPresetScenario(
                 maxQueueDepth: 12,
                 processingLatency: nodeBSlow
                   ? isRoundRobinSkew
-                    ? { kind: "normal", meanMs: 65, stdDevMs: 8, minMs: 42 }
+                    ? { kind: "normal", meanMs: 92, stdDevMs: 8, minMs: 55 }
                     : { kind: "normal", meanMs: 165, stdDevMs: 18, minMs: 100 }
                   : { kind: "normal", meanMs: 18, stdDevMs: 3, minMs: 8 },
                 weight: 1,
@@ -492,7 +492,10 @@ export function buildDesPresetScenario(
                 label: "Origin DB",
                 maxConcurrency: 4,
                 maxQueueDepth: 16,
-                processingLatency: { kind: "normal", meanMs: 42, stdDevMs: 8, minMs: 22 },
+                processingLatency:
+                  presetKey === "cache-fundamentals-read"
+                    ? { kind: "normal", meanMs: 32, stdDevMs: 5, minMs: 18 }
+                    : { kind: "normal", meanMs: 42, stdDevMs: 8, minMs: 22 },
                 isTerminal: true,
               },
             ],

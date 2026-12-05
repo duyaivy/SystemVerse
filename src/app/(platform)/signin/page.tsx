@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   title: "Đăng nhập & Đồng bộ Tài khoản",
   description:
     "Đăng nhập bằng GitHub, Google hoặc tiếp tục với chế độ Khách trên SystemVerse.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function SignInPage(): Promise<React.JSX.Element> {

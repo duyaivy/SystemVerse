@@ -527,7 +527,7 @@ export class InvertedIndexSearchModel {
   public getSnapshot() {
     const postingEntries = Array.from(this.invertedIndex.entries())
       .map(([term, postings]) => ({ term, postings }))
-      .sort((a, b) => a.term.localeCompare(b.term));
+      .sort((a, b) => (a.term < b.term ? -1 : a.term > b.term ? 1 : 0));
     return {
       docs: [...this.docs],
       postingEntries,

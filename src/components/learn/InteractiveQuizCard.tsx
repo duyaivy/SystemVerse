@@ -7,12 +7,14 @@ import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { shuffleOptionsDeterministically } from "@/lib/shuffleOptions";
 import { cn } from "@/lib/utils";
 
 export interface InteractiveQuizCardProps {
   readonly questions: ReadonlyArray<QuizQuestion>;
   readonly selectedAnswers: Readonly<Record<string, string>>;
   readonly submittedScore: number | null;
+  readonly seedPrefix?: string;
   readonly onSelectAnswer: (questionId: string, optionId: string) => void;
   readonly onSubmitQuiz: (score: number, total: number) => void;
 }
@@ -21,6 +23,7 @@ export function InteractiveQuizCard({
   questions,
   selectedAnswers,
   submittedScore,
+  seedPrefix = "quiz",
   onSelectAnswer,
   onSubmitQuiz,
 }: InteractiveQuizCardProps): React.JSX.Element {
@@ -123,7 +126,7 @@ export function InteractiveQuizCard({
               </div>
 
               <div className="space-y-1.5" role="radiogroup" aria-label={q.question}>
-                {q.options.map((opt) => {
+                {shuffleOptionsDeterministically(q.options, `${seedPrefix}:${q.id}`).map((opt) => {
                   const selected = chosen === opt.id;
                   const optionIsCorrect = opt.id === q.correctOptionId;
 

@@ -109,7 +109,7 @@ describe("Learning Engine & Systems Labs Validation", () => {
     expect(ids.size).toBe(GLOSSARY.length);
   });
 
-  it("passes strict Zod completeness, glossary, prerequisite DAG, and reference checks for all 64 lessons", () => {
+  it("passes strict Zod completeness, glossary, prerequisite DAG, and reference checks for all 96 lessons", () => {
     const report = validateLessonCollectionIntegrity(PUBLISHED_FUNDAMENTAL_LESSONS);
     expect(report.errors).toEqual([]);
     expect(report.valid).toBe(true);
@@ -156,7 +156,7 @@ describe("Learning Engine & Systems Labs Validation", () => {
     expect(sagaSearch.some((l) => l.number === 54)).toBe(true);
   });
 
-  it("builds valid DES topologies for all 33 presets and steps deterministically without runtime errors", () => {
+  it("builds valid DES topologies for all 34 presets and steps deterministically without runtime errors", () => {
     const keys = DesTopologyPresetKeySchema.options;
     expect(keys).toHaveLength(34);
     for (const key of keys) {
@@ -173,7 +173,18 @@ describe("Learning Engine & Systems Labs Validation", () => {
   });
 
   it("verifies calibrated Phase 04 audit fixes (#12, #14, #15, #16, #24, #32)", () => {
-    // #12 Round Robin skew: dialing RPS to 60 settles under 120ms p95
+    // #12 Round Robin skew: default 120 RPS breaches <=120ms p95, dialing RPS to 60 settles under 120ms p95
+    const rrDefault = new SimulationEngine(
+      buildDesPresetScenario("lb-round-robin-skew", { rps: 120, strategy: "round_robin" }).config,
+    ).step(3000);
+    expect(
+      evaluateDesChallenge(
+        rrDefault,
+        { minSettledRequests: 25, maxP95LatencyMs: 120, maxErrorRate: 0.02, requiredStrategy: "round_robin" },
+        { strategy: "round_robin" },
+      ).passed,
+    ).toBe(false);
+
     const rr60 = new SimulationEngine(
       buildDesPresetScenario("lb-round-robin-skew", { rps: 60, strategy: "round_robin" }).config,
     ).step(3000);
@@ -184,6 +195,31 @@ describe("Learning Engine & Systems Labs Validation", () => {
         { strategy: "round_robin" },
       ).passed,
     ).toBe(true);
+
+    // #17 Cache Fundamentals: healthy cache passes at 180 and 360 RPS, crashed cache fails
+    for (const rps of [180, 360]) {
+      const cacheHealthy = new SimulationEngine(
+        buildDesPresetScenario("cache-fundamentals-read", { rps }).config,
+      ).step(3000);
+      expect(
+        evaluateDesChallenge(cacheHealthy, {
+          minSettledRequests: 40,
+          maxP95LatencyMs: 65,
+          maxErrorRate: 0.03,
+        }).passed,
+      ).toBe(true);
+    }
+
+    const cacheThrashing = new SimulationEngine(
+      buildDesPresetScenario("cache-fundamentals-read", { rps: 360, cacheCapacity: 1 }).config,
+    ).step(3000);
+    expect(
+      evaluateDesChallenge(cacheThrashing, {
+        minSettledRequests: 40,
+        maxP95LatencyMs: 65,
+        maxErrorRate: 0.03,
+      }).passed,
+    ).toBe(false);
 
     // #14 Least Connections at 180 RPS routes around slow api-2 cleanly (<90ms p95)
     const lc180 = new SimulationEngine(

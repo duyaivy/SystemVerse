@@ -91,6 +91,7 @@ export interface ArchitectureRepository {
   deleteShare(shareId: string): Promise<void>;
   resolvePublicShareByToken(
     shareToken: string,
+    options?: { readonly incrementViewCount?: boolean },
   ): Promise<PublicSharedArchitectureDto | null>;
   countUserArchitectures(userId: string): Promise<number>;
   countUserShares(userId: string): Promise<number>;
@@ -378,6 +379,7 @@ export class PrismaArchitectureRepository implements ArchitectureRepository {
 
   async resolvePublicShareByToken(
     shareToken: string,
+    options?: { readonly incrementViewCount?: boolean },
   ): Promise<PublicSharedArchitectureDto | null> {
     const db = this.getDb();
     const share = await db.sharedArchitecture.findUnique({
@@ -421,11 +423,16 @@ export class PrismaArchitectureRepository implements ArchitectureRepository {
       }
     }
 
-    const updatedShare = await db.sharedArchitecture.update({
-      where: { id: share.id },
-      data: { viewCount: { increment: 1 } },
-      select: { viewCount: true },
-    });
+    const incrementViewCount = options?.incrementViewCount ?? true;
+    let viewCount = share.viewCount;
+    if (incrementViewCount) {
+      const updatedShare = await db.sharedArchitecture.update({
+        where: { id: share.id },
+        data: { viewCount: { increment: 1 } },
+        select: { viewCount: true },
+      });
+      viewCount = updatedShare.viewCount;
+    }
 
     return {
       shareToken: share.shareToken,
@@ -437,7 +444,7 @@ export class PrismaArchitectureRepository implements ArchitectureRepository {
       allowFork: share.allowFork,
       versionNumber,
       document,
-      viewCount: updatedShare.viewCount,
+      viewCount,
       createdAtIso: share.createdAt.toISOString(),
     };
   }

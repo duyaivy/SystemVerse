@@ -205,7 +205,6 @@ export class SimulationEngine {
       mqNodeId?: NodeId;
     }
   >();
-  private readonly completedRequestIds = new Set<RequestId>();
   private readonly eventHistory: SimulationDomainEvent[] = [];
   private readonly recentTraces: RequestTraceSnapshot[] = [];
   private readonly listeners = new Set<SimulationEventListener>();
@@ -307,7 +306,6 @@ export class SimulationEngine {
     this.edges.clear();
     this.inFlightRequests.clear();
     this.requestRetryState.clear();
-    this.completedRequestIds.clear();
     this.eventHistory.length = 0;
     this.recentTraces.length = 0;
     this.tickSeq = 0;
@@ -580,6 +578,23 @@ export class SimulationEngine {
       recentEvents: [...this.eventHistory],
       recentTraces: [...this.recentTraces],
     };
+  }
+
+  public getWindowLatencyMetrics(): {
+    readonly sampleCount: number;
+    readonly p95LatencyMs: number;
+    readonly p99LatencyMs: number;
+  } {
+    return this.metrics.getWindowLatencyPercentiles(this.clock.nowMs);
+  }
+
+  private releaseCacheMissReservation(rt: NodeRuntimeState, requestId: RequestId): void {
+    rt.cacheMissDecisions.delete(requestId);
+    const missKey = rt.cacheMissKeys.get(requestId);
+    if (missKey !== undefined) {
+      rt.cacheStore?.abortOriginFetch(missKey);
+      rt.cacheMissKeys.delete(requestId);
+    }
   }
 
   private initializeRuntimeState(): void {
@@ -1031,14 +1046,12 @@ export class SimulationEngine {
 
     // If node failed or request already terminated (e.g., timed out), do not complete twice.
     if (!completedReq || completedReq.terminalStatus !== undefined) {
-      rt.cacheMissDecisions.delete(requestId);
-      rt.cacheMissKeys.delete(requestId);
+      this.releaseCacheMissReservation(rt, requestId);
       return;
     }
 
     if (rt.status === "failed") {
-      rt.cacheMissDecisions.delete(requestId);
-      rt.cacheMissKeys.delete(requestId);
+      this.releaseCacheMissReservation(rt, requestId);
       rt.failedCount += 1;
       if (!this.tryRetryOrDlq(requestId, "node_crashed")) {
         this.finalizeRequest(requestId, "failed", "node_crashed");
@@ -1117,7 +1130,11 @@ export class SimulationEngine {
     switch (def.kind) {
       case "database": {
         const dbDef = def as DatabaseNodeDefinition;
-        if (dbDef.replicaLagMs !== undefined || rt.extraReplicaLagMs > 0) {
+        const isReplicaTracked =
+          dbDef.replicaLagMs !== undefined ||
+          rt.extraReplicaLagMs > 0 ||
+          rt.replicaTotalReads > 0;
+        if (isReplicaTracked) {
           rt.replicaTotalReads += 1;
           const effectiveLag =
             (dbDef.replicaLagMs ?? 0) * rt.latencyMultiplier +
@@ -1230,6 +1247,9 @@ export class SimulationEngine {
       return;
     }
 
+    // Timeout event just popped; clear seqId so finalizeRequest does not cancel a popped event.
+    req.timeoutEventSeqId = undefined;
+
     const cancelActiveSlot =
       req.processingAtNodeId !== undefined &&
       Boolean(this.nodes.get(req.processingAtNodeId)?.definition.cancelOnTimeout);
@@ -1277,8 +1297,7 @@ export class SimulationEngine {
       const activeNode = this.nodes.get(req.processingAtNodeId);
       if (activeNode) {
         activeNode.activeRequestIds.delete(req.id);
-        activeNode.cacheMissDecisions.delete(req.id);
-        activeNode.cacheMissKeys.delete(req.id);
+        this.releaseCacheMissReservation(activeNode, req.id);
       }
       if (req.processingEventSeqId !== undefined) {
         this.eventQueue.cancel(req.processingEventSeqId);
@@ -1367,6 +1386,9 @@ export class SimulationEngine {
     // Fail all actively executing requests immediately
     const activeIds = [...rt.activeRequestIds];
     rt.activeRequestIds.clear();
+    for (const [, missKey] of rt.cacheMissKeys.entries()) {
+      rt.cacheStore?.abortOriginFetch(missKey);
+    }
     rt.cacheMissDecisions.clear();
     rt.cacheMissKeys.clear();
     for (const reqId of activeIds) {
@@ -1696,15 +1718,11 @@ export class SimulationEngine {
     outcome: TerminalOutcome,
     reason?: FailureReason,
   ): void {
-    if (this.completedRequestIds.has(requestId)) {
-      return;
-    }
     const req = this.inFlightRequests.get(requestId);
     if (!req || req.terminalStatus !== undefined) {
       return;
     }
 
-    this.completedRequestIds.add(requestId);
     this.inFlightRequests.delete(requestId);
     req.terminalStatus = outcome;
     req.failureReason = reason;

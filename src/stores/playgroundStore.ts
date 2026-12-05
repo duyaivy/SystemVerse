@@ -405,9 +405,14 @@ export const usePlaygroundStore = create<PlaygroundStoreState>((set, get) => {
     const engine = new SimulationEngine(compiled.config);
     const initialSnapshot = engine.getSnapshot();
 
-    activeBridge?.dispose();
-    const { bridge, usingWebWorker } = createWorkerBridge(handleWorkerEvent);
-    activeBridge = bridge;
+    let bridge = activeBridge;
+    let usingWebWorker = get().usingWebWorker;
+    if (!bridge) {
+      const created = createWorkerBridge(handleWorkerEvent);
+      bridge = created.bridge;
+      usingWebWorker = created.usingWebWorker;
+      activeBridge = bridge;
+    }
 
     set({
       validation: report,

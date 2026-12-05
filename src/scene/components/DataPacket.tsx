@@ -24,6 +24,7 @@ function writePacketInstances(
   scratchColor: THREE.Color,
   elapsedTime: number,
   reducedMotion: boolean,
+  updateColors: boolean,
 ): void {
   const count = Math.min(packets.length, maxInstances);
   mesh.count = count;
@@ -57,12 +58,14 @@ function writePacketInstances(
     scratchObject.updateMatrix();
 
     mesh.setMatrixAt(i, scratchObject.matrix);
-    scratchColor.set(token.colorHex);
-    mesh.setColorAt(i, scratchColor);
+    if (updateColors) {
+      scratchColor.set(token.colorHex);
+      mesh.setColorAt(i, scratchColor);
+    }
   }
 
   mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) {
+  if (updateColors && mesh.instanceColor) {
     mesh.instanceColor.needsUpdate = true;
   }
 }
@@ -80,36 +83,38 @@ export function DataPacket({
 }: DataPacketProps): React.JSX.Element {
   const packetRef = React.useRef<THREE.InstancedMesh | null>(null);
   const packetsRef = React.useRef(packets);
+  const dirtyRef = React.useRef(true);
   packetsRef.current = packets;
 
   const scratchObject = React.useMemo(() => new THREE.Object3D(), []);
   const scratchColor = React.useMemo(() => new THREE.Color(), []);
 
   React.useEffect(() => {
-    const mesh = packetRef.current;
-    if (!mesh) return;
-    writePacketInstances(
-      mesh,
-      packets,
-      maxInstances,
-      scratchObject,
-      scratchColor,
-      0,
-      reducedMotion,
-    );
-  }, [packets, maxInstances, scratchObject, scratchColor, reducedMotion]);
+    dirtyRef.current = true;
+  }, [packets, maxInstances, reducedMotion]);
 
   useFrame((state) => {
     const mesh = packetRef.current;
     if (!mesh) return;
+    const currentPackets = packetsRef.current;
+    if (currentPackets.length === 0 && mesh.count === 0) {
+      dirtyRef.current = false;
+      return;
+    }
+    if (reducedMotion && !dirtyRef.current) {
+      return;
+    }
+    const colorsDirty = dirtyRef.current;
+    dirtyRef.current = false;
     writePacketInstances(
       mesh,
-      packetsRef.current,
+      currentPackets,
       maxInstances,
       scratchObject,
       scratchColor,
       state.clock.elapsedTime,
       reducedMotion,
+      colorsDirty,
     );
   });
 

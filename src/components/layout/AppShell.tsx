@@ -28,6 +28,13 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-accent-foreground"
+      >
+        {tBi(locale, "Chuyển đến nội dung chính", "Skip to main content")}
+      </a>
+
       {/* Sidebar Navigation */}
       <CollapsibleSidebar
         collapsed={sidebarCollapsed}
@@ -108,7 +115,11 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
         </header>
 
         {/* Page Content Container */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto focus:outline-none"
+        >
           {children}
         </main>
       </div>

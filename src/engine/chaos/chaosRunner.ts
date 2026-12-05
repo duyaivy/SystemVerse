@@ -207,24 +207,44 @@ function aggregateSnapshotSignals(snapshot: SimulationSnapshot): {
 export function evaluateSteadyStateBucket(
   snapshot: SimulationSnapshot,
   hypothesis: SteadyStateHypothesis,
-  options?: { readonly useWindowErrorRate?: boolean },
+  options?: {
+    readonly useWindowErrorRate?: boolean;
+    readonly windowLatency?: {
+      readonly sampleCount: number;
+      readonly p95LatencyMs: number;
+      readonly p99LatencyMs: number;
+    };
+  },
 ): boolean {
   const errRate = options?.useWindowErrorRate
     ? snapshot.metrics.windowErrorRate
     : snapshot.metrics.errorRate;
+
+  const p95Ms =
+    options?.useWindowErrorRate &&
+    options.windowLatency &&
+    options.windowLatency.sampleCount > 0
+      ? options.windowLatency.p95LatencyMs
+      : snapshot.metrics.p95LatencyMs;
+  const p99Ms =
+    options?.useWindowErrorRate &&
+    options.windowLatency &&
+    options.windowLatency.sampleCount > 0
+      ? options.windowLatency.p99LatencyMs
+      : snapshot.metrics.p99LatencyMs;
 
   if (hypothesis.maxErrorRate !== undefined && errRate > hypothesis.maxErrorRate) {
     return false;
   }
   if (
     hypothesis.maxP95LatencyMs !== undefined &&
-    snapshot.metrics.p95LatencyMs > hypothesis.maxP95LatencyMs
+    p95Ms > hypothesis.maxP95LatencyMs
   ) {
     return false;
   }
   if (
     hypothesis.maxP99LatencyMs !== undefined &&
-    snapshot.metrics.p99LatencyMs > hypothesis.maxP99LatencyMs
+    p99Ms > hypothesis.maxP99LatencyMs
   ) {
     return false;
   }
@@ -428,8 +448,10 @@ export function runChaosExperiment(
     const signals = aggregateSnapshotSignals(snap);
 
     const isPreFault = firstFaultAtMs === null || snap.simTimeMs < firstFaultAtMs;
+    const windowLatency = !isPreFault ? engine.getWindowLatencyMetrics() : undefined;
     const steadyMet = evaluateSteadyStateBucket(snap, normalizedSpec.hypothesis, {
       useWindowErrorRate: !isPreFault,
+      windowLatency,
     });
 
     if (isPreFault) {
@@ -502,6 +524,10 @@ export function runChaosExperiment(
     });
   }
 
+  if (finalSnapshot.simTimeMs < durationMs) {
+    finalSnapshot = engine.runUntil(durationMs);
+  }
+
   unsubscribe();
 
   const sortedMarkers = [...incidentMarkers].sort(
@@ -524,6 +550,8 @@ export function runChaosExperiment(
       : 100;
 
   const lastBucket = timeSeries[timeSeries.length - 1];
+  const endWindowLatency =
+    firstFaultAtMs !== null ? engine.getWindowLatencyMetrics() : undefined;
   const steadyStatePassedAtEnd =
     firstFaultAtMs === null
       ? evaluateSteadyStateBucket(finalSnapshot, normalizedSpec.hypothesis, {
@@ -532,6 +560,7 @@ export function runChaosExperiment(
       : Boolean(lastBucket?.steadyStateMet) &&
         evaluateSteadyStateBucket(finalSnapshot, normalizedSpec.hypothesis, {
           useWindowErrorRate: true,
+          windowLatency: endWindowLatency,
         });
 
   const timeToDetectBreachMs =

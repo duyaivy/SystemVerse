@@ -115,3 +115,18 @@ This log records significant architectural and technical decisions, their contex
   - Add bounded `recentTraces` (`RequestTraceSnapshot[]`) and a hop-count loop guard (`routing_loop_detected` at 32 hops) inside `src/engine/engine.ts` while preserving 100% framework purity in `src/engine/` and `src/workers/`.
   - Add optimistic concurrency via optional `expectedVersion` (`409 CONFLICT`) on `PATCH /api/v1/architectures/[id]` and authenticated duplication via `POST /api/v1/shared/[token]/duplicate`.
 - **Consequences:** Zero breaking changes to Phase 07 persistence or Phases 01–06 curriculum labs, zero external charting/diagram bundle bloat, deterministic baseline-vs-modified comparisons, and full Vietnamese (`vi`) + English (`en`) parity.
+
+---
+
+## ADR-011: Phase 12 Production Deployment, Connection Pooling, Minimal Health/Observability & Release Hardening
+
+- **Status:** Accepted
+- **Date:** 2026-12-05
+- **Context:** Preparing SystemVerse `v1.0.0` for Vercel + Managed PostgreSQL deployment and public portfolio presentation requires serverless database connection pooling, zero internal health leakage, structured logging with secret redaction, vendor-neutral error monitoring hooks, SEO/OG/sitemap coverage, privacy disclosure, and strict CI/security gates without introducing unnecessary paid infrastructure.
+- **Decision:**
+  - Configure `vercel.json` (`pnpm install --frozen-lockfile`, `pnpm db:generate && pnpm build`) and add `directUrl = env("DIRECT_URL")` in `prisma/schema.prisma` so serverless queries use pooled `DATABASE_URL` while `prisma migrate deploy` and logical backups use unpooled `DIRECT_URL`.
+  - Harden `GET /api/health` to return strictly `{ status: "ok", service: "systemverse", timestamp }` with `Cache-Control: no-store`, omitting internal environment, database, auth, and phase metadata.
+  - Add zero-dependency `src/server/logger.ts` (single-line JSON + recursive key redaction), `src/server/errorMonitoring.ts`, `src/lib/clientErrorReporting.ts`, and `RateLimitStore` adapter seam in `src/server/rateLimit.ts`.
+  - Add root `src/app/global-error.tsx`, bilingual `/privacy` route, `metadataBase`/OG/Twitter SEO metadata, `noindex` on `/signin`, `/settings`, and `/shared/[token]`, dynamic `/opengraph-image`, `/robots.txt`, and `/sitemap.xml`.
+  - Upgrade `.github/workflows/ci.yml` (split `quality` and `build-and-e2e` jobs with zero `continue-on-error`) and add `.github/workflows/security.yml` (tracked secret check + `pnpm audit`).
+- **Consequences:** Ready for free/low-cost Vercel + Managed PostgreSQL deployment with clean extension seams for Redis rate limiting and external APM/Sentry if scaled horizontally later.

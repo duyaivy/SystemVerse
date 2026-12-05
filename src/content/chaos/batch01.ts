@@ -383,8 +383,8 @@ export const CHAOS_SCENARIOS_BATCH_01: ReadonlyArray<ChaosScenarioDefinition> = 
         {
           id: "opt-cache",
           text: {
-            vi: "Chèn tầng Redis Cache nội vùng (Read-Through) trước App->DB để xử lý 88% read hit tại chỗ",
-            en: "Insert an in-AZ Read-Through Redis Cache tier serving ~88% hits locally",
+            vi: "Chèn tầng Redis Cache nội vùng (Read-Through) trước App->DB để xử lý 90% read hit tại chỗ",
+            en: "Insert an in-AZ Read-Through Redis Cache tier serving ~90% hits locally",
           },
           explanation: {
             vi: "Chính xác: cache hit tránh hoàn toàn bước qua liên kết cross-AZ bị trễ.",
@@ -511,8 +511,8 @@ export const CHAOS_SCENARIOS_BATCH_01: ReadonlyArray<ChaosScenarioDefinition> = 
       en: "Inter-Service Packet Loss & Delivery Failure",
     },
     subtitle: {
-      vi: "Rớt 35% gói tin trên liên kết mạng và định tuyến dự phòng đa vùng AZ.",
-      en: "35% packet loss on a simulated link mitigated via multi-AZ redundant routing.",
+      vi: "Rớt 40% gói tin trên liên kết mạng và định tuyến dự phòng đa vùng AZ.",
+      en: "40% packet loss on a simulated link mitigated via multi-AZ redundant routing.",
     },
     severity: "medium",
     difficulty: "beginner",
@@ -532,8 +532,8 @@ export const CHAOS_SCENARIOS_BATCH_01: ReadonlyArray<ChaosScenarioDefinition> = 
     },
     steadyState: {
       description: {
-        vi: "Duy trì tỉ lệ lỗi tổng thể <= 15% và độ trễ p95 <= 100ms khi một liên kết AZ gặp rớt gói tin 35%.",
-        en: "Maintain cumulative error rate <= 15% and p95 <= 100ms when one AZ link suffers 35% packet loss.",
+        vi: "Duy trì tỉ lệ lỗi tổng thể <= 15% và độ trễ p95 <= 100ms khi một liên kết AZ gặp rớt gói tin 40%.",
+        en: "Maintain cumulative error rate <= 15% and p95 <= 100ms when one AZ link suffers 40% packet loss.",
       },
       hypothesis: {
         maxErrorRate: 0.15,

@@ -26,6 +26,13 @@ export function ResizableLabLayout({
   const [leftPercent, setLeftPercent] = React.useState<number>(defaultLeftPercent);
   const [isDragging, setIsDragging] = React.useState<boolean>(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const cleanupListenersRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      cleanupListenersRef.current?.();
+    };
+  }, []);
 
   const clampPercent = React.useCallback(
     (pct: number): number => {
@@ -37,6 +44,7 @@ export function ResizableLabLayout({
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
     event.preventDefault();
+    cleanupListenersRef.current?.();
     setIsDragging(true);
 
     const container = containerRef.current;
@@ -50,14 +58,20 @@ export function ResizableLabLayout({
       setLeftPercent(clampPercent(rawPct));
     };
 
-    const onPointerUp = (): void => {
+    const cleanup = (): void => {
       setIsDragging(false);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+      if (cleanupListenersRef.current === cleanup) {
+        cleanupListenersRef.current = null;
+      }
     };
 
+    cleanupListenersRef.current = cleanup;
     window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointerup", cleanup);
+    window.addEventListener("pointercancel", cleanup);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {

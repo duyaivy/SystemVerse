@@ -29,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { shuffleOptionsDeterministically } from "@/lib/shuffleOptions";
 import type {
   ChaosScenarioDefinition,
   ChaosScenarioFaultRule,
@@ -1289,7 +1290,10 @@ export function ChaosScenarioStudioClient({
                   : scenario.rootCauseAnalysis.diagnosticQuestion.en}
               </div>
               <div className="space-y-2">
-                {scenario.rootCauseAnalysis.options.map((opt) => {
+                {shuffleOptionsDeterministically(
+                  scenario.rootCauseAnalysis.options,
+                  `${scenario.id}:rca`,
+                ).map((opt) => {
                   const chosen = selectedRcaOption === opt.id;
                   const isCorrect =
                     opt.id === scenario.rootCauseAnalysis.correctOptionId;

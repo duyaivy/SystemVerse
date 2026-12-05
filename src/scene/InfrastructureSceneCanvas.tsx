@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { AdaptiveDpr, Grid } from "@react-three/drei";
 import { createSharedSceneResources } from "./lib/resourcePool";
 import { getQualitySettings } from "./lib/visualSemantics";
@@ -35,6 +35,26 @@ export interface InfrastructureSceneCanvasProps {
   readonly onSelectNode: (nodeId: string) => void;
   readonly onHoverNode: (nodeId: string | null) => void;
   readonly onContextLost?: () => void;
+}
+
+function WebGLContextLostGuard({
+  onContextLost,
+}: {
+  readonly onContextLost?: () => void;
+}): null {
+  const gl = useThree((s) => s.gl);
+  React.useEffect(() => {
+    const canvas = gl.domElement;
+    const handleLost = (event: Event): void => {
+      event.preventDefault();
+      onContextLost?.();
+    };
+    canvas.addEventListener("webglcontextlost", handleLost, false);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", handleLost, false);
+    };
+  }, [gl, onContextLost]);
+  return null;
 }
 
 export function InfrastructureSceneCanvas({
@@ -71,15 +91,9 @@ export function InfrastructureSceneCanvas({
       }}
       camera={{ position: [9, 8.5, 10], fov: 42, near: 0.1, far: 120 }}
       onPointerMissed={() => onHoverNode(null)}
-      onCreated={({ gl }) => {
-        const handleLost = (event: Event): void => {
-          event.preventDefault();
-          onContextLost?.();
-        };
-        gl.domElement.addEventListener("webglcontextlost", handleLost, false);
-      }}
       className="h-full w-full"
     >
+      <WebGLContextLostGuard onContextLost={onContextLost} />
       <color attach="background" args={["#060a14"]} />
       <fog attach="fog" args={["#060a14", 22, 48]} />
 
@@ -118,12 +132,17 @@ export function InfrastructureSceneCanvas({
 
       {/* Region / Tier Boundaries */}
       {regions.map((region) => (
-        <RegionBoundary key={region.id} region={region} />
+        <RegionBoundary key={region.id} region={region} resources={resources} />
       ))}
 
       {/* Network Conduits */}
       {edges.map((edge) => (
-        <NetworkEdge key={edge.id} edge={edge} reducedMotion={reducedMotion} />
+        <NetworkEdge
+          key={edge.id}
+          edge={edge}
+          resources={resources}
+          reducedMotion={reducedMotion}
+        />
       ))}
 
       {/* Infrastructure Nodes */}

@@ -101,7 +101,7 @@ export const CHAOS_SCENARIOS_BATCH_02: ReadonlyArray<ChaosScenarioDefinition> = 
     ],
     rootCauseAnalysis: {
       symptomSummary: {
-        vi: "Khi RPS vọt lên ~180 req/s, cả Checkout App lẫn Inventory DB (năng lực ~125 req/s tối đa nhưng chỉ có 4 slot x 32ms = 125 RPS lý thuyết? Thực tế 4/0.032 = 125 RPS và DB 4/0.028 = 142 RPS) bị tràn hàng đợi và timeout dây chuyền.",
+        vi: "Khi RPS vọt lên ~180 req/s, cả Checkout App (4 slot × ~32ms ≈ 125 RPS) lẫn Inventory DB (4 slot × ~28ms ≈ 143 RPS) đều chạm trần năng lực, dẫn đến tràn hàng đợi và timeout dây chuyền.",
         en: "When arrivals surge to ~180 RPS, both Checkout App and Inventory DB saturate their 4-slot concurrency pools, overflowing queues and timing out.",
       },
       diagnosticQuestion: {
@@ -250,8 +250,8 @@ export const CHAOS_SCENARIOS_BATCH_02: ReadonlyArray<ChaosScenarioDefinition> = 
       en: "Database Slowdown & Connection Pool Exhaustion",
     },
     subtitle: {
-      vi: "Truy vấn DB chậm 8x làm nghẽn toàn bộ app server phía trước.",
-      en: "8x slower DB queries exhausting upstream concurrency pools and queuing limits.",
+      vi: "Truy vấn DB chậm 6x (+12ms) làm nghẽn toàn bộ app server phía trước.",
+      en: "6x slower DB queries (+12ms) exhausting upstream concurrency pools and queuing limits.",
     },
     severity: "high",
     difficulty: "intermediate",
@@ -335,8 +335,8 @@ export const CHAOS_SCENARIOS_BATCH_02: ReadonlyArray<ChaosScenarioDefinition> = 
         id: "f-db-slowdown",
         category: "database_slowdown",
         label: {
-          vi: "DB Slowdown (8x độ trễ + 55ms lock wait)",
-          en: "DB Slowdown (8x latency + 55ms lock wait)",
+          vi: "DB Slowdown (6x độ trễ + 12ms lock wait)",
+          en: "DB Slowdown (6x latency + 12ms lock wait)",
         },
         triggerAtMs: 1500,
         recoveryAtMs: 5500,

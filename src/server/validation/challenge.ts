@@ -1,9 +1,11 @@
 import "server-only";
 import { z } from "zod";
 
+const FORBIDDEN_METRIC_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export const DesReplayOverridesSchema = z
   .object({
-    rps: z.number().finite().min(1).max(5000).optional(),
+    rps: z.number().finite().min(1).max(1500).optional(),
     strategy: z
       .enum([
         "round_robin",
@@ -46,15 +48,32 @@ export const SubmitChallengeAttemptSchema = z
     desReplay: z
       .object({
         seed: z.union([z.number().int().positive(), z.string().trim().min(1).max(64)]).optional(),
-        durationMs: z.number().int().min(1000).max(15_000).default(5000),
+        durationMs: z.number().int().min(1000).max(8_000).default(5000),
         overrides: DesReplayOverridesSchema.default({}),
       })
       .strict()
+      .refine(
+        (val) => {
+          const rps = val.overrides.rps;
+          if (rps === undefined) return true;
+          return rps * (val.durationMs / 1000) <= 12_000;
+        },
+        {
+          message: "Combined server DES replay budget (rps * duration) exceeds limit.",
+        },
+      )
       .optional(),
     reportedMetrics: z
       .record(
-        z.string().max(64),
+        z
+          .string()
+          .max(64)
+          .refine((k) => !FORBIDDEN_METRIC_KEYS.has(k), "Disallowed metric key."),
         z.union([z.number().finite(), z.string().max(128), z.boolean(), z.null()]),
+      )
+      .refine(
+        (rec) => Object.keys(rec).length <= 64,
+        "reportedMetrics may contain at most 64 keys.",
       )
       .optional(),
     clientClaimedPass: z.boolean().optional(),

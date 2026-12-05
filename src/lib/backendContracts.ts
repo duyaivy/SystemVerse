@@ -95,14 +95,17 @@ const SafeIdSchema = z
 const DISALLOWED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 function hasForbiddenKeys(value: unknown, depth = 0): boolean {
-  if (depth > 8 || value === null || typeof value !== "object") {
+  if (depth > 16) {
+    return true;
+  }
+  if (value === null || typeof value !== "object") {
     return false;
   }
   if (Array.isArray(value)) {
     return value.some((item) => hasForbiddenKeys(item, depth + 1));
   }
   const record = value as Record<string, unknown>;
-  for (const key of Object.keys(record)) {
+  for (const key of Object.getOwnPropertyNames(record)) {
     if (DISALLOWED_KEYS.has(key)) {
       return true;
     }
@@ -322,6 +325,7 @@ export const ArchitectureDocumentSchema = z
     }
 
     const nodeIds = new Set<string>();
+    let totalClientRps = 0;
     for (let i = 0; i < doc.nodes.length; i += 1) {
       const node = doc.nodes[i];
       if (!node) continue;
@@ -333,6 +337,17 @@ export const ArchitectureDocumentSchema = z
         });
       }
       nodeIds.add(node.id);
+      if (node.kind === "client" && typeof node.config?.rps === "number") {
+        totalClientRps += node.config.rps;
+      }
+    }
+
+    if (totalClientRps > MAX_TOTAL_SIM_RPS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["nodes"],
+        message: `Combined client RPS (${totalClientRps}) exceeds MAX_TOTAL_SIM_RPS (${MAX_TOTAL_SIM_RPS}).`,
+      });
     }
 
     const connectionIds = new Set<string>();

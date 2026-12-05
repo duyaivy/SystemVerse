@@ -89,11 +89,11 @@ export function PlaygroundViewClient(): React.JSX.Element {
 
       <FeatureStatusBanner
         status="preview"
-        title={tBi(locale, "Sandbox Preset Xem trước", "Sandbox Preset Preview")}
+        title={tBi(locale, "Sandbox Preset Nhanh", "Quick Preset Sandbox")}
         description={tBi(
           locale,
-          "Trình chỉnh sửa topology tự do, kéo-thả kết nối node và xuất snapshot chia sẻ sẽ ra mắt ở Phase 08.",
-          "Free-form custom topology editing, drag-and-drop node wiring, and shareable snapshot exports arrive in Phase 08.",
+          "Môi trường chạy nhanh theo preset mẫu. Dùng trang Playground 3D đầy đủ để kéo-thả node, đấu nối tự do, lưu phiên bản và chia sẻ kiến trúc.",
+          "Quick preset runner view. Open the full 3D Architecture Playground for free-form node/edge editing, versioning, and shareable exports.",
         )}
       />
 
@@ -138,16 +138,16 @@ export function ChallengesViewClient(): React.JSX.Element {
       </div>
 
       <FeatureStatusBanner
-        status="planned"
+        status="preview"
         title={tBi(
           locale,
-          "Engine Chấm điểm SLA Tự động (Lộ trình mở rộng)",
-          "Automated SLA Grading Engine (Roadmap)",
+          "Chế độ Thử thách & Đánh giá Đã hoạt động",
+          "Live Interactive Challenges & Verification",
         )}
         description={tBi(
           locale,
-          "Hệ thống chấm điểm SLA đạt/không đạt tất định, bảng xếp hạng và phiên thi bấm giờ sẽ được bổ sung sau khi hoàn tất đồng bộ DB.",
-          "Deterministic pass/fail SLA grading, leaderboard scoring, and timed attempts arrive with database-backed evaluation.",
+          "Chấm điểm SLA tất định bằng DES Engine đang hoạt động trong từng bài Lab (/learn), 12 Case Studies (/case-studies), Chaos Lab (/chaos) và Interview Studio (/interview). Thẻ bên dưới tóm tắt các kịch bản SLA tiêu biểu.",
+          "Deterministic DES SLA verification is live across all 96 Labs (/learn), 12 Case Studies (/case-studies), Chaos Lab (/chaos), and Interview Studio (/interview). Cards below highlight flagship SLA drills.",
         )}
       />
 
@@ -265,16 +265,16 @@ export function ChaosViewClient(): React.JSX.Element {
       </div>
 
       <FeatureStatusBanner
-        status="planned"
+        status="preview"
         title={tBi(
           locale,
-          "Trình chạy Lịch trình Lỗi Tất định (Chaos Runner)",
-          "Deterministic Fault-Schedule Runner",
+          "Trình chạy Chaos Engine & Phỏng vấn Đã sẵn sàng",
+          "Live Chaos Runner & Interview Studio",
         )}
         description={tBi(
           locale,
-          "Tiêm lỗi theo dòng thời gian tự động và đo đạc thời gian phục hồi cho kịch bản độc lập sẽ ra mắt cùng bộ runner chuyên biệt.",
-          "Automated timeline fault injection and recovery metrics arrive with the dedicated scenario worker runner.",
+          "Mở Chaos Studio (/chaos) để tiêm lỗi theo timeline tất định hoặc mở Playground (/playground) để thử nghiệm cấu hình tùy chỉnh.",
+          "Open Chaos Studio (/chaos) for timeline fault injection and recovery metrics, or inspect target labs directly.",
         )}
       />
 
@@ -351,16 +351,16 @@ export function InterviewViewClient(): React.JSX.Element {
       </div>
 
       <FeatureStatusBanner
-        status="planned"
+        status="preview"
         title={tBi(
           locale,
-          "Bảng chấm điểm Kiến trúc & Sandbox Bấm giờ (Phase 08)",
-          "Interactive Architecture Rubric & Timed Sandbox (Phase 08)",
+          "System Design Interview Studio (20 Đề bài)",
+          "System Design Interview Studio (20 Exercises)",
         )}
         description={tBi(
           locale,
-          "Chấm điểm theo tiêu chí phỏng vấn, phiên whiteboard bấm giờ và trình dựng topology tự do sẽ ra mắt ở Phase 08.",
-          "Interactive rubric self-scoring, timed whiteboard sessions, and custom topology builders arrive in Phase 08.",
+          "Bảng chấm điểm 8 nhóm tiêu chí khách quan, đồng hồ bấm giờ tùy chọn và Playground topology tích hợp đang hoạt động tại /interview.",
+          "Interactive 8-category objective rubric scoring, optional timer, and live topology validation are live at /interview.",
         )}
       />
 
@@ -519,9 +519,17 @@ export function SettingsViewClient({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">
-          {tBi(locale, "Cài đặt Workspace", "Workspace Settings")}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-lg font-semibold tracking-tight">
+            {tBi(locale, "Cài đặt Workspace", "Workspace Settings")}
+          </h1>
+          <Link
+            href="/privacy"
+            className="text-xs font-medium text-accent hover:underline"
+          >
+            {tBi(locale, "Quyền riêng tư & Dữ liệu", "Privacy & Data Policy")}
+          </Link>
+        </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {tBi(
             locale,

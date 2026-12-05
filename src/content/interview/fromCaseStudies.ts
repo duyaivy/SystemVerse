@@ -140,13 +140,148 @@ const OVERLAYS_BY_CS_SLUG: Readonly<Record<string, CaseStudyInterviewOverlay>> =
         { vi: "Giảm tối đa độ trễ mạng WAN cho người dùng toàn cầu.", en: "Eliminates cross-continent WAN hops for global redirects." },
         { vi: "Giảm gần như 99% tải đọc chạm origin database.", en: "Offloads ~99% of read traffic away from origin storage." },
       ],
-      cons: [
+        cons: [
         { vi: "Độ trễ lan truyền cập nhật/thu hồi liên kết (eventual propagation).", en: "Eventual propagation lag on link edits or takedowns." },
         { vi: "Chi phí Edge Worker & KV tăng tuyến tính theo lượt truy cập lớn.", en: "Higher per-request Edge Worker/KV operational spend at scale." },
       ],
     },
   },
+  "distributed-rate-limiting-service": {
+    defaultCapacity: {
+      dau: 25_000_000,
+      requestsPerUserPerDay: 20,
+      readWriteRatio: 0.9,
+      payloadKb: 1,
+      retentionYears: 1,
+      peakMultiplier: 5,
+    },
+    objectiveOverrides: {
+      requiredAnyNodeKinds: [
+        ["api_gateway", "load_balancer"],
+        ["rate_limiter"],
+        ["sql_database", "nosql_database", "cache"],
+      ],
+      requireResilienceFeature: "rate_limit",
+      maxP95LatencyMs: 160,
+      // Excess burst shedding (HTTP 429) is expected behavior in this benchmark profile.
+      maxErrorRate: 0.35,
+      minCompletedRps: 60,
+      minAvailabilityPct: 65,
+    },
+    extraClarifications: [],
+    extraTradeOffs: [],
+    fallbackAlternative: {
+      id: "alt-local-token-bucket-sync",
+      name: {
+        vi: "Local Token Bucket + Gossip Counter Sync",
+        en: "Local Token Bucket + Async Counter Gossip",
+      },
+      summary: {
+        vi: "Mỗi node Gateway đếm token trong RAM cục bộ và đồng bộ bất đồng bộ theo chu kỳ ngắn.",
+        en: "Each gateway maintains in-memory token buckets and reconciles deltas asynchronously.",
+      },
+      whenToChoose: {
+        vi: "Khi cần độ trễ kiểm tra giới hạn tốc độ < 1ms và chấp nhận sai lệch ngưỡng nhỏ.",
+        en: "When sub-millisecond checks matter more than strict global counter accuracy.",
+      },
+      pros: [
+        { vi: "Không phụ thuộc đồng bộ Redis cho mọi request.", en: "Eliminates remote Redis round-trips per request." },
+        { vi: "Chống chịu tốt khi mất kết nối tạm thời tới kho trạng thái chung.", en: "Gracefully survives transient centralized store stalls." },
+      ],
+      cons: [
+        { vi: "Cho phép vượt nhẹ hạn mức toàn cục trong cửa sổ đồng bộ.", en: "Allows bounded quota overruns during async sync windows." },
+        { vi: "Khó kiểm soát chính xác hoàn toàn khi tải chia không đều.", en: "Less precise when traffic skews heavily across POPs." },
+      ],
+    },
+  },
 };
+
+const EDGE_RATE_LIMIT_INGRESS_SLUGS = new Set<string>([
+  "url-shortener",
+  "realtime-chat-application",
+  "ride-hailing-system",
+  "video-streaming-platform",
+]);
+
+function buildInterviewModelDocument(
+  cs: CaseStudyDefinition,
+): CaseStudyDefinition["scaledArchitecture"]["document"] {
+  const baseDoc = cs.scaledArchitecture.document;
+  let nodes = baseDoc.nodes.map((node) => ({
+    ...node,
+    config: { ...node.config },
+  }));
+  let connections = baseDoc.connections.map((conn) => ({ ...conn }));
+
+  if (EDGE_RATE_LIMIT_INGRESS_SLUGS.has(cs.slug)) {
+    let applied = false;
+    nodes = nodes.map((node) => {
+      if (
+        !applied &&
+        (node.kind === "load_balancer" ||
+          node.kind === "api_gateway" ||
+          node.kind === "cdn")
+      ) {
+        applied = true;
+        return {
+          ...node,
+          config: {
+            ...node.config,
+            rateLimitEnabled: true,
+            rateLimitCapacity: Math.max(node.config.rateLimitCapacity ?? 0, 5000),
+            rateLimitRefillPerSec: Math.max(
+              node.config.rateLimitRefillPerSec ?? 0,
+              5000,
+            ),
+          },
+        };
+      }
+      return node;
+    });
+  }
+
+  if (
+    cs.slug === "notification-system" &&
+    !nodes.some(
+      (n) =>
+        n.kind === "sql_database" ||
+        n.kind === "nosql_database" ||
+        n.kind === "object_storage" ||
+        n.kind === "database_replica",
+    )
+  ) {
+    nodes = [
+      ...nodes,
+      {
+        id: "c4-sc-log-db",
+        kind: "nosql_database",
+        label: "Delivery Log & Preferences DB",
+        position: { x: 58, y: 82 },
+        config: {
+          maxConcurrency: 24,
+          maxQueueDepth: 80,
+          processingLatencyMs: 6,
+          isTerminal: true,
+        },
+      },
+    ];
+    connections = [
+      ...connections,
+      {
+        id: "c4-sc-e-log",
+        sourceId: "c4-sc-app",
+        targetId: "c4-sc-log-db",
+        baseLatencyMs: 4,
+      },
+    ];
+  }
+
+  return {
+    ...baseDoc,
+    nodes,
+    connections,
+  };
+}
 
 function defaultOverlayForStudy(cs: CaseStudyDefinition): CaseStudyInterviewOverlay {
   const defaultCap: CapacityInputs = {
@@ -413,7 +548,7 @@ function convertCaseStudyToInterview(
     modelSolution: {
       name: cs.scaledArchitecture.name,
       summary: cs.scaledArchitecture.summary,
-      document: cs.scaledArchitecture.document,
+      document: buildInterviewModelDocument(cs),
       keyDecisions: [
         ...cs.scaledArchitecture.architecturalHighlights,
         ...cs.bottleneckAnalysis.map((b) => b.mitigation),

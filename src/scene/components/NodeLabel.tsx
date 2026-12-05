@@ -37,16 +37,48 @@ export function NodeLabel({
       ? token.primaryHex
       : "#334155";
 
-  const texture = React.useMemo(() => {
+  // Allocate a single persistent 2D canvas and Three.js CanvasTexture per node instance.
+  const canvasResources = React.useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
-    canvas.height = detailLine ? 128 : 76;
-    const ctx = canvas.getContext("2d");
+    canvas.height = 128;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { canvas, texture };
+  }, []);
 
+  const lastDrawKeyRef = React.useRef<string>("");
+  const lastDrawWallMsRef = React.useRef<number>(0);
+
+  React.useEffect(() => {
+    const drawKey = `${titleLine}|${detailLine}|${borderColor}|${node.isSelected ? 1 : 0}|${token.primaryHex}`;
+    if (lastDrawKeyRef.current === drawKey) {
+      return;
+    }
+
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    // Throttle pure telemetry updates (when node is already initialized and border/title unchanged)
+    // to <= 4 Hz while always flushing structural/selection state immediately.
+    const structuralKey = `${titleLine}|${borderColor}|${node.isSelected ? 1 : 0}|${detailLine.length > 0 ? 1 : 0}`;
+    const prevStructuralKey = lastDrawKeyRef.current.split("::")[0];
+    const isStructuralChange = prevStructuralKey !== structuralKey;
+    if (!isStructuralChange && nowMs - lastDrawWallMsRef.current < 250) {
+      return;
+    }
+
+    lastDrawKeyRef.current = `${structuralKey}::${drawKey}`;
+    lastDrawWallMsRef.current = nowMs;
+
+    const { canvas, texture } = canvasResources;
+    const targetHeight = detailLine ? 128 : 76;
+    if (canvas.height !== targetHeight) {
+      canvas.height = targetHeight;
+    }
+
+    const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Measure text to size compact pill
       ctx.font = "600 26px ui-sans-serif, system-ui, -apple-system, sans-serif";
       const titleWidth = ctx.measureText(titleLine).width;
       let detailWidth = 0;
@@ -71,14 +103,12 @@ export function NodeLabel({
       ctx.fill();
       ctx.stroke();
 
-      // Title line
       ctx.font = "600 26px ui-sans-serif, system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#e2e8f0";
       ctx.fillText(titleLine, canvas.width / 2, detailLine ? y + 34 : canvas.height / 2);
 
-      // Optional detail telemetry line
       if (detailLine) {
         ctx.font = "500 21px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.fillStyle = token.primaryHex;
@@ -86,17 +116,16 @@ export function NodeLabel({
       }
     }
 
-    const canvasTexture = new THREE.CanvasTexture(canvas);
-    canvasTexture.needsUpdate = true;
-    canvasTexture.colorSpace = THREE.SRGBColorSpace;
-    return canvasTexture;
-  }, [titleLine, detailLine, borderColor, node.isSelected, token.primaryHex]);
+    texture.needsUpdate = true;
+  }, [canvasResources, titleLine, detailLine, borderColor, node.isSelected, token.primaryHex]);
 
   React.useEffect(() => {
     return () => {
-      texture.dispose();
+      canvasResources.texture.dispose();
     };
-  }, [texture]);
+  }, [canvasResources]);
+
+  const texture = canvasResources.texture;
 
   const spriteHeight = detailLine ? 0.68 : 0.42;
   const spriteWidth = detailLine ? 2.72 : 2.8;

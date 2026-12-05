@@ -11,6 +11,7 @@ import {
   getFundamentalLessonBySlug,
   getFundamentalTrackBySlug,
   getPrerequisiteLessons,
+  toLessonNavLink,
 } from "@/content/learning/registry";
 
 export function generateStaticParams(): { slug: string }[] {
@@ -74,8 +75,8 @@ export default async function LabWorkspacePage({
     notFound();
   }
 
-  const prereqVi = getPrerequisiteLessons(fLessonVi, "vi");
-  const prereqEn = getPrerequisiteLessons(fLessonEn, "en");
+  const prereqVi = getPrerequisiteLessons(fLessonVi, "vi").map(toLessonNavLink);
+  const prereqEn = getPrerequisiteLessons(fLessonEn, "en").map(toLessonNavLink);
   const adjVi = getAdjacentFundamentalLessons(fLessonVi, "vi");
   const adjEn = getAdjacentFundamentalLessons(fLessonEn, "en");
   const glossaryVi = getGlossaryTermsByIds(fLessonVi.glossaryTermIds, "vi");
@@ -89,10 +90,10 @@ export default async function LabWorkspacePage({
       lessonEn={fLessonEn}
       prerequisitesVi={prereqVi}
       prerequisitesEn={prereqEn}
-      prevLessonVi={adjVi.prev}
-      prevLessonEn={adjEn.prev}
-      nextLessonVi={adjVi.next}
-      nextLessonEn={adjEn.next}
+      prevLessonVi={adjVi.prev ? toLessonNavLink(adjVi.prev) : undefined}
+      prevLessonEn={adjEn.prev ? toLessonNavLink(adjEn.prev) : undefined}
+      nextLessonVi={adjVi.next ? toLessonNavLink(adjVi.next) : undefined}
+      nextLessonEn={adjEn.next ? toLessonNavLink(adjEn.next) : undefined}
       glossaryTermsVi={glossaryVi}
       glossaryTermsEn={glossaryEn}
     />

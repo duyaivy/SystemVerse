@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { handleRouteError } from "@/server/errors";
-import { PAYLOAD_LIMITS, parseJsonBodyWithLimit } from "@/server/http";
+import {
+  assertSameOriginRequest,
+  PAYLOAD_LIMITS,
+  parseJsonBodyWithLimit,
+} from "@/server/http";
 import { enforceRateLimit } from "@/server/rateLimit";
 import { defaultChallengeService } from "@/server/services/challengeService";
 import { SubmitChallengeAttemptSchema } from "@/server/validation/challenge";
@@ -23,8 +27,9 @@ export async function GET(request: Request): Promise<NextResponse> {
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
-    enforceRateLimit(`challenges:post:${user.id}`, 40, 60_000);
+    enforceRateLimit(`challenges:post:${user.id}`, 15, 60_000);
     const body = await parseJsonBodyWithLimit(
       request,
       SubmitChallengeAttemptSchema,

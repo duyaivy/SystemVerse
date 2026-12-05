@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/server/auth";
 import { handleRouteError } from "@/server/errors";
-import { PAYLOAD_LIMITS, parseJsonBodyWithLimit } from "@/server/http";
+import {
+  assertSameOriginRequest,
+  PAYLOAD_LIMITS,
+  parseJsonBodyWithLimit,
+} from "@/server/http";
 import { enforceRateLimit } from "@/server/rateLimit";
 import { defaultArchitectureService } from "@/server/services/architectureService";
 import { CreateShareSchema } from "@/server/validation/architecture";
@@ -25,6 +29,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
+    assertSameOriginRequest(request);
     const user = await requireUser();
     enforceRateLimit(`architectures:share:${user.id}`, 30, 60_000);
     const { id } = await context.params;

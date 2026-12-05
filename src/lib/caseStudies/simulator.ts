@@ -283,8 +283,7 @@ export function runCaseStudySimulation(
     ? Math.min(...activeFaults.map((f) => f.startAtMs))
     : null;
 
-  let preFailureCaptured = false;
-  let preFailureTotal = 0;
+  let preFailureSettled = 0;
   let preFailureSuccess = 0;
 
   const timeSeries: CaseStudySimTimePoint[] = [];
@@ -296,17 +295,12 @@ export function runCaseStudySimulation(
     const snap = engine.runUntil(elapsed);
     finalSnapshot = snap;
 
-    if (
-      failureStartMs !== null &&
-      !preFailureCaptured &&
-      snap.simTimeMs >= failureStartMs
-    ) {
-      // Capture cumulative counts just as failure triggers (or prior step)
-      preFailureCaptured = true;
-    }
-
     if (failureStartMs !== null && snap.simTimeMs < failureStartMs) {
-      preFailureTotal = snap.metrics.totalRequests;
+      preFailureSettled =
+        snap.metrics.successfulRequests +
+        snap.metrics.failedRequests +
+        snap.metrics.rejectedRequests +
+        snap.metrics.timeoutCount;
       preFailureSuccess = snap.metrics.successfulRequests;
     }
 
@@ -403,15 +397,24 @@ export function runCaseStudySimulation(
 
   const totalRequests = finalSnapshot.metrics.totalRequests;
   const successfulRequests = finalSnapshot.metrics.successfulRequests;
+  const settledRequests =
+    successfulRequests +
+    finalSnapshot.metrics.failedRequests +
+    finalSnapshot.metrics.rejectedRequests +
+    finalSnapshot.metrics.timeoutCount;
   const overallAvailabilityPct =
-    totalRequests > 0 ? (successfulRequests / totalRequests) * 100 : 100;
+    settledRequests > 0
+      ? Math.min(100, Math.max(0, (successfulRequests / settledRequests) * 100))
+      : 100;
 
   let failureWindowAvailabilityPct = overallAvailabilityPct;
   if (hasModeledFailure) {
-    const windowTotal = Math.max(0, totalRequests - preFailureTotal);
+    const windowSettled = Math.max(0, settledRequests - preFailureSettled);
     const windowSuccess = Math.max(0, successfulRequests - preFailureSuccess);
     failureWindowAvailabilityPct =
-      windowTotal > 0 ? (windowSuccess / windowTotal) * 100 : overallAvailabilityPct;
+      windowSettled > 0
+        ? Math.min(100, Math.max(0, (windowSuccess / windowSettled) * 100))
+        : overallAvailabilityPct;
   }
 
   const primaryDbLoadRatio =

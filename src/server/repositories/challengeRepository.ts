@@ -17,6 +17,7 @@ export interface RecordChallengeAttemptData {
   readonly verificationStatus: VerificationStatusType;
   readonly clientClaimedPass: boolean;
   readonly serverVerifiedPass: boolean;
+  readonly requiresServerVerification?: boolean;
   readonly verificationNotes: string | null;
   readonly source: "LIVE" | "GUEST_MIGRATION";
 }
@@ -100,10 +101,11 @@ export class PrismaChallengeRepository implements ChallengeRepository {
         where: { userId_lessonId: { userId: data.userId, lessonId: data.lessonId } },
       });
 
+      const canCreditClientClaim = !data.requiresServerVerification;
       const nextChallengePassed =
         (existing?.challengePassed ?? false) ||
         data.serverVerifiedPass ||
-        data.clientClaimedPass;
+        (canCreditClientClaim && data.clientClaimedPass);
       const nextChallengeVerified =
         (existing?.challengeVerified ?? false) || data.serverVerifiedPass;
 

@@ -20,6 +20,7 @@ function compareEvents(a: SimEvent, b: SimEvent): number {
  */
 export class EventQueue {
   private readonly heap: SimEvent[] = [];
+  private readonly activeSeqIds = new Set<number>();
   private readonly cancelledSeqIds = new Set<number>();
   private readonly maxSize: number;
   private nextSeqId = 1;
@@ -32,7 +33,7 @@ export class EventQueue {
   }
 
   public get size(): number {
-    return Math.max(0, this.heap.length - this.cancelledSeqIds.size);
+    return this.activeSeqIds.size;
   }
 
   public get rawHeapLength(): number {
@@ -66,13 +67,15 @@ export class EventQueue {
       payload,
     } as SimEvent;
 
+    this.activeSeqIds.add(seqId);
     this.heap.push(event);
     this.bubbleUp(this.heap.length - 1);
     return seqId;
   }
 
   public cancel(seqId: number | undefined): boolean {
-    if (seqId === undefined) return false;
+    if (seqId === undefined || !this.activeSeqIds.has(seqId)) return false;
+    this.activeSeqIds.delete(seqId);
     this.cancelledSeqIds.add(seqId);
     return true;
   }
@@ -87,6 +90,9 @@ export class EventQueue {
     if (this.heap.length === 0) return undefined;
 
     const top = this.heap[0];
+    if (top !== undefined) {
+      this.activeSeqIds.delete(top.seqId);
+    }
     const last = this.heap.pop();
     if (this.heap.length > 0 && last !== undefined) {
       this.heap[0] = last;
@@ -97,6 +103,7 @@ export class EventQueue {
 
   public clear(): void {
     this.heap.length = 0;
+    this.activeSeqIds.clear();
     this.cancelledSeqIds.clear();
     this.nextSeqId = 1;
   }

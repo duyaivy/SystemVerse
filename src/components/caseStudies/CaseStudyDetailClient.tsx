@@ -236,6 +236,17 @@ export function CaseStudyDetailClient({
       <div
         role="tablist"
         aria-label={tBi(locale, "Các phần của Case Study", "Case Study Sections")}
+        onKeyDown={(e) => {
+          const idx = tabs.findIndex((t) => t.id === activeTab);
+          if (idx < 0) return;
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setActiveTab(tabs[(idx + 1) % tabs.length]!.id);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length]!.id);
+          }
+        }}
         className="flex flex-wrap gap-1.5 border-b border-border pb-2"
       >
         {tabs.map((tab) => {
@@ -244,9 +255,12 @@ export function CaseStudyDetailClient({
           return (
             <button
               key={tab.id}
+              id={`cs-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`cs-panel-${tab.id}`}
+              tabIndex={active ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -264,7 +278,12 @@ export function CaseStudyDetailClient({
 
       {/* TAB 1: Problem, Requirements, Traffic, Capacity, API, Data Model */}
       {activeTab === "spec" && (
-        <div className="space-y-5">
+        <div
+          role="tabpanel"
+          id="cs-panel-spec"
+          aria-labelledby="cs-tab-spec"
+          className="space-y-5"
+        >
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">
@@ -495,7 +514,12 @@ export function CaseStudyDetailClient({
 
       {/* TAB 2: Interactive 3D Topology, Baseline/Scaled/Alternatives, Bottlenecks, Failures, Security, Cost */}
       {activeTab === "architecture" && (
-        <div className="space-y-5">
+        <div
+          role="tabpanel"
+          id="cs-panel-architecture"
+          aria-labelledby="cs-tab-architecture"
+          className="space-y-5"
+        >
           <CaseStudyTopologyExplorer
             caseStudySlug={caseStudy.slug}
             variants={allVariants}
@@ -715,32 +739,50 @@ export function CaseStudyDetailClient({
 
       {/* TAB 3: Side-by-Side Comparison Mode */}
       {activeTab === "compare" && (
-        <CaseStudyComparisonPanel
-          caseStudyId={caseStudy.id}
-          variants={allVariants}
-          defaultTraffic={caseStudy.comparisonTrafficProfile}
-          defaultSeed={caseStudy.defaultSeed}
-          defaultDurationMs={caseStudy.defaultDurationMs}
-          failureScenarios={caseStudy.failureScenarios}
-        />
+        <div
+          role="tabpanel"
+          id="cs-panel-compare"
+          aria-labelledby="cs-tab-compare"
+        >
+          <CaseStudyComparisonPanel
+            caseStudyId={caseStudy.id}
+            variants={allVariants}
+            defaultTraffic={caseStudy.comparisonTrafficProfile}
+            defaultSeed={caseStudy.defaultSeed}
+            defaultDurationMs={caseStudy.defaultDurationMs}
+            failureScenarios={caseStudy.failureScenarios}
+          />
+        </div>
       )}
 
       {/* TAB 4: Interactive Practice Challenge */}
       {activeTab === "challenge" && (
-        <CaseStudyChallengeLab
-          caseStudyId={caseStudy.id}
-          caseStudySlug={caseStudy.slug}
-          challenge={caseStudy.practiceChallenge}
-        />
+        <div
+          role="tabpanel"
+          id="cs-panel-challenge"
+          aria-labelledby="cs-tab-challenge"
+        >
+          <CaseStudyChallengeLab
+            caseStudyId={caseStudy.id}
+            caseStudySlug={caseStudy.slug}
+            challenge={caseStudy.practiceChallenge}
+          />
+        </div>
       )}
 
       {/* TAB 5: Quiz, References, Limitations & Related Labs */}
       {activeTab === "quiz" && (
-        <div className="space-y-5">
+        <div
+          role="tabpanel"
+          id="cs-panel-quiz"
+          aria-labelledby="cs-tab-quiz"
+          className="space-y-5"
+        >
           <InteractiveQuizCard
             questions={localizedQuiz}
             selectedAnswers={entry?.quizSelectedAnswers ?? {}}
             submittedScore={entry?.quizSubmittedScore ?? null}
+            seedPrefix={caseStudy.id}
             onSelectAnswer={(qId, optId) =>
               selectQuizAnswer(caseStudy.id, qId, optId)
             }
