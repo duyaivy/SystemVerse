@@ -1,42 +1,44 @@
 # SystemVerse — Phase Handoff (`HANDOFF.md`)
 
-> **Last Updated:** 2026-12-05 (End of Phase 09 — 12 Real-World System Design Case Studies)  
-> **Active Phase:** Phase 09 Complete — **Awaiting User Approval for Phase 10+**
+> **Last Updated:** 2026-12-05 (End of Phase 10 — Chaos Engineering Lab & System Design Interview Mode)  
+> **Active Phase:** Phase 10 Complete — **Awaiting User Approval for Phase 11+**
 
 ## 1. Current Repository State
 
-- **Git Branch:** `main` (Phases 00–09 implemented & verified; uncommitted Phase 07/08/09 changes awaiting review/commit).
+- **Git Branch:** `main` (Phases 00–10 implemented & verified).
 - **Pure DES Engine & Workers (`src/engine/`, `src/workers/`):**
-  - Untouched in Phase 09; remain 100% pure TypeScript with zero UI/i18n/server imports.
-- **Case Study Framework & Domain Core (`src/content/schemas/caseStudy.ts`, `src/lib/caseStudies/`):**
-  - `caseStudy.ts`: Zod schema enforcing all 19 mandatory sections (`problemStatement`, `functionalRequirements`, `nonFunctionalRequirements`, `trafficAssumptions`, `capacityEstimation`, `apiDesign`, `dataModel`, `baselineArchitecture`, `scaledArchitecture`, interactive 3D/2D topology, `bottleneckAnalysis`, `failureScenarios`, `securityConsiderations`, `costAndComplexity`, `alternativeArchitectures`, `practiceChallenge`, `quiz`, `references`, `limitations`) with 100% bilingual (`vi` + `en`) parity and explicit educational non-company disclaimer.
-  - `costModel.ts`: Deterministic modeled monthly USD cost estimator (`USD/month`) with explicit unit assumptions and non-live-cloud-pricing disclaimer.
-  - `challengeTransform.ts` & `simulator.ts`: Pure deterministic `SimulationEngine` comparison (`runCaseStudyComparison` under identical traffic, PRNG seed, and fault schedule across Throughput, Latency p50/p95/p99, Error rate, Queue depth, Failure-window Availability, Resource utilization, and Modeled USD Cost) plus `evaluateCaseStudyChallenge`.
-- **12 Bilingual Case Studies (`src/content/caseStudies/`):**
-  - `batch01.ts`..`batch04.ts`, `registry.ts`, `navIndex.ts`: All 12 case studies (`url-shortener`, `pastebin`, `distributed-rate-limiting-service`, `notification-system`, `realtime-chat-application`, `ecommerce-flash-sale`, `food-delivery-platform`, `ride-hailing-system`, `social-media-news-feed`, `video-streaming-platform`, `payment-processing-system`, `cloud-file-storage`) validated 1:1 against `CASE_STUDY_NAV_INDEX`, `FUNDAMENTAL_LESSON_NAV_INDEX`, and `validateArchitecture`, each with `>= 2` verified passing challenge approaches and an unoptimized failing starter.
-- **Bilingual UI & Curriculum Navigation (`src/components/caseStudies/`, `src/stores/caseStudyProgressStore.ts`):**
-  - `/case-studies` catalog + 12 SSG `/case-studies/[slug]` detail pages (`CaseStudyDetailClient`, `CaseStudyTopologyExplorer`, `CaseStudyComparisonPanel`, `CaseStudyChallengeLab`, `CaseStudiesCatalogClient`).
-  - Integrated into `CollapsibleSidebar`, `Breadcrumbs`, `CommandPalette`, `/learn` capstone highlight, `/dashboard` KPI card, and `/api/health` (`phase: "09"`).
+  - Extended in Phase 10 (`src/engine/types.ts`, `src/engine/engine.ts`, `src/engine/chaos/chaosRunner.ts`, `src/engine/index.ts`) with 13 new `FaultAction` types, 5 `DomainEventKind` values, all **17 chaos fault modes**, deterministic `runChaosExperiment` / `replayChaosExperiment`, incident markers, recovery metrics (TTD/MTTR), and `compareChaosRuns`. Remains 100% pure TypeScript with zero UI/i18n/server/network imports.
+- **Module A — Chaos Engineering Lab (`src/content/schemas/chaos.ts`, `src/lib/chaos/`, `src/content/chaos/`, `src/components/chaos/`):**
+  - **12 Calibrated Bilingual Incident Scenarios** (`batch01.ts`..`batch03.ts`, `navIndex.ts`, `registry.ts`) covering all 17 chaos fault modes (`CHAOS_FAULT_CATEGORIES`), each verified against `ChaosScenarioSchema`, `validateArchitecture`, baseline pass, faulted breach, hardened recovery, and bit-identical replay.
+  - Interactive `/chaos` catalog (17-fault filter + strict in-memory isolation notice) and 12 SSG `/chaos/[slug]` pages (`ChaosScenarioStudioClient` 8-step workflow, custom 17-fault injector, SVG telemetry chart with incident markers, and deterministic replay verification).
+- **Module B — System Design Interview Mode (`src/content/schemas/interview.ts`, `src/lib/interview/`, `src/content/interview/`, `src/components/interview/`):**
+  - **20 Calibrated Bilingual Exercises** (`fromCaseStudies.ts` [#01–#12], `lessonExercises.ts` [#13–#20], `navIndex.ts`, `registry.ts`) across `beginner`, `intermediate`, and `advanced` levels linked to existing Case Studies and Lessons.
+  - Pure `timer.ts` (optional untimed/countdown, pause/resume/reset, `<= 5m` warning, non-destructive expiration), `capacity.ts` (QPS/storage/bandwidth/cache math & bounds), `rubric.ts` (8 transparent rubric categories evaluating strictly objective criteria while keeping subjective reasoning in self-review checklists with `freeTextAutoGraded: false`), and `tutorInterface.ts` (consent-gated `InterviewTutorAdapter` extension boundary + built-in offline `OfflineDeterministicGuideAdapter`).
+  - Interactive `/interview` catalog and 20 SSG `/interview/[slug]` pages (`InterviewStudioClient`, `InterviewTimerBar`, `InterviewArchitectureEditor`).
+- **Platform Shell & Stores:**
+  - `useChaosProgressStore` (`systemverse:chaos-progress:v1`) & `useInterviewSessionStore` (`systemverse:interview-sessions:v1`) with SSR-safe `useEffect` hydration.
+  - Integrated into `CollapsibleSidebar`, `Breadcrumbs`, `CommandPalette`, `DashboardClient`, `src/content/i18n/ui.ts`, and `/api/health` (`phase: "10"`).
 - **Tests (`tests/`):**
-  - Vitest: **216 tests across 27 files** (adds `tests/unit/caseStudies/caseStudyFramework.test.ts` [5]).
-  - Playwright E2E: **33 tests across 6 specs** (adds `tests/e2e/case-studies.spec.ts` [3]).
+  - Vitest: **225 tests across 29 files** (adds `tests/unit/chaos/chaosEngine.test.ts` [4] and `tests/unit/interview/interviewFramework.test.ts` [5]).
+  - Playwright E2E: **36 tests across 7 specs** (adds `tests/e2e/chaos-and-interview.spec.ts` [3]).
 - **Last Verified State (2026-12-05):**
-  - `prisma validate`: **Pass** (with placeholder `DATABASE_URL`)
+  - `prisma validate`: **Pass**
   - `pnpm lint`: **Pass** (0 errors, 0 warnings)
   - `pnpm typecheck`: **Pass** (0 errors)
-  - `pnpm test`: **Pass** — **216/216** (27/27 test files)
-  - `pnpm build`: **Pass** — **259/259** static/SSG pages (`/case-studies` + 12 `/case-studies/[slug]` SSG pages) + dynamic `/shared/[token]`, `/api/*`, **0** server env secrets leaked in `.next/static/chunks/`
-  - `pnpm test:e2e` (`BypassSandbox: true` for `127.0.0.1:3000` loopback): **Pass** — **33/33** Chromium tests (0 page/hydration errors)
-  - `graphify update .`: **Pass** (3032 nodes, 9514 edges, 104 communities)
+  - `pnpm test`: **Pass** — **225/225** (29/29 test files)
+  - `pnpm build`: **Pass** — **291/291** static/SSG pages + dynamic `/shared/[token]`, `/api/*`, **0** server env secret refs in `.next/static/chunks/`
+  - `pnpm test:e2e` (`BypassSandbox: true` for `127.0.0.1:3000` loopback): **Pass** — **36/36** Chromium tests (0 page/hydration errors)
+  - `graphify update .`: **Pass** (3308 nodes, 10496 edges, 127 communities)
 
-## 2. Intentionally Deferred Items (Post-Phase 09)
+## 2. Intentionally Deferred Items (Post-Phase 10)
 
-- **Live Client Learning Player Auto-Sync & Challenge Replay Hook:** Automatic live sync from `LessonPlayerClient` / `DesLessonLabEmbed` / `CaseStudyChallengeLab` to `/api/v1/progress`, `/api/v1/quizzes`, and `/api/v1/challenges`.
+- **Live Client Learning Player Auto-Sync & Challenge Replay Hook:** Automatic live sync from `LessonPlayerClient` / `DesLessonLabEmbed` / `CaseStudyChallengeLab` / `ChaosScenarioStudioClient` / `InterviewStudioClient` to `/api/v1/progress`, `/api/v1/quizzes`, and `/api/v1/challenges`.
 - **Live PostgreSQL CI Service Container:** Running `prisma migrate deploy` + DB roundtrips directly against a live PostgreSQL service container in CI.
+- **Opt-In External AI Tutor Provider Adapter:** Concrete provider implementation behind `InterviewTutorAdapter` (left unimplemented intentionally so zero AI API keys or external data transmissions exist without explicit user opt-in).
 
 ## 3. Recommended Next Phase Entry Checklist
 
 1. Re-read `AGENTS.md`, `docs/API.md`, `docs/SECURITY.md`, and this `docs/HANDOFF.md`.
-2. Confirm Phase 10 scope with the user (e.g., Live Learning DB Auto-Sync & PostgreSQL CI integration).
+2. Confirm Phase 11+ scope with the user (e.g., Live Learning DB Auto-Sync & PostgreSQL CI integration).
 3. Keep `src/engine/` and `src/workers/` completely pure and free of UI/i18n/server imports; keep `@/server/*` isolated from client bundles.
-4. Maintain 100% Vietnamese (`vi`, default) + English (`en`) parity across all curriculum and case study routes.
+4. Maintain 100% Vietnamese (`vi`, default) + English (`en`) parity across all routes, visualizers, and educational modules.

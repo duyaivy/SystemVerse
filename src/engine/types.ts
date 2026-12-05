@@ -315,6 +315,74 @@ export type FaultAction =
       readonly type: "TRAFFIC_MULTIPLIER";
       readonly nodeId: NodeId;
       readonly multiplier: number;
+    }
+  | {
+      readonly type: "RANDOM_NODE_CRASH";
+      readonly candidateNodeIds?: ReadonlyArray<NodeId>;
+      readonly candidateKinds?: ReadonlyArray<NodeKind>;
+      readonly count?: number;
+    }
+  | {
+      readonly type: "NETWORK_PARTITION";
+      readonly edgeIds: ReadonlyArray<EdgeId>;
+    }
+  | {
+      readonly type: "NETWORK_PARTITION_HEAL";
+      readonly edgeIds: ReadonlyArray<EdgeId>;
+    }
+  | {
+      readonly type: "REPLICA_LAG_INJECT";
+      readonly nodeId: NodeId;
+      readonly extraLagMs: number;
+    }
+  | {
+      readonly type: "REPLICA_LAG_CLEAR";
+      readonly nodeId: NodeId;
+    }
+  | {
+      readonly type: "CACHE_FLUSH";
+      readonly nodeId: NodeId;
+      readonly temporaryHitRate?: number;
+    }
+  | {
+      readonly type: "CACHE_WARM";
+      readonly nodeId: NodeId;
+    }
+  | {
+      readonly type: "RETRY_STORM";
+      readonly nodeId: NodeId;
+      readonly maxRetries: number;
+      readonly baseDelayMs: number;
+      readonly maxDelayMs?: number;
+      readonly backoffStrategy?: RetryBackoffStrategy;
+      readonly jitterMode?: RetryJitterMode;
+    }
+  | {
+      readonly type: "RETRY_POLICY_RESTORE";
+      readonly nodeId: NodeId;
+    }
+  | {
+      readonly type: "CASCADING_FAILURE";
+      readonly nodeIds: ReadonlyArray<NodeId>;
+      readonly stepDelayMs: number;
+    }
+  | {
+      readonly type: "REGION_OUTAGE";
+      readonly regionId: string;
+      readonly nodeIds: ReadonlyArray<NodeId>;
+      readonly edgeIds?: ReadonlyArray<EdgeId>;
+    }
+  | {
+      readonly type: "REGION_RECOVER";
+      readonly regionId: string;
+      readonly nodeIds: ReadonlyArray<NodeId>;
+      readonly edgeIds?: ReadonlyArray<EdgeId>;
+    }
+  | {
+      readonly type: "PARTIAL_RECOVERY";
+      readonly nodeId: NodeId;
+      readonly capacityRatio: number;
+      readonly latencyMultiplier?: number;
     };
 
 export interface ScheduledFault {
@@ -407,16 +475,21 @@ export type DomainEventKind =
   | "CACHE_MISS"
   | "CACHE_EVICTED"
   | "CACHE_EXPIRED"
+  | "CACHE_FLUSHED"
   | "REPLICA_LAG_STALE_READ"
   | "DNS_QUERY"
   | "CONNECTION_STATE"
   | "NODE_FAILED"
+  | "NODE_DEGRADED"
   | "NODE_RECOVERED"
+  | "REGION_FAILED"
+  | "REGION_RECOVERED"
   | "HEALTH_CHECK_UPDATED"
   | "BACKPRESSURE_TRIGGERED"
   | "RATE_LIMITED"
   | "CIRCUIT_BREAKER_STATE_CHANGED"
   | "RETRY_ATTEMPTED"
+  | "RETRY_STORM_TRIGGERED"
   | "IDEMPOTENCY_REPLAYED"
   | "DUPLICATE_SIDE_EFFECT"
   | "MESSAGE_DLQ_ROUTED"

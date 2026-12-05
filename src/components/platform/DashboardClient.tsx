@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, FlaskConical, ShieldAlert, Terminal } from "lucide-react";
+import { ArrowRight, FlaskConical, MessageSquareCode, ShieldAlert, Terminal } from "lucide-react";
 import { DifficultyBadge } from "@/components/shared/DifficultyBadge";
 import { FeatureStatusBanner } from "@/components/shared/FeatureStatusBanner";
 import { LessonCard } from "@/components/shared/LessonCard";
@@ -278,9 +278,28 @@ export function DashboardClient({
             >
               <span className="flex items-center gap-2 font-medium">
                 <ShieldAlert className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-                {tBi(locale, "Khám phá kịch bản Chaos Lab", "Explore Chaos Fault Scenarios")}
+                {tBi(
+                  locale,
+                  "Phòng Lab Chaos Engineering (12 kịch bản)",
+                  "Chaos Engineering Lab (12 Scenarios)",
+                )}
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+            </Link>
+
+            <Link
+              href="/interview"
+              className="flex items-center justify-between rounded border border-accent/30 bg-accent/10 p-3 text-xs text-foreground transition-colors hover:bg-accent/15"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <MessageSquareCode className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                {tBi(
+                  locale,
+                  "Luyện Phỏng vấn System Design (20 đề bài)",
+                  "System Design Interview Mode (20 Exercises)",
+                )}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             </Link>
           </CardContent>
         </Card>

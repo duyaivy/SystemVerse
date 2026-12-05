@@ -198,6 +198,23 @@ export {
   type DeploymentSnapshot,
 } from "./models/observabilityInfraModel";
 export {
+  CHAOS_FAULT_CATEGORIES,
+  runChaosExperiment,
+  replayChaosExperiment,
+  compareChaosRuns,
+  evaluateSteadyStateBucket,
+  type ChaosFaultCategory,
+  type ChaosFaultScheduleItem,
+  type SteadyStateHypothesis,
+  type ChaosIncidentMarkerKind,
+  type ChaosIncidentMarker,
+  type ChaosTimeBucket,
+  type ChaosRecoveryMetrics,
+  type ChaosReplaySpec,
+  type ChaosExperimentReport,
+  type ChaosComparisonSummary,
+} from "./chaos/chaosRunner";
+export {
   CdnEdgeCacheModel,
   ObjectStorageModel,
   InvertedIndexSearchModel,

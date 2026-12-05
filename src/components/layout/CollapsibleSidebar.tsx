@@ -75,8 +75,8 @@ export function CollapsibleSidebar({
         title: ui.nav.groups.practice,
         items: [
           { label: ui.nav.items.challenges, href: "/challenges", icon: Cpu },
-          { label: ui.nav.items.chaos, href: "/chaos", icon: Flame },
-          { label: ui.nav.items.interview, href: "/interview", icon: UserCheck },
+          { label: ui.nav.items.chaos, href: "/chaos", icon: Flame, badge: "12" },
+          { label: ui.nav.items.interview, href: "/interview", icon: UserCheck, badge: "20" },
         ],
       },
       {

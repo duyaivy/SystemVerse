@@ -15,7 +15,36 @@
 | **07** | Full-Stack Backend and Persistence (PostgreSQL, Prisma, Auth.js v5) | **Complete** | 2026-12-04 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **197/197 pass (22/22 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **29/29 pass** |
 | **08** | Interactive Architecture Playground (3D/2D Sandbox, Validation, Traces & Sharing) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **211/211 pass (26/26 files)**, `next build` pass (**246/246** static/SSG pages + API/dynamic), Playwright **30/30 pass** |
 | **09** | 12 Real-World System Design Case Studies (Comparison Mode & Multi-Solution Challenges) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **216/216 pass (27/27 files)**, `next build` pass (**259/259** static/SSG pages + API/dynamic), Playwright **33/33 pass** |
-| **10+** | Live Learning DB Auto-Sync & Production PostgreSQL CI Hardening | Pending | — | Queued next pending user approval |
+| **10** | Chaos Engineering Lab (17 Fault Modes, 12 Scenarios) & System Design Interview Mode (20 Exercises, Transparent Rubric) | **Complete** | 2026-12-05 | `prisma validate` pass, `lint` pass, `typecheck` pass, Vitest **225/225 pass (29/29 files)**, `next build` pass (**291/291** static/SSG pages + API/dynamic), Playwright **36/36 pass** |
+| **11+** | Live Learning DB Auto-Sync & Production PostgreSQL CI Hardening | Pending | — | Queued next pending user approval |
+
+---
+
+## Phase 10 — Chaos Engineering Lab & System Design Interview Mode
+
+- **Date:** 2026-12-05
+- **Execution Mode & Model Routing Honesty:**
+  - Executed directly in the two-phase Planning/Execution session on Gemini 4 Neon (zero subagents invoked): pure DES fault-injection extensions, chaos experiment runner/replay, 12 bilingual guided incident scenarios, interview domain core (timer, capacity calculator, transparent 8-category rubric, offline tutor interface), 20 bilingual interview exercises, Zustand client persistence stores, Chaos & Interview UI routes (`/chaos`, 12 `/chaos/[slug]`, `/interview`, 20 `/interview/[slug]`), navigation/dashboard/health integration, Vitest unit/determinism tests, and Playwright E2E tests.
+
+### Key Deliverables Completed
+
+- **Module A — Pure DES Fault Injection Framework & Chaos Lab (`src/engine/`, `src/lib/chaos/`, `src/content/chaos/`, `src/components/chaos/`):**
+  - Extended `src/engine/types.ts` & `src/engine/engine.ts` with 13 new `FaultAction` variants (`RANDOM_NODE_CRASH`, `NETWORK_PARTITION`, `NETWORK_PARTITION_HEAL`, `REPLICA_LAG_INJECT`, `REPLICA_LAG_CLEAR`, `CACHE_FLUSH`, `CACHE_WARM`, `RETRY_STORM`, `RETRY_POLICY_RESTORE`, `CASCADING_FAILURE`, `REGION_OUTAGE`, `REGION_RECOVER`, `PARTIAL_RECOVERY`) and 5 new `DomainEventKind` values, keeping `src/engine/` 100% pure TypeScript.
+  - Created `src/engine/chaos/chaosRunner.ts` supporting all 17 chaos fault modes (`CHAOS_FAULT_CATEGORIES`), deterministic `runChaosExperiment` / `replayChaosExperiment`, steady-state evaluation, incident markers, recovery metrics (`timeToDetectBreachMs`, `timeToRecoverMs`, `degradedWindowDurationMs`, `availabilityDuringIncidentPct`), and `compareChaosRuns`.
+  - Created `src/content/schemas/chaos.ts`, `src/lib/chaos/faultCatalog.ts`, `scenarioTransform.ts`, `runner.ts`, `src/content/chaos/navIndex.ts`, `batch01.ts`..`batch03.ts`, and `registry.ts` delivering **12 calibrated bilingual incident scenarios** covering all 17 fault modes.
+  - Created SSR-safe `useChaosProgressStore`, `ChaosLabCatalogClient`, `ChaosTopologyViewport`, and `ChaosScenarioStudioClient` (8-step Chaos workflow, custom 17-fault injector, SVG telemetry chart with incident markers, Open in Playground handoff, and bit-identical replay verification) at `/chaos` and `/chaos/[slug]`.
+- **Module B — System Design Interview Mode (`src/content/schemas/interview.ts`, `src/lib/interview/`, `src/content/interview/`, `src/components/interview/`):**
+  - Created `src/lib/interview/timer.ts` (optional untimed/countdown modes, pause/resume/reset, `<= 5m` warning, non-destructive expiration), `capacity.ts` (QPS/storage/bandwidth/cache math & order-of-magnitude bounds), `rubric.ts` (8 transparent rubric categories evaluating strictly objective criteria while isolating subjective reasoning into self-review checklists with `freeTextAutoGraded: false`), and `tutorInterface.ts` (`InterviewTutorAdapter` extension interface + consent guard `InterviewTutorConsentError` + built-in zero-AI `OfflineDeterministicGuideAdapter`).
+  - Authored **20 bilingual exercises** (`navIndex.ts`, `fromCaseStudies.ts` [#01–#12], `lessonExercises.ts` [#13–#20], `registry.ts`) across `beginner`, `intermediate`, and `advanced` difficulties linked to existing Case Studies and Lessons, each with `modelSolution` and `>= 2` `alternativeSolutions`.
+  - Created SSR-safe `useInterviewSessionStore`, `InterviewCatalogClient`, `InterviewTimerBar`, `InterviewArchitectureEditor`, and 7-tab `InterviewStudioClient` at `/interview` and `/interview/[slug]`.
+- **Verification Results (2026-12-05):**
+  - `prisma validate`: **Passed**
+  - `pnpm lint`: **Passed** (0 errors, 0 warnings)
+  - `pnpm typecheck`: **Passed** (0 errors)
+  - `pnpm test`: **Passed** — **29/29 test files, 225/225 tests passed** (adds `tests/unit/chaos/chaosEngine.test.ts` [4] and `tests/unit/interview/interviewFramework.test.ts` [5])
+  - `pnpm build`: **Passed** — **291/291** static/SSG pages (`/chaos` + 12 `/chaos/[slug]`, `/interview` + 20 `/interview/[slug]`, `/case-studies` + 12 `/case-studies/[slug]`, etc.), **0** server env secret refs in `.next/static/chunks/`
+  - `pnpm test:e2e` (`BypassSandbox: true` for loopback `127.0.0.1:3000`): **Passed** — **36/36 Chromium E2E tests passed** (adds `tests/e2e/chaos-and-interview.spec.ts` [3]; 0 page/hydration errors)
+  - `graphify update .`: **Passed** (3308 nodes, 10496 edges, 127 communities)
 
 ---
 

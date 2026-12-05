@@ -77,6 +77,10 @@ interface NodeRuntimeState {
   latencyMultiplier: number;
   latencyAdditiveMs: number;
   trafficMultiplier: number;
+  capacityMultiplier: number;
+  extraReplicaLagMs: number;
+  cacheHitRateOverride?: number;
+  retryPolicyOverride?: RetryPolicyConfig;
   isBackpressured: boolean;
   processedCount: number;
   rejectedCount: number;
@@ -124,6 +128,17 @@ function getEffectiveMaxConcurrency(def: NodeDefinition): number {
     default:
       return 1;
   }
+}
+
+function getRuntimeMaxConcurrency(rt: NodeRuntimeState): number {
+  const base = getEffectiveMaxConcurrency(rt.definition);
+  if (!Number.isFinite(base)) {
+    return base;
+  }
+  if (rt.capacityMultiplier >= 1) {
+    return base;
+  }
+  return Math.max(1, Math.floor(base * Math.max(0.1, rt.capacityMultiplier)));
 }
 
 function getEffectiveMaxQueueDepth(def: NodeDefinition): number {
@@ -427,7 +442,7 @@ export class SimulationEngine {
     let totalQueueDepth = 0;
 
     for (const [nodeId, rt] of this.nodes.entries()) {
-      const rawConcurrency = getEffectiveMaxConcurrency(rt.definition);
+      const rawConcurrency = getRuntimeMaxConcurrency(rt);
       const maxConcurrency = Number.isFinite(rawConcurrency) ? rawConcurrency : 0;
       const activeRequests = rt.activeRequestIds.size;
       const queueDepth = rt.queue.size;
@@ -452,9 +467,14 @@ export class SimulationEngine {
       const dbDef = rt.definition.kind === "database" ? (rt.definition as DatabaseNodeDefinition) : undefined;
       const cacheStats = rt.cacheStore ? rt.cacheStore.getStats() : undefined;
       const replicaStats =
-        dbDef?.replicaLagMs !== undefined
+        dbDef !== undefined &&
+        (dbDef.replicaLagMs !== undefined || rt.extraReplicaLagMs > 0 || rt.replicaTotalReads > 0)
           ? {
-              replicaLagMs: Math.round(dbDef.replicaLagMs * rt.latencyMultiplier + rt.latencyAdditiveMs),
+              replicaLagMs: Math.round(
+                (dbDef.replicaLagMs ?? 0) * rt.latencyMultiplier +
+                  rt.latencyAdditiveMs +
+                  rt.extraReplicaLagMs,
+              ),
               staleReads: rt.replicaStaleReads,
               totalReads: rt.replicaTotalReads,
             }
@@ -635,6 +655,10 @@ export class SimulationEngine {
         latencyMultiplier: 1,
         latencyAdditiveMs: 0,
         trafficMultiplier: 1,
+        capacityMultiplier: 1,
+        extraReplicaLagMs: 0,
+        cacheHitRateOverride: undefined,
+        retryPolicyOverride: undefined,
         isBackpressured: false,
         processedCount: 0,
         rejectedCount: 0,
@@ -1034,7 +1058,7 @@ export class SimulationEngine {
   }
 
   private promoteNextQueuedRequest(nodeId: NodeId, rt: NodeRuntimeState): void {
-    const maxConcurrency = getEffectiveMaxConcurrency(rt.definition);
+    const maxConcurrency = getRuntimeMaxConcurrency(rt);
     while (rt.activeRequestIds.size < maxConcurrency && !rt.queue.isEmpty) {
       const nextReqId = rt.queue.dequeue();
       if (nextReqId === undefined) break;
@@ -1093,9 +1117,12 @@ export class SimulationEngine {
     switch (def.kind) {
       case "database": {
         const dbDef = def as DatabaseNodeDefinition;
-        if (dbDef.replicaLagMs !== undefined) {
+        if (dbDef.replicaLagMs !== undefined || rt.extraReplicaLagMs > 0) {
           rt.replicaTotalReads += 1;
-          const effectiveLag = dbDef.replicaLagMs * rt.latencyMultiplier + rt.latencyAdditiveMs;
+          const effectiveLag =
+            (dbDef.replicaLagMs ?? 0) * rt.latencyMultiplier +
+            rt.latencyAdditiveMs +
+            rt.extraReplicaLagMs;
           const staleProb = Math.min(0.95, Math.max(0, effectiveLag / 1000));
           if (staleProb > 0 && this.prng.chance(staleProb)) {
             rt.replicaStaleReads += 1;
@@ -1177,7 +1204,8 @@ export class SimulationEngine {
           });
           return cacheDef.missLatency;
         }
-        const isHit = this.prng.chance(cacheDef.hitRate);
+        const effectiveHitRate = rt.cacheHitRateOverride ?? cacheDef.hitRate;
+        const isHit = this.prng.chance(effectiveHitRate);
         rt.cacheMissDecisions.set(requestId, !isHit);
         return isHit ? cacheDef.hitLatency : cacheDef.missLatency;
       }
@@ -1315,63 +1343,114 @@ export class SimulationEngine {
     );
   }
 
+  private crashNodeById(nodeId: NodeId, faultId: FaultId): boolean {
+    const rt = this.nodes.get(nodeId);
+    if (!rt) return false;
+    rt.status = "failed";
+    if (rt.cacheStore) {
+      rt.cacheStore.crash();
+    }
+
+    // Fail all queued requests immediately
+    const queued = [...rt.queue.toArray()];
+    rt.queue.clear();
+    rt.isBackpressured = false;
+    for (const reqId of queued) {
+      const qReq = this.inFlightRequests.get(reqId);
+      if (qReq) {
+        qReq.queuedAtNodeId = undefined;
+      }
+      rt.failedCount += 1;
+      this.finalizeRequest(reqId, "failed", "node_crashed");
+    }
+
+    // Fail all actively executing requests immediately
+    const activeIds = [...rt.activeRequestIds];
+    rt.activeRequestIds.clear();
+    rt.cacheMissDecisions.clear();
+    rt.cacheMissKeys.clear();
+    for (const reqId of activeIds) {
+      const aReq = this.inFlightRequests.get(reqId);
+      if (aReq) {
+        if (aReq.processingEventSeqId !== undefined) {
+          this.eventQueue.cancel(aReq.processingEventSeqId);
+          aReq.processingEventSeqId = undefined;
+        }
+        aReq.processingAtNodeId = undefined;
+      }
+      rt.failedCount += 1;
+      this.finalizeRequest(reqId, "failed", "node_crashed");
+    }
+
+    this.emitDomainEvent("NODE_FAILED", `Node ${nodeId} crashed.`, {
+      nodeId,
+      metadata: { faultId },
+    });
+    return true;
+  }
+
+  private recoverNodeById(nodeId: NodeId, faultId: FaultId): boolean {
+    const rt = this.nodes.get(nodeId);
+    if (!rt) return false;
+    rt.status = "healthy";
+    rt.capacityMultiplier = 1;
+    rt.latencyMultiplier = 1;
+    rt.latencyAdditiveMs = 0;
+    rt.extraReplicaLagMs = 0;
+    rt.isBackpressured = false;
+    this.emitDomainEvent("NODE_RECOVERED", `Node ${nodeId} recovered.`, {
+      nodeId,
+      metadata: { faultId },
+    });
+    return true;
+  }
+
   private applyFaultAction(faultId: FaultId, action: FaultAction): void {
+    const extraMetadata: Record<string, string | number | boolean> = {};
+
     switch (action.type) {
       case "NODE_CRASH": {
-        const rt = this.nodes.get(action.nodeId);
-        if (!rt) return;
-        rt.status = "failed";
-        if (rt.cacheStore) {
-          rt.cacheStore.crash();
-        }
-
-        // Fail all queued requests immediately
-        const queued = [...rt.queue.toArray()];
-        rt.queue.clear();
-        rt.isBackpressured = false;
-        for (const reqId of queued) {
-          const qReq = this.inFlightRequests.get(reqId);
-          if (qReq) {
-            qReq.queuedAtNodeId = undefined;
-          }
-          rt.failedCount += 1;
-          this.finalizeRequest(reqId, "failed", "node_crashed");
-        }
-
-        // Fail all actively executing requests immediately
-        const activeIds = [...rt.activeRequestIds];
-        rt.activeRequestIds.clear();
-        rt.cacheMissDecisions.clear();
-        rt.cacheMissKeys.clear();
-        for (const reqId of activeIds) {
-          const aReq = this.inFlightRequests.get(reqId);
-          if (aReq) {
-            if (aReq.processingEventSeqId !== undefined) {
-              this.eventQueue.cancel(aReq.processingEventSeqId);
-              aReq.processingEventSeqId = undefined;
-            }
-            aReq.processingAtNodeId = undefined;
-          }
-          rt.failedCount += 1;
-          this.finalizeRequest(reqId, "failed", "node_crashed");
-        }
-
-        this.emitDomainEvent("NODE_FAILED", `Node ${action.nodeId} crashed.`, {
-          nodeId: action.nodeId,
-          metadata: { faultId },
-        });
+        this.crashNodeById(action.nodeId, faultId);
         break;
       }
 
       case "NODE_RECOVER": {
-        const rt = this.nodes.get(action.nodeId);
-        if (!rt) return;
-        rt.status = "healthy";
-        rt.isBackpressured = false;
-        this.emitDomainEvent("NODE_RECOVERED", `Node ${action.nodeId} recovered.`, {
-          nodeId: action.nodeId,
-          metadata: { faultId },
-        });
+        this.recoverNodeById(action.nodeId, faultId);
+        break;
+      }
+
+      case "RANDOM_NODE_CRASH": {
+        const candidateSet = action.candidateNodeIds
+          ? new Set(action.candidateNodeIds)
+          : undefined;
+        const kindSet = action.candidateKinds
+          ? new Set(action.candidateKinds)
+          : undefined;
+        const eligible = [...this.nodes.values()]
+          .filter((rt) => {
+            if (rt.status === "failed") return false;
+            if (candidateSet && !candidateSet.has(rt.definition.id)) return false;
+            if (kindSet && !kindSet.has(rt.definition.kind)) return false;
+            if (!candidateSet && !kindSet && rt.definition.kind === "client") {
+              return false;
+            }
+            return true;
+          })
+          .map((rt) => rt.definition.id)
+          .sort();
+
+        const pickCount = Math.min(eligible.length, Math.max(1, action.count ?? 1));
+        const pool = [...eligible];
+        const picked: NodeId[] = [];
+        for (let i = 0; i < pickCount && pool.length > 0; i += 1) {
+          const idx = this.prng.nextInt(0, pool.length - 1);
+          const chosen = pool.splice(idx, 1)[0];
+          if (chosen !== undefined) {
+            this.crashNodeById(chosen, faultId);
+            picked.push(chosen);
+          }
+        }
+        extraMetadata.selectedNodeIds = picked.join(",");
         break;
       }
 
@@ -1386,6 +1465,26 @@ export class SimulationEngine {
         const edgeRt = this.edges.get(action.edgeId);
         if (!edgeRt) return;
         edgeRt.enabled = true;
+        break;
+      }
+
+      case "NETWORK_PARTITION": {
+        for (const edgeId of action.edgeIds) {
+          const edgeRt = this.edges.get(edgeId);
+          if (edgeRt) {
+            edgeRt.enabled = false;
+          }
+        }
+        break;
+      }
+
+      case "NETWORK_PARTITION_HEAL": {
+        for (const edgeId of action.edgeIds) {
+          const edgeRt = this.edges.get(edgeId);
+          if (edgeRt) {
+            edgeRt.enabled = true;
+          }
+        }
         break;
       }
 
@@ -1438,10 +1537,157 @@ export class SimulationEngine {
         }
         break;
       }
+
+      case "REPLICA_LAG_INJECT": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.extraReplicaLagMs = Math.max(0, action.extraLagMs);
+        }
+        break;
+      }
+
+      case "REPLICA_LAG_CLEAR": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.extraReplicaLagMs = 0;
+        }
+        break;
+      }
+
+      case "CACHE_FLUSH": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.cacheStore?.flushAll();
+          rt.cacheHitRateOverride =
+            action.temporaryHitRate !== undefined
+              ? Math.min(1, Math.max(0, action.temporaryHitRate))
+              : 0.05;
+          this.emitDomainEvent("CACHE_FLUSHED", `Cache ${action.nodeId} flushed (cold state).`, {
+            nodeId: action.nodeId,
+            metadata: { faultId },
+          });
+        }
+        break;
+      }
+
+      case "CACHE_WARM": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.cacheHitRateOverride = undefined;
+        }
+        break;
+      }
+
+      case "RETRY_STORM": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.retryPolicyOverride = {
+            enabled: true,
+            maxRetries: Math.max(0, Math.floor(action.maxRetries)),
+            baseDelayMs: Math.max(1, action.baseDelayMs),
+            maxDelayMs: Math.max(1, action.maxDelayMs ?? action.baseDelayMs),
+            backoffStrategy: action.backoffStrategy ?? "fixed",
+            jitterMode: action.jitterMode ?? "none",
+          };
+          this.emitDomainEvent(
+            "RETRY_STORM_TRIGGERED",
+            `Aggressive retry storm policy applied to ${action.nodeId} (${action.maxRetries} retries).`,
+            { nodeId: action.nodeId, metadata: { faultId, maxRetries: action.maxRetries } },
+          );
+        }
+        break;
+      }
+
+      case "RETRY_POLICY_RESTORE": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.retryPolicyOverride = undefined;
+        }
+        break;
+      }
+
+      case "CASCADING_FAILURE": {
+        const stepDelayMs = Math.max(1, action.stepDelayMs);
+        action.nodeIds.forEach((nodeId, idx) => {
+          if (idx === 0) {
+            this.crashNodeById(nodeId, `${faultId}-cascade-0`);
+          } else {
+            this.eventQueue.schedule(
+              this.clock.nowMs + idx * stepDelayMs,
+              "FAULT_TRIGGER",
+              {
+                faultId: `${faultId}-cascade-${idx}`,
+                action: { type: "NODE_CRASH", nodeId },
+              },
+              1,
+            );
+          }
+        });
+        break;
+      }
+
+      case "REGION_OUTAGE": {
+        for (const nodeId of action.nodeIds) {
+          this.crashNodeById(nodeId, faultId);
+        }
+        for (const edgeId of action.edgeIds ?? []) {
+          const edgeRt = this.edges.get(edgeId);
+          if (edgeRt) {
+            edgeRt.enabled = false;
+          }
+        }
+        this.emitDomainEvent(
+          "REGION_FAILED",
+          `Simulated region ${action.regionId} outage (${action.nodeIds.length} nodes affected).`,
+          { metadata: { faultId, regionId: action.regionId } },
+        );
+        break;
+      }
+
+      case "REGION_RECOVER": {
+        for (const nodeId of action.nodeIds) {
+          this.recoverNodeById(nodeId, faultId);
+        }
+        for (const edgeId of action.edgeIds ?? []) {
+          const edgeRt = this.edges.get(edgeId);
+          if (edgeRt) {
+            edgeRt.enabled = true;
+          }
+        }
+        this.emitDomainEvent(
+          "REGION_RECOVERED",
+          `Simulated region ${action.regionId} recovered.`,
+          { metadata: { faultId, regionId: action.regionId } },
+        );
+        break;
+      }
+
+      case "PARTIAL_RECOVERY": {
+        const rt = this.nodes.get(action.nodeId);
+        if (rt) {
+          rt.status = "degraded";
+          rt.isBackpressured = false;
+          rt.capacityMultiplier = Math.min(1, Math.max(0.1, action.capacityRatio));
+          rt.latencyMultiplier = Math.max(1, action.latencyMultiplier ?? 1.5);
+          this.emitDomainEvent(
+            "NODE_DEGRADED",
+            `Node ${action.nodeId} partially recovered at ${Math.round(rt.capacityMultiplier * 100)}% capacity.`,
+            {
+              nodeId: action.nodeId,
+              metadata: {
+                faultId,
+                capacityRatio: rt.capacityMultiplier,
+                latencyMultiplier: rt.latencyMultiplier,
+              },
+            },
+          );
+        }
+        break;
+      }
     }
 
     this.emitDomainEvent("FAULT_APPLIED", `Applied fault ${action.type} (${faultId}).`, {
-      metadata: { faultId, faultType: action.type },
+      metadata: { faultId, faultType: action.type, ...extraMetadata },
     });
   }
 
@@ -1640,7 +1886,7 @@ export class SimulationEngine {
       return { handled: true, mode: "rejected" };
     }
 
-    const maxConcurrency = getEffectiveMaxConcurrency(rt.definition);
+    const maxConcurrency = getRuntimeMaxConcurrency(rt);
     if (rt.activeRequestIds.size < maxConcurrency) {
       const durationMs = this.beginNodeProcessing(nodeId, rt, req);
       return {
@@ -1689,6 +1935,15 @@ export class SimulationEngine {
     return { handled: true, mode: "rejected" };
   }
 
+  private getEffectiveRetryPolicy(
+    rt: NodeRuntimeState,
+  ): RetryPolicyConfig | undefined {
+    if (rt.retryPolicyOverride) {
+      return rt.retryPolicyOverride;
+    }
+    return this.getRetryPolicyForNode(rt.definition);
+  }
+
   private getRetryPolicyForNode(
     def: NodeDefinition,
   ): RetryPolicyConfig | undefined {
@@ -1726,7 +1981,7 @@ export class SimulationEngine {
         : undefined;
 
     const retryPolicy =
-      this.getRetryPolicyForNode(callerRt.definition) ??
+      this.getEffectiveRetryPolicy(callerRt) ??
       (mqDef ? this.getRetryPolicyForNode(mqDef) : undefined);
 
     if (!retryPolicy?.enabled) {
@@ -1836,7 +2091,7 @@ export class SimulationEngine {
         return Boolean(edgeRt?.enabled) && ctx.isNodeHealthy(edge.targetId);
       });
 
-      const retryPolicy = this.getRetryPolicyForNode(rt.definition);
+      const retryPolicy = this.getEffectiveRetryPolicy(rt);
       const fallbackEdge =
         healthyEdge ?? (retryPolicy?.enabled || rt.circuitBreaker ? ctx.outgoingEdges[0] : undefined);
 
@@ -1851,7 +2106,7 @@ export class SimulationEngine {
 
     const existingMeta = this.requestRetryState.get(requestId);
     const shouldTrackRetryOrCb =
-      this.getRetryPolicyForNode(rt.definition) !== undefined ||
+      this.getEffectiveRetryPolicy(rt) !== undefined ||
       rt.circuitBreaker !== undefined ||
       rt.idempotencyStore !== undefined ||
       rt.definition.kind === "message_queue";

@@ -82,7 +82,7 @@ const UI_VI: UiDictionary = {
     toggleSidebar: "Thu gọn/mở rộng thanh bên",
     searchButton: "Tìm kiếm...",
     openCommandPalette: "Mở bảng lệnh",
-    phaseBadge: "Phase 09 · Case Studies",
+    phaseBadge: "Phase 10 · Chaos & Interview",
   },
 };
 
@@ -131,7 +131,7 @@ const UI_EN: UiDictionary = {
     toggleSidebar: "Toggle sidebar",
     searchButton: "Search...",
     openCommandPalette: "Open command palette",
-    phaseBadge: "Phase 09 · Case Studies",
+    phaseBadge: "Phase 10 · Chaos & Interview",
   },
 };
 

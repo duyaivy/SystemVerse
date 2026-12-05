@@ -7,8 +7,10 @@ import {
   BookOpen,
   Briefcase,
   Cpu,
+  Flame,
   Layers,
   LayoutDashboard,
+  MessageSquareCode,
   CornerDownLeft,
   X,
 } from "lucide-react";
@@ -18,11 +20,20 @@ import { getUiDictionary } from "@/content/i18n/ui";
 import { getFundamentalTracks } from "@/content/learning/tracks";
 import { FUNDAMENTAL_LESSON_NAV_INDEX } from "@/content/learning/navIndex";
 import { CASE_STUDY_NAV_INDEX } from "@/content/caseStudies/navIndex";
+import { CHAOS_SCENARIO_NAV_INDEX } from "@/content/chaos/navIndex";
+import { INTERVIEW_EXERCISE_NAV_INDEX } from "@/content/interview/navIndex";
 import { tBi } from "@/lib/i18n";
 import { useLocale } from "@/stores/localeStore";
 import { cn } from "@/lib/utils";
 
-type CommandCategory = "Navigation" | "Tracks" | "Lessons" | "Labs" | "CaseStudies";
+type CommandCategory =
+  | "Navigation"
+  | "Tracks"
+  | "Lessons"
+  | "Labs"
+  | "CaseStudies"
+  | "Chaos"
+  | "Interview";
 
 interface CommandItem {
   readonly id: string;
@@ -101,6 +112,8 @@ export function CommandPalette({
       Lessons: tBi(locale, "Bài học", "Lessons"),
       Labs: tBi(locale, "Phòng Lab", "Labs"),
       CaseStudies: "Case Studies",
+      Chaos: "Chaos Lab",
+      Interview: tBi(locale, "Phỏng vấn", "Interview"),
     }),
     [locale],
   );
@@ -284,8 +297,32 @@ export function CommandPalette({
       subtitle: locale === "vi" ? cs.subtitleVi : cs.subtitleEn,
     }));
 
+    const chaosItems: CommandItem[] = CHAOS_SCENARIO_NAV_INDEX.map((sc) => ({
+      id: `chaos-${sc.id}`,
+      title: `Chaos #${String(sc.number).padStart(2, "0")} ${locale === "vi" ? sc.titleVi : sc.titleEn}`,
+      searchText: `${sc.titleVi} ${sc.titleEn} ${sc.subtitleVi} ${sc.subtitleEn} ${sc.tags.join(" ")} ${sc.faultTypesCovered.join(" ")} Chaos`,
+      category: "Chaos",
+      categoryLabel: categoryLabels.Chaos,
+      href: `/chaos/${sc.slug}`,
+      badge: `${sc.estimatedMinutes}${tBi(locale, "p", "m")}`,
+      subtitle: locale === "vi" ? sc.subtitleVi : sc.subtitleEn,
+    }));
+
+    const interviewItems: CommandItem[] = INTERVIEW_EXERCISE_NAV_INDEX.map((ex) => ({
+      id: `interview-${ex.id}`,
+      title: `Interview #${String(ex.number).padStart(2, "0")} ${locale === "vi" ? ex.titleVi : ex.titleEn}`,
+      searchText: `${ex.titleVi} ${ex.titleEn} ${ex.subtitleVi} ${ex.subtitleEn} ${ex.tags.join(" ")} Interview Phỏng vấn`,
+      category: "Interview",
+      categoryLabel: categoryLabels.Interview,
+      href: `/interview/${ex.slug}`,
+      badge: `${ex.defaultDurationMinutes}${tBi(locale, "p", "m")}`,
+      subtitle: locale === "vi" ? ex.subtitleVi : ex.subtitleEn,
+    }));
+
     return [
       ...staticRoutes,
+      ...chaosItems,
+      ...interviewItems,
       ...caseStudyItems,
       ...fundamentalTrackItems,
       ...fundamentalLessonItems,
@@ -293,7 +330,7 @@ export function CommandPalette({
       ...lessonItems,
       ...labItems,
     ];
-  }, [categoryLabels.CaseStudies, categoryLabels.Labs, categoryLabels.Lessons, categoryLabels.Tracks, locale, staticRoutes]);
+  }, [categoryLabels.CaseStudies, categoryLabels.Chaos, categoryLabels.Interview, categoryLabels.Labs, categoryLabels.Lessons, categoryLabels.Tracks, locale, staticRoutes]);
 
   // Filter items
   const filteredItems = React.useMemo(() => {
@@ -369,6 +406,10 @@ export function CommandPalette({
         return <Cpu className="h-3.5 w-3.5 text-warning" />;
       case "CaseStudies":
         return <Briefcase className="h-3.5 w-3.5 text-accent" />;
+      case "Chaos":
+        return <Flame className="h-3.5 w-3.5 text-warning" />;
+      case "Interview":
+        return <MessageSquareCode className="h-3.5 w-3.5 text-accent" />;
     }
   };
 
